@@ -7,7 +7,10 @@ export async function proxy(request: NextRequest) {
   if (!pw) return NextResponse.next();
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   if (token && token === (await passwordToken(pw))) return NextResponse.next();
-  return NextResponse.redirect(new URL('/login', request.url));
+  const to = new URL('/login', request.url);
+  const { pathname, search } = request.nextUrl;
+  if (pathname !== '/') to.searchParams.set('next', pathname + search); // e.g. the demo reset link
+  return NextResponse.redirect(to);
 }
 
 export const config = {

@@ -5,3 +5,8 @@ export async function passwordToken(password: string) {
   const hash = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** Where to go after signing in: a path on this site only (never another host). */
+export function safeNext(next: string) {
+  return /^\/(?![\/\\])/.test(next) ? next : '/';
+}

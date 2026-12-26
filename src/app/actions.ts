@@ -7,7 +7,7 @@ import { getDb } from '@/db/client';
 import { demoState, proposals, workflowPrefs, twinFacts, skills, twins } from '@/db/schema';
 import { resetDemo } from '@/db/seed';
 import { PERSONAS, getPersonaId } from '@/lib/session';
-import { AUTH_COOKIE, passwordToken } from '@/lib/auth';
+import { AUTH_COOKIE, passwordToken, safeNext } from '@/lib/auth';
 
 export async function setPersona(id: string) {
   if (!(PERSONAS as readonly string[]).includes(id)) return;
@@ -27,7 +27,7 @@ export async function login(_: unknown, form: FormData) {
   const given = String(form.get('password') || '');
   if (!pw || given !== pw) return { error: 'That password isn\u2019t right.' };
   (await cookies()).set(AUTH_COOKIE, await passwordToken(pw), { path: '/', httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 24 * 30 });
-  redirect('/');
+  redirect(safeNext(String(form.get('next') || '')));
 }
 
 /** Sarah's answer to "Run Check a vendor invoice automatically?" on Home. */
