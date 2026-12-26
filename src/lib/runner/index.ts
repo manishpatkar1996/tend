@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { knownCondition } from './conditions';
+import { costOf } from '@/lib/ai/models';
 import type { AdvanceResult, Decision, Finding, RunContext, RunnerDeps, RunState, Step } from './types';
 
 export * from './types';
@@ -150,7 +151,7 @@ export async function advance(db: Db, runId: number, deps: RunnerDeps): Promise<
   const after = { state: out.state, status: out.status, stepIndex: out.stepIndex };
   const finished = out.stepStatus === 'waiting' || out.stepStatus === 'needs_input' ? null : new Date();
   const u = out.output.usage as { inputTokens?: number; outputTokens?: number } | undefined;
-  const tokens = { tokensIn: u?.inputTokens ?? null, tokensOut: u?.outputTokens ?? null };
+  const tokens = { tokensIn: u?.inputTokens ?? null, tokensOut: u?.outputTokens ?? null, cost: u ? costOf('skill', u) : null };
   await db.insert(t.runSteps).values({ runId, position: pos, kind: step.kind, status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished, ...tokens })
     .onConflictDoUpdate({ target: [t.runSteps.runId, t.runSteps.position], set: { status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished, ...tokens } });
   await db.update(t.runs).set(after).where(eq(t.runs.id, runId));

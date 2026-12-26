@@ -1,4 +1,4 @@
-# Tend architecture (as built, 26 Dec 2026)
+# Tend architecture (as built, 26 Dec 2026, after M3)
 
 What is running today, file by file. `docs/SPEC.md` is the plan; where the two differ, this file is what the code does.
 
@@ -26,19 +26,17 @@ Browser (Next.js pages, React)
    Postgres: Neon in production, PGlite locally and in CI (src/db)
 ```
 
-## Tools the model has today
+## Tools the model has
 
-**None.** No step gives the model a tool to call. Everything it needs is put into the prompt up front:
+| Call | Tools | What the code puts in the prompt | Output |
+|---|---|---|---|
+| Check a vendor invoice (skill step) | None | Invoice lines (numbered), the purchase order record, the vendor record, which inputs are missing, the 15 check ids | Structured: findings `{check, name, status, note, line, quote}` |
+| Email the vendor (skill step) | None | The findings that aren't Fine (with the person's edits), the vendor | Structured: `{to, subject, body}` |
+| Chat reply (free text) | Read-only (`src/lib/ai/tools.ts`): `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`; up to 5 steps | The chat turned into text, plus the document lines | Plain text |
+| Unknown "Only when" (live only) | None | The condition and the run state | `{run, why}` from Haiku, logged as `condition_model` |
+| Update the skill: draft the rule | None | The correction and a suggested wording | `{rule}` from Haiku |
 
-| Call | What the code fetches and puts in the prompt | Output |
-|---|---|---|
-| Check a vendor invoice (skill step) | Invoice lines (numbered), the purchase order record, the vendor record, which inputs are missing | Structured: 15 findings `{check, name, status, note, line, quote}` |
-| Email the vendor (skill step) | The findings that aren't Fine (with the person's edits), the vendor | Structured: `{to, subject, body}` |
-| Chat reply (free text) | The chat turned into text, plus the document lines | Plain text |
-
-The model never sends, approves or pays: there is no tool that could, and the prompts say so.
-
-The spike (`docs/spike/spike.mjs`) showed the tool route works (`ToolLoopAgent` with a `lookupPO` tool). We chose to pass records in the prompt for now because the demo has a handful of fixed records and it keeps each step to one model call. Read-only tools (look up a PO, a vendor, a payment, past runs) are the natural next step when the data gets bigger; see "Next" below.
+Skill steps get their records in the prompt (one call per step, comparable answers for replay). Chat gets tools because its questions are open-ended ("has Kestrel been paid?"). No tool can change anything; nothing can send, approve or pay.
 
 ## How context is built
 
@@ -66,7 +64,7 @@ The user message carries the document, the PO and vendor records and the missing
 
 ## Tracing and cost
 - `events`: every step start, skip, gate, skill result (with quote failures), condition decision, failure, chat reply (with tokens).
-- `run_steps.tokens_in / tokens_out` per skill step. Cost per step (from the token counts) arrives with M3.
+- `run_steps.tokens_in / tokens_out / cost` per skill step, priced from `PRICES` in `src/lib/ai/models.ts` (Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 per million tokens). The review card shows the check's tokens and cost. Chat replies log tokens, cost and tools used.
 - `/api/health` (public): database (neon or pglite), model mode (live or mock), whether a key is set (never the key), seeded counts, deployed commit.
 
 ## Learning loops: built and not yet built
@@ -74,7 +72,9 @@ The user message carries the document, the PO and vendor records and the missing
 |---|---|
 | Wrap-up on Accept (edit → skill gap, couldn't check → missing context, flag → tonight, nothing → keeper) | Built (rules, no model) |
 | "Always ask for timesheets first" saves a twin fact | Built |
-| Update the skill: Haiku drafts the rule, replay keepers, apply or hold, undo | M3 |
+| Update the skill: Haiku drafts the rule, replay keepers (pinned all, others 95%), apply or hold, undo | Built (`src/lib/skills/update.ts`) |
+| Missing context to the workflow: make the callout log a required input | Built |
+| Live eval: 6 invoices with known answers, match rate, quote failures, latency, cost | Built (`scripts/live-eval.ts`, manual GitHub Action "Live eval") |
 | Overnight: scrub signals, sort, draft changes, replay, proposals on Home | M4 |
 
 ## Data model (main tables, `src/db/schema.ts`)
@@ -88,7 +88,6 @@ personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers
 | PR previews | Neon (the same database, unless preview branches are turned on in the Neon integration) | Live | Vercel preview per PR |
 
 ## Next (architecture)
-- **Read-only tools for skill steps and chat** (`ToolLoopAgent`): look up a PO, a vendor record, a payment, past runs and keepers. Needed once records don't fit in the prompt; also lets chat answer "has Kestrel been paid?" from data instead of a fixture.
-- **Cost per step** and a per-run total on the workflow page.
-- **Haiku** for unknown "Only when" conditions, drafting skill rules, and sorting overnight signals.
+- **Tools for skill steps** once records don't fit in the prompt.
+- **Haiku** for sorting overnight signals (M4).
 - **Streaming** chat replies (today the reply appears when it's complete).

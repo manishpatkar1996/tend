@@ -14,7 +14,7 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 export const vs = (n: number) => `v1.${n}`;
 export type ChatInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
 export type WrapItem = { k: 'gap' | 'context' | 'tonight' | 'keeper'; state: 'ask' | 'done'; t: string; d?: string; res?: string; rule?: string };
-export type ReviewPayload = { runId: number; docId: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean };
+export type ReviewPayload = { runId: number; docId: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean; tokens?: number; cost?: number };
 
 const ENTITY = 'Ashby Lane Capital US LLC';
 const newId = () => 'c' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
@@ -178,12 +178,17 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   if (!facts.some((f) => f.text.includes(d.who))) await db.insert(t.twinFacts).values({ personaId, section: 'right_now', text: `Working on the ${d.who} invoice`, source: 'From your chats', when: 'Today', expiresLabel: 'Clears after 30 days' });
   await add(db, chatId, personaId, 'steps', { items: ['Running 15 checks against the contract, purchase order and vendor record', 'Matching every quote against the invoice'] });
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
-  if (run.status === 'needs_input') await resume(db, run.id, { inputs: Object.fromEntries(((run.state as RunState).missingRequired ?? []).map((n) => [n, true])) });
+  // The form answers the purchase order question; it doesn't supply any other missing document.
+  if (run.status === 'needs_input') await resume(db, run.id, { inputs: Object.fromEntries(((run.state as RunState).missingRequired ?? []).filter((n) => /purchase order/i.test(n)).map((n) => [n, true])) });
   await advanceUntilStopped(db, run.id, runnerDeps());
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
+  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: `Vendor invoices needs ${st.needs.missing.map((x) => x.toLowerCase()).join(' and ')} before it checks this invoice. Ask the vendor for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
   if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}. Try again in a moment.` }));
-  const review: ReviewPayload = { runId: run.id, docId: d.id, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false };
+  const steps = await db.select().from(t.runSteps).where(eq(t.runSteps.runId, run.id));
+  const tokens = steps.reduce((n, x) => n + (x.tokensIn ?? 0) + (x.tokensOut ?? 0), 0);
+  const cost = steps.reduce((n, x) => n + (x.cost ?? 0), 0);
+  const review: ReviewPayload = { runId: run.id, docId: d.id, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false, tokens, cost };
   await add(db, chatId, personaId, 'review', review);
 }
 
@@ -286,7 +291,7 @@ export async function emailVendor(db: Db, personaId: string, chatId: string) {
 }
 
 /** A choice on a wrap-up item. */
-export async function wrapChoice(db: Db, personaId: string, chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context') {
+export async function wrapChoice(db: Db, personaId: string, chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context' | 'required') {
   await getChat(db, chatId, personaId);
   const m = await msgById(db, chatId, msgId);
   const p = m.payload as { items: WrapItem[]; next: string | null };
@@ -295,6 +300,10 @@ export async function wrapChoice(db: Db, personaId: string, chatId: string, msgI
   if (choice === 'context') {
     await db.insert(t.twinFacts).values({ personaId, section: 'skill', skillId: 'nda', text: 'Ask for the timesheet or delivery note before checking', source: 'You chose it at the end of a chat', when: 'Today', usedCount: 0 });
     it.res = 'Saved to your twin: ask for the timesheet or delivery note before checking.';
+  } else if (choice === 'required') {
+    const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
+    await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/timesheet|callout|delivery note/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
+    it.res = 'Vendor invoices now asks for the timesheet or callout log before it checks an invoice.';
   } else it.res = choice === 'once' ? 'Kept for this answer only. Tonight\u2019s run may still learn from it.' : 'Skipped.';
   it.state = 'done';
   await setPayload(db, m.id, p as unknown as Record<string, unknown>);

@@ -7,6 +7,7 @@ import * as act from '@/app/chat-actions';
 import type { Finding, FindingStatus } from '@/lib/runner/types';
 import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
+import { money } from '@/lib/format';
 
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
@@ -213,6 +214,7 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <div className="rfoot">
         {p.accepted ? <span className="pill"><Icon name="check" /> Accepted</span> : <button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptAction(ctx.chatId, m.id))}>Accept</button>}
         <button className="btn" disabled={pending || p.pinned} onClick={() => run(() => act.pinAction(ctx.chatId, m.id))}>{p.pinned ? 'Pinned' : 'Keep this right'}</button>
+        {p.tokens ? <span className="meta" title="Model tokens and list-price cost for this check">{p.tokens.toLocaleString()} tokens, {money(p.cost ?? 0)}</span> : null}
         <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the invoice.' : 'Some quotes didn\u2019t match the invoice.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the Red and Amber items. Tap a status to change it, or flag a finding, then Accept.'}</span>
       </div>
     </div>
@@ -231,7 +233,7 @@ function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
           <span className="ic"><Icon name={WRAP_K[it.k][1]} /></span>
           <div><div className="k">{WRAP_K[it.k][0]}</div><div>{it.t}</div>{it.d && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{it.d}</div>}
             {it.state === 'ask' && it.k === 'gap' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.updateSkillAction(ctx.chatId, m.id, i))}>{pending ? 'Updating\u2026' : 'Update the skill'}</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'once'))}>Just this once</button></div>}
-            {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always ask for timesheets first</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
+            {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always ask for timesheets first</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'required'))}>Make it required in Vendor invoices</button><button className="btn ghost" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
             {it.state !== 'ask' && it.res && <div className="desc" style={{ fontSize: 13, marginTop: 4, color: 'var(--moss)' }}>{it.res}</div>}
           </div>
         </div>

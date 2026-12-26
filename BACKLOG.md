@@ -34,11 +34,12 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 
 ## M3: Real model, quote check, update skill with replay
 - [x] Free-text replies in chat: Tend assistant prompt (`src/lib/ai/prompts.ts`) + the chat's cards as context; live model on production, mock in tests
-- [ ] Anthropic provider (`claude-sonnet-5-5`, `claude-haiku-5-5`), token and cost logging per step
+- [x] Anthropic provider (`claude-sonnet-5-5`, `claude-haiku-5-5`), token and cost logging per step (cost on the review card; Haiku for unknown conditions in live mode)
 - [x] Update the skill: Haiku drafts the rule, replay keepers, apply as new version, undo (chat card and skill page; Change it with Tend on the Instructions tab)
-- [ ] Save missing context to the twin or workflow inputs
-- [ ] Live eval script: 5 invoices with expected findings; results written to events; run on a preview
+- [x] Save missing context to the twin or workflow inputs
+- [x] Live eval script: 6 invoices with expected findings (`scripts/live-eval.ts`, manual GitHub Action; needs the ANTHROPIC_API_KEY repo secret)
 - [x] e2e (mock): Halyard run with edit, flag, update skill, missing input
+- [x] Read-only tools for chat replies (PO, vendor, payment, recent runs, skill)
 
 ## M4: Things to improve, overnight job, demo clock
 - [ ] `/api/night` (cron, `CRON_SECRET`) and Run overnight button with the overlay

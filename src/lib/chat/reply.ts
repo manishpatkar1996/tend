@@ -1,10 +1,11 @@
 // Free-text replies in chat. The chat's cards are turned into plain text so the model sees what the person sees:
 // the document, the inputs check, the findings with their final statuses, the wrap-up, the draft.
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { generateText, type LanguageModel, type ModelMessage } from 'ai';
+import { generateText, stepCountIs, type LanguageModel, type ModelMessage } from 'ai';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
-import { llmMode, liveModel, mockModel } from '@/lib/ai/models';
+import { costOf, llmMode, liveModel, mockModel } from '@/lib/ai/models';
+import { readOnlyTools } from '@/lib/ai/tools';
 import { assistantSystem } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
 import { composerData } from '@/lib/queries';
@@ -103,9 +104,11 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   const model = o.model ?? (llmMode() === 'live' ? liveModel('skill') : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
   let answer: string;
   try {
-    const res = await generateText({ model, system, messages, maxOutputTokens: 600 });
+    const res = await generateText({ model, system, messages, maxOutputTokens: 800, tools: readOnlyTools(db, personaId), stopWhen: stepCountIs(5) });
     answer = res.text.trim() || 'I don\u2019t have an answer for that.';
-    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: res.usage.inputTokens ?? null, outputTokens: res.usage.outputTokens ?? null } });
+    const usage = res.totalUsage ?? res.usage;
+    const toolsUsed = res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName));
+    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, cost: costOf('skill', usage), tools: toolsUsed } });
   } catch (e) {
     answer = `I couldn\u2019t answer that: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`;
   }

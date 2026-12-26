@@ -75,7 +75,7 @@ export async function emailVendorAction(chatId: string) {
   refresh();
 }
 
-export async function wrapChoiceAction(chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context') {
+export async function wrapChoiceAction(chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context' | 'required') {
   const { db, personaId } = await ctx();
   await chat.wrapChoice(db, personaId, chatId, msgId, index, choice);
   refresh();
