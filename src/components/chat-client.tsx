@@ -19,8 +19,8 @@ const CLS: Record<string, string> = { fine: 'fine', amber: 'amber', red: 'red', 
 const STAGES = ['Inputs', 'Check', 'Your review', 'Email the vendor', 'Done'];
 
 /** Start a new chat from a composer (Home, New chat). */
-export function StartComposer({ data, placeholder, down }: { data: ComposerData; placeholder?: string; down?: boolean }) {
-  return <Composer data={data} placeholder={placeholder} down={down} onSend={(i) => act.startChatAction(i)} />;
+export function StartComposer({ data, placeholder, down, initial }: { data: ComposerData; placeholder?: string; down?: boolean; initial?: ComposerInput }) {
+  return <Composer data={data} placeholder={placeholder} down={down} initial={initial} onSend={(i) => act.startChatAction(i)} />;
 }
 
 /** A Home task's button: opens its chat. */
@@ -138,6 +138,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         </div></div>;
     }
     case 'review': return <Review m={m} ctx={ctx} />;
+    case 'offer': return <Offer m={m} ctx={ctx} />;
     case 'wrap': return <Wrap m={m} ctx={ctx} />;
     case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft email to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
       <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}>{p.body}</div>
@@ -229,7 +230,7 @@ function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         <div className="witem" key={i}>
           <span className="ic"><Icon name={WRAP_K[it.k][1]} /></span>
           <div><div className="k">{WRAP_K[it.k][0]}</div><div>{it.t}</div>{it.d && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{it.d}</div>}
-            {it.state === 'ask' && it.k === 'gap' && <div className="racts"><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'once'))}>Just this once</button></div>}
+            {it.state === 'ask' && it.k === 'gap' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.updateSkillAction(ctx.chatId, m.id, i))}>{pending ? 'Updating\u2026' : 'Update the skill'}</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'once'))}>Just this once</button></div>}
             {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always ask for timesheets first</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
             {it.state !== 'ask' && it.res && <div className="desc" style={{ fontSize: 13, marginTop: 4, color: 'var(--moss)' }}>{it.res}</div>}
           </div>
@@ -238,4 +239,27 @@ function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       {p.next && !ctx.drafted && <div className="wnext"><span className="desc">Next in Vendor invoices</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
     </div>
   );
+}
+
+/** The result of Update the skill: replayed against keepers, then applied (with Undo) or held. */
+function Offer({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as { skillId: string; rule: string; version: number; applied: boolean; pass: number; total: number; pinnedFail: number; failed: { label: string; changed: { check: string; expected: string; got: string }[] }[]; state: string; back?: number };
+  const [shown, setShown] = useState(m.fresh ? 0 : p.total);
+  const { pending, run } = useAct();
+  useEffect(() => {
+    if (shown >= p.total) return;
+    const h = setTimeout(() => setShown((x) => x + 1), 220);
+    return () => clearTimeout(h);
+  }, [shown, p.total]);
+  const skill = ctx.skills[p.skillId];
+  if (shown < p.total) return <div className="offer" role="status"><div>Updating {skill?.name}. Checking against {p.total} past answers people accepted\u2026 {shown} of {p.total}</div><div className="bar"><i style={{ width: `${(shown / Math.max(p.total, 1)) * 100}%` }} /></div></div>;
+  if (p.state === 'undone') return <div className="offer"><div>Undone. {skill?.name} is back to {vs(p.back ?? p.version - 1)}.</div></div>;
+  if (p.state === 'held') return <div className="offer"><div><b>Not applied: {p.pass} of {p.total} past answers still right.</b> {p.pinnedFail ? 'A pinned answer would change, so the skill stays as it is.' : 'Too many past answers would change, so the skill stays as it is.'} Tonight\u2019s run will look at it with similar cases.</div>
+    <div className="diff" style={{ marginTop: 4 }}><span className="plus">+ {p.rule}</span></div>
+    {p.failed.slice(0, 3).map((f) => <p key={f.label} className="desc" style={{ fontSize: 13, marginTop: 4 }}>{f.label}: {f.changed.map((c) => `${c.check} would go from ${c.expected} to ${c.got}`).join(', ')}</p>)}</div>;
+  return <div className="offer" role="region" aria-label="Update the skill">
+    <div><b>{p.total === 0 ? 'No past answers to check against yet' : p.pass === p.total ? `${p.total} still right` : `${p.pass} of ${p.total} still right`}. Applied as {vs(p.version)}.</b> Everyone using {skill?.name} gets it from now on.</div>
+    <div className="diff" style={{ marginTop: 4 }}><span className="plus">+ {p.rule}</span></div>
+    <div className="acts"><button className="btn" disabled={pending} onClick={() => run(() => act.undoSkillAction(ctx.chatId, m.id))}><Icon name="undo" /> Undo</button><Link className="btn ghost" href={`/skills/${p.skillId}`}>See what it learned</Link></div>
+  </div>;
 }

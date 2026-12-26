@@ -73,6 +73,17 @@ test('Halyard from +: an edit is a skill gap, the missing log is context, a flag
   await expect(wrap.locator('.k')).toHaveText(['Skill gap', 'Missing context', 'For tonight\u2019s run']);
   await wrap.getByRole('button', { name: 'Always ask for timesheets first' }).click();
   await expect(wrap.getByText(/Saved to your twin/)).toBeVisible();
+  // Update the skill: the rule is replayed against accepted answers, applied as v1.4, and can be undone.
+  await wrap.getByRole('button', { name: 'Update the skill' }).click();
+  const offer = page.locator('.offer');
+  await expect(offer).toContainText(/still right\. Applied as v1\.4\./, { timeout: 15000 });
+  await expect(offer).toContainText('After-hours or overtime');
+  await page.getByRole('link', { name: 'See what it learned' }).click();
+  await expect(page.locator('.pagehead .skillchip')).toHaveText('v1.4');
+  await expect(page.locator('.tli').first()).toContainText('Sarah\u2019s correction in chat');
+  await page.goBack();
+  await offer.getByRole('button', { name: 'Undo' }).click();
+  await expect(offer).toContainText('Undone. Check a vendor invoice is back to v1.3.');
   await page.getByRole('button', { name: 'Email the vendor' }).click();
   await expect(page.locator('.formcard', { hasText: 'Hi Tom' })).toBeVisible();
 });

@@ -7,7 +7,8 @@ import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { RunWorkflowCard, StartChip, StartComposer, TaskRowButton } from '@/components/chat-client';
 
-async function EmptyChat() {
+async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: string; workflow?: string }> }) {
+  const sp = await searchParams;
   const s = await getSession();
   const [data, tasks, wf, chats] = await Promise.all([
     composerData(s.db, s.personaId, s.toolkit),
@@ -23,7 +24,7 @@ async function EmptyChat() {
     <div className="scrollarea"><div className="wrap" style={{ paddingTop: '7vh' }}>
       <h1 className="hello" style={{ textAlign: 'center' }}>What&rsquo;s next, {s.persona.first}?</h1>
       <p className="sub" style={{ textAlign: 'center' }}>{line}</p>
-      <div style={{ marginTop: 22 }}><StartComposer data={data} down /></div>
+      <div style={{ marginTop: 22 }}><StartComposer data={data} down initial={{ skillId: data.skills.some((k) => k.id === sp.skill) ? sp.skill : null, workflowId: data.workflows.some((w) => w.id === sp.workflow) ? sp.workflow : null }} /></div>
       {todays.length > 0 && (
         <div className="ecsec"><h3>Pick up today&rsquo;s work</h3><div className="list">
           {todays.map((it) => (
@@ -45,6 +46,6 @@ async function EmptyChat() {
   );
 }
 
-export default function Page() {
-  return <Suspense fallback={<div className="scrollarea" />}><EmptyChat /></Suspense>;
+export default function Page({ searchParams }: { searchParams: Promise<{ skill?: string; workflow?: string }> }) {
+  return <Suspense fallback={<div className="scrollarea" />}><EmptyChat searchParams={searchParams} /></Suspense>;
 }

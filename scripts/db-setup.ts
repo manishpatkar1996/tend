@@ -9,11 +9,14 @@ async function main() {
   const { drizzle } = await import('drizzle-orm/neon-http');
   const { migrate } = await import('drizzle-orm/neon-http/migrator');
   const schema = await import('../src/db/schema');
-  const { seedIfEmpty } = await import('../src/db/seed');
+  const { seedIfEmpty, seedOutdated, resetDemo } = await import('../src/db/seed');
   const db = drizzle(neon(url), { schema });
   await migrate(db, { migrationsFolder: path.join(process.cwd(), 'drizzle') });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const seeded = await seedIfEmpty(db as any);
-  console.log('db-setup: migrations applied' + (seeded ? ', demo data seeded' : ', data already present'));
+  // An older demo story (before the golden invoices that skill changes are replayed against) is reloaded once.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const reloaded = !seeded && (await seedOutdated(db as any)) ? (await resetDemo(db as any), true) : false;
+  console.log('db-setup: migrations applied' + (seeded ? ', demo data seeded' : reloaded ? ', demo story reloaded (outdated seed)' : ', data already present'));
 }
 main().catch((e) => { console.error(e); process.exit(1); });

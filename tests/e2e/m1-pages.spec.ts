@@ -135,7 +135,7 @@ test.describe('Skill page', () => {
     await expect(page.getByLabel('SKILL.md')).toHaveValue(/name: /);
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('tab', { name: 'Examples' }).click();
-    await expect(page.getByText('Golden invoice 07: duplicate number')).toBeVisible();
+    await expect(page.getByText('Invoice KS-1022 from Kestrel Analytics (golden 07)')).toBeVisible();
     await expect(page.getByText('Pinned', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'All skills' }).click();
     await expect(page.getByRole('tab', { name: 'Skills library (15)' })).toHaveAttribute('aria-selected', 'true');

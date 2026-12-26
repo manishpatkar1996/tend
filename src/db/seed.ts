@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import data from './seed-data.json';
 import * as t from './schema';
+import { GOLDEN, NDA_BODY_V3 } from '../lib/skills/fixtures';
 import type { Db } from './client';
 
 const D: any = data;
@@ -18,6 +19,12 @@ export function workflowStepsFor(w: any): { name: string; kind: string; skillId:
     ...w.steps.map(([name, skillId]: any) => ({ name, kind: skillId ? 'skill' : 'gap', skillId, description: '', whenText: null, produces: null, gate: false })),
     { name: 'Review and finish', kind: 'you', skillId: null, description: 'You check the result before anything goes out', whenText: null, produces: null, gate: true },
   ];
+}
+
+/** True when the database holds an older demo story (before the golden invoices): it should be reloaded once. */
+export async function seedOutdated(db: Db) {
+  const res: any = await db.execute(sql`select count(*)::int as n from documents where id = 'g-dup'`);
+  return ((res.rows ?? res)[0]?.n ?? 0) === 0;
 }
 
 export async function seedIfEmpty(db: Db) {
@@ -47,9 +54,14 @@ export async function seed(db: Db) {
   // skills and versions
   await db.insert(t.skills).values(D.skills.map((s: any) => ({ id: s.id, name: s.name, description: s.desc, team: s.team, clearedFor: s.cleared, notFor: s.notFor || null, inputs: s.inputs || null, outcomeMetric: s.outcome || null, approvalRequired: !!s.approval, liveVersion: s.v, stats: { uses: s.uses, accept: s.accept, pick: s.pick, keepers: s.keepers, expert: s.expert, trend: D.trend[s.id] }, isNew: !!s.isNew })));
   const versions: any[] = [];
-  for (const s of D.skills) for (const v of s.timeline) versions.push({ skillId: s.id, version: v.v, body: s.id === 'nda' && v.v === s.v ? D.skillBody : null, change: v.change, source: v.src, check: v.check, status: v.v === s.v ? 'live' : 'superseded', whenLabel: v.when });
+  for (const s of D.skills) for (const v of s.timeline) versions.push({ skillId: s.id, version: v.v, body: s.id === 'nda' && v.v === s.v ? NDA_BODY_V3 : null, change: v.change, source: v.src, check: v.check, status: v.v === s.v ? 'live' : 'superseded', whenLabel: v.when });
   await db.insert(t.skillVersions).values(versions);
-  await db.insert(t.keepers).values(['Brightline Consulting invoice', 'Golden invoice 07: duplicate number', 'Golden invoice 12: rate above contract', 'Northwind Data invoice', 'Golden invoice 19: changed bank account'].map((label, i) => ({ skillId: 'nda', label, pinned: i === 1, expert: i % 2 === 1 })));
+  // Keepers: accepted answers every change to the invoice skill is replayed against (the golden invoices are documents too).
+  const lark = D.documents.larkspur;
+  await db.insert(t.keepers).values([
+    { skillId: 'nda', label: 'Brightline Consulting invoice, November', documentId: 'larkspur', expected: lark.rows.map((r: any) => ({ check: r[0], status: r[2] === 'esc' ? 'escalate' : r[2] })), pinned: false, expert: false },
+    ...GOLDEN.map((g, i) => ({ skillId: 'nda', label: g.title.replace(/ \(golden \d+\)$/, '') + ` (golden ${g.id === 'g-dup' ? '07' : g.id === 'g-rate' ? '12' : g.id === 'g-north' ? '03' : '19'})`, documentId: g.id, expected: g.checks.map((c) => ({ check: c[0], status: c[2] })), pinned: i === 0, expert: true })),
+  ]);
 
   // workflows
   for (const [i, w] of D.workflows.entries()) {
@@ -61,6 +73,7 @@ export async function seed(db: Db) {
 
   // documents
   await db.insert(t.documents).values(Object.entries(D.documents).map(([id, d]: any) => ({ id, kind: d.doc === 'credit note' ? 'credit_note' : 'invoice', fileName: d.file, who: d.who, vendorKind: d.kind, po: d.po || null, title: d.title, lines: d.clauses, checks: d.rows || [], couldnt: d.couldnt || [] })));
+  await db.insert(t.documents).values(GOLDEN.map((g) => ({ id: g.id, kind: 'invoice', fileName: g.fileName, who: g.who, vendorKind: g.vendorKind, po: g.po, title: g.title, lines: g.lines, checks: g.checks, couldnt: [] })));
 
   // tasks per persona and day
   await db.insert(t.tasks).values(D.tasks.map((k: any, position: number) => ({ id: k.id, personaId: k.persona, day: k.day, grp: k.g, type: k.type, title: k.title, meta: k.meta || null, sourceApp: k.src?.[0] || null, sourceWhere: k.src?.[1] || null, workflowId: k.wf || null, skillId: k.skill || null, documentId: k.file || null, canned: k.canned || null, action: k.act || null, coach: k.coach || null, result: k.result || null, go: k.go || null, chat: k.chat || null, cond: k.cond || null, position })));

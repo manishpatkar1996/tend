@@ -98,6 +98,6 @@ export async function composerData(db: Db, personaId: string, toolkit: string[])
   return {
     workflows: ws.map((w) => ({ id: w.id, name: w.name, steps: w.steps.filter((s) => s.kind === 'skill').map((s) => s.name) })),
     skills: toolkit.map((id) => skills.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ id: s.id, name: s.name, description: s.description })),
-    documents: docs.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind })),
+    documents: docs.filter((d) => order.includes(d.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind })),
   };
 }

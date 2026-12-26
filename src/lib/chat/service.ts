@@ -7,6 +7,9 @@ import * as t from '@/db/schema';
 import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus, type RunState } from '@/lib/runner';
 import { runnerDeps } from '@/lib/skills/executor';
 import { CANNED } from '@/lib/skills/fixtures';
+import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
 export const vs = (n: number) => `v1.${n}`;
 export type ChatInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
@@ -311,4 +314,30 @@ export async function cannedNext(db: Db, personaId: string, chatId: string, key:
   const c = CANNED[key];
   await add(db, chatId, personaId, 'user', { text: '', skillId: c?.skill ?? key });
   await canned(db, personaId, chatId, key);
+}
+
+/** "Update the skill" on a skill-gap item: draft the rule, replay keepers, apply or hold. The result shows as an offer card. */
+export async function updateSkillFromWrap(db: Db, personaId: string, day: number, chatId: string, msgId: number, index: number) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { items: WrapItem[]; next: string | null };
+  const it = p.items[index];
+  if (!it || it.state !== 'ask' || it.k !== 'gap') return;
+  const [skill] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
+  const rule = await draftRule({ skillName: skill.name, correction: `${it.t} ${it.d ?? ''}`, suggested: it.rule ?? it.d ?? it.t });
+  it.state = 'done';
+  it.res = 'Updated below, after checking it against answers people accepted.';
+  await setPayload(db, m.id, p as unknown as Record<string, unknown>);
+  const [persona] = await db.select().from(t.personas).where(eq(t.personas.id, personaId));
+  const r = await updateSkill(db, { skillId: 'nda', rule, source: `${persona.first}\u2019s correction in chat`, personaId, whenLabel: DAY_NAMES[day] ?? 'Today' });
+  await add(db, chatId, personaId, 'offer', { skillId: 'nda', rule, version: r.version, applied: r.applied, pass: r.replay.pass, total: r.replay.total, pinnedFail: r.replay.pinnedFail, failed: r.replay.results.filter((x) => !x.ok).map((x) => ({ label: x.label, changed: x.changed })), state: r.applied ? 'done' : 'held' });
+}
+
+export async function undoSkillFromChat(db: Db, personaId: string, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { skillId: string; version: number; state: string };
+  if (p.state !== 'done') return;
+  const back = await undoVersion(db, p.skillId, p.version);
+  await setPayload(db, m.id, { ...p, state: 'undone', back });
 }

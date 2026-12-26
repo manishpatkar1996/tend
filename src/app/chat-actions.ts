@@ -100,3 +100,15 @@ export async function replyAction(chatId: string) {
   await replyToChat(db, personaId, chatId);
   refresh();
 }
+
+export async function updateSkillAction(chatId: string, msgId: number, index: number) {
+  const { db, personaId, day } = await ctx();
+  await chat.updateSkillFromWrap(db, personaId, day, chatId, msgId, index);
+  refresh();
+}
+
+export async function undoSkillAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await chat.undoSkillFromChat(db, personaId, chatId, msgId);
+  refresh();
+}

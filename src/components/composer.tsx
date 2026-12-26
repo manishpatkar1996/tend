@@ -10,11 +10,11 @@ export type ComposerData = {
 export type ComposerInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
 
 /** The message box: type, attach a document with +, or pick a workflow or skill with @ (workflows first). */
-export function Composer({ data, onSend, placeholder, down }: { data: ComposerData; onSend: (i: ComposerInput) => Promise<unknown>; placeholder?: string; down?: boolean }) {
+export function Composer({ data, onSend, placeholder, down, initial }: { data: ComposerData; onSend: (i: ComposerInput) => Promise<unknown>; placeholder?: string; down?: boolean; initial?: ComposerInput }) {
   const [t, setT] = useState('');
   const [file, setFile] = useState<string | null>(null);
-  const [skillId, setSkill] = useState<string | null>(null);
-  const [wfId, setWf] = useState<string | null>(null);
+  const [skillId, setSkill] = useState<string | null>(initial?.skillId ?? null);
+  const [wfId, setWf] = useState<string | null>(initial?.workflowId ?? null);
   const [menu, setMenu] = useState<null | 'plus' | 'skills' | 'wfs'>(null);
   const [pending, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
