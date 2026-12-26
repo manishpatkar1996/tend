@@ -33,6 +33,7 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] e2e: Brightline run end to end
 
 ## M3: Real model, quote check, update skill with replay
+- [x] Free-text replies in chat: Tend assistant prompt (`src/lib/ai/prompts.ts`) + the chat's cards as context; live model on production, mock in tests
 - [ ] Anthropic provider (`claude-sonnet-5-5`, `claude-haiku-5-5`), token and cost logging per step
 - [ ] Update the skill: Haiku drafts the rule, replay keepers, apply as new version, undo
 - [ ] Save missing context to the twin or workflow inputs

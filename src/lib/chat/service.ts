@@ -97,9 +97,15 @@ async function respond(db: Db, personaId: string, day: number, chatId: string, i
   if (i.skillId) return canned(db, personaId, chatId, i.skillId);
   const text = i.text ?? '';
   const c = await getChat(db, chatId, personaId);
-  if (/draft|reply|email/i.test(text) && c.runId) return emailVendor(db, personaId, chatId);
-  if (/how|what can/i.test(text)) return void (await add(db, chatId, personaId, 'how', {}));
-  await add(db, chatId, personaId, 'assistant', { text: /invoice|bill/i.test(text) ? 'This sounds like Vendor invoices. Type @ to run the workflow, or press + to attach the invoice.' : 'Tell me what you\u2019re working on, press + to attach a document, or type @ to run a workflow or use a skill.' });
+  if (/email the vendor|^(draft|write|show)\b.*\b(email|reply)/i.test(text) && c.runId) return emailVendor(db, personaId, chatId);
+  if (/^how do i use (you|this|tend)/i.test(text)) return void (await add(db, chatId, personaId, 'how', {}));
+  // Anything else is a question for the model (lib/chat/reply.ts); the client asks for the reply after the message shows.
+}
+
+/** True when a message is free text that the model should answer. */
+export function needsModelReply(i: ChatInput) {
+  const text = i.text ?? '';
+  return !i.documentId && !i.workflowId && !i.skillId && !!text.trim() && !/email the vendor|^(draft|write|show)\b.*\b(email|reply)/i.test(text) && !/^how do i use (you|this|tend)/i.test(text);
 }
 
 const defaultText = (i: ChatInput, kind?: string) => i.text?.trim() || (i.documentId ? (kind === 'credit_note' ? 'Can you check this credit note?' : 'Check this invoice') : '');
@@ -111,7 +117,7 @@ export async function startChat(db: Db, personaId: string, day: number, i: ChatI
   const skName = i.skillId ? (await db.select().from(t.skills).where(eq(t.skills.id, i.skillId)))[0]?.name : null;
   const title = d ? docTitle(d) : wfName ?? skName ?? (i.text?.trim() || 'New chat');
   const id = await createChat(db, personaId, day, { title, workflowId: i.workflowId, skillId: i.skillId, documentId: i.documentId });
-  await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null });
+  await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, id, i);
   return id;
 }
@@ -120,7 +126,7 @@ export async function startChat(db: Db, personaId: string, day: number, i: ChatI
 export async function sendInChat(db: Db, personaId: string, day: number, chatId: string, i: ChatInput) {
   await getChat(db, chatId, personaId);
   const d = i.documentId ? await doc(db, i.documentId) : null;
-  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null });
+  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, chatId, i);
 }
 

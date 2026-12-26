@@ -696,3 +696,8 @@ i.bad,.dot.bad{background:var(--red)}
 .rrow.rowin{animation:rowin .3s both}
 @media (prefers-reduced-motion:reduce){.rrow.rowin{animation:none}}
 .rrow:has(.menu){position:relative;z-index:5}
+.a.thinking{color:var(--muted);font-family:var(--sans);font-size:14px;display:flex;align-items:center;gap:8px}
+.dots{display:inline-flex;gap:3px}.dots i{width:5px;height:5px;border-radius:50%;background:var(--muted);animation:dot 1.2s infinite both}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.6}}
