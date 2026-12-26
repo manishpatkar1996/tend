@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { and, asc, eq } from 'drizzle-orm';
@@ -43,5 +44,5 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
 }
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <Suspense fallback={<div className="scrollarea" />}><ChatPage params={params} /></Suspense>;
+  return <Suspense fallback={<PageLoading wide={false} chat />}><ChatPage params={params} /></Suspense>;
 }

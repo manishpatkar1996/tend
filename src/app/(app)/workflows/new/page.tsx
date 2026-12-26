@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { and, eq } from 'drizzle-orm';
@@ -30,5 +31,5 @@ async function View({ searchParams }: { searchParams: Promise<{ from?: string; n
 }
 
 export default function Page(props: { searchParams: Promise<{ from?: string; name?: string }> }) {
-  return <Suspense fallback={<div className="scrollarea" />}><View searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading title="Create a workflow" wide={false} />}><View searchParams={props.searchParams} /></Suspense>;
 }

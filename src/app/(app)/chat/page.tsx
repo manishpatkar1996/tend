@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { and, eq } from 'drizzle-orm';
 import { getSession } from '@/lib/session';
@@ -47,5 +48,5 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
 }
 
 export default function Page({ searchParams }: { searchParams: Promise<{ skill?: string; workflow?: string }> }) {
-  return <Suspense fallback={<div className="scrollarea" />}><EmptyChat searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading wide={false} chat />}><EmptyChat searchParams={searchParams} /></Suspense>;
 }

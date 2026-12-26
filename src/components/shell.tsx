@@ -27,5 +27,5 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     </>
   );
-  return <SideFrame side={side}>{children}</SideFrame>;
+  return <SideFrame side={side} label={`${s.persona.first}, ${DAYS[s.day]}`}>{children}</SideFrame>;
 }

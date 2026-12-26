@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getSession, DAYS } from '@/lib/session';
@@ -47,6 +48,12 @@ async function HomeView() {
       <div className="homelay">
         <div className="homemain">
           <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
+          {tasks.length === 0 && (
+            <section className="panel" style={{ marginTop: 18 }} aria-label="Nothing to do">
+              <h2>You’re all caught up</h2>
+              <p className="desc" style={{ marginTop: 4 }}>New invoices, statements and questions show up here as they arrive, with the right workflow picked.</p>
+            </section>
+          )}
           {GROUPS.map(([g, label]) => {
             const items = tasks.filter((x) => x.grp === g);
             if (!items.length) return null;
@@ -119,5 +126,5 @@ async function HomeView() {
 }
 
 export default function Home() {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><HomeView /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><HomeView /></Suspense>;
 }

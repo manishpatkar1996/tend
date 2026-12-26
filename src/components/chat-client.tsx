@@ -29,7 +29,7 @@ export function TaskButton({ taskId, label, primary }: { taskId: string; label: 
   const [pending, start] = useTransition();
   const [note, setNote] = useState<string | null>(null);
   return (
-    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+    <span className="taskbtn" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
       <button className={'btn' + (primary ? ' pri' : '')} disabled={pending} onClick={() => start(async () => { const r = await act.openTaskAction(taskId); if (r) setNote(r); })}>{pending ? 'Opening\u2026' : label}</button>
       {note && <span className="desc" role="status" style={{ fontSize: 12, maxWidth: 220, textAlign: 'right' }}>{note}</span>}
     </span>

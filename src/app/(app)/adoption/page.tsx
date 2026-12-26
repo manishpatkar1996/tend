@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { requestDb, DAYS } from '@/lib/session';
 import { helpedBy } from '@/lib/queries';
@@ -19,5 +20,5 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
 }
 
 export default function Page(props: { searchParams: Promise<{ tab?: string }> }) {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><h1 className="hello">Adoption</h1></div></div>}><View searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading title="Adoption" />}><View searchParams={props.searchParams} /></Suspense>;
 }

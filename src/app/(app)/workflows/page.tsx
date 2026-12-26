@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense } from 'react';
 import { and, eq, lte } from 'drizzle-orm';
@@ -64,5 +65,5 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
 }
 
 export default function Page(props: { searchParams: Promise<{ tab?: string }> }) {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><h1 className="hello">Workflows</h1></div></div>}><View searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading title="Workflows" />}><View searchParams={props.searchParams} /></Suspense>;
 }
