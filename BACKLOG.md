@@ -23,7 +23,7 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] e2e: each page renders its key content for Sarah, Mike and Alex
 
 ## M2: Runner and chat with the mock model
-- [ ] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)
+- [x] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)
 - [ ] Skill executor: SKILL.md + workflow prefs + twin facts as instructions; findings schema; quote check
 - [ ] Model provider switch (`LLM_MODE`), mock fixtures per document
 - [ ] Chat: empty state, + and @ menus (workflows first, then skills), task opens a chat with the workflow
