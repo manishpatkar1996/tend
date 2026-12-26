@@ -1,26 +1,39 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getSession, DAYS } from '@/lib/session';
-import { tasksFor, workflowNames, skillNames, openProposals } from '@/lib/queries';
+import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, helpedBy } from '@/lib/queries';
+import { impact } from '@/lib/stats';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
+import { HomeComposer, AutoRunAsk } from '@/components/home-client';
+import { Impact } from '@/components/impact';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
+// Made-up team figures for Alex: [skill, people with auto-run on, people who use it].
+const AUTO_RUN_TEAM: [string, number, number][] = [['Check a vendor invoice', 9, 14], ['Email the vendor', 3, 11], ['Match a vendor statement', 1, 6]];
 const GROUPS: [string, string][] = [['needs', 'Needs you'], ['ready', 'Ready for you'], ['waiting', 'Waiting on others']];
 
 async function HomeView() {
   const s = await getSession();
-  const [tasks, wf, sk, props] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day)]);
+  const [tasks, wf, sk, props, week, wfs, helped] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), helpedBy(s.db, s.personaId)]);
+  const sarah = s.personaId === 'sarah';
+  const alex = s.personaId === 'alex';
+  // Asked once Sarah has reviewed a few checks (from Wednesday), until she answers.
+  const askAuto = sarah && s.day >= 2 && !s.autoRun && !s.autoRunAsked;
+  const imp = alex ? null : impact({ persona: s.personaId, day: s.day, toolkit: s.toolkit, autoRun: s.autoRun, week, helped, workflows: wfs });
+  const nextTask = imp?.nextSkill ? tasks.find((x) => x.skillId === imp.nextSkill) ?? null : null;
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const first = tasks.find((x) => x.grp === 'needs');
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
+  const openCount = improve.filter((p) => p.status === 'open').length;
   return (
     <div className="scrollarea"><div className="wrap wide">
       <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
       <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p>
       <div className="homelay">
         <div className="homemain">
+          <HomeComposer placeholder="Ask anything, or type @ to run a workflow" />
           {GROUPS.map(([g, label]) => {
             const items = tasks.filter((x) => x.grp === g);
             if (!items.length) return null;
@@ -37,7 +50,7 @@ async function HomeView() {
                         {(it.workflowId || it.skillId) && (
                           <div className="qx">
                             {it.workflowId && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}
-                            {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}</span>}
+                            {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', auto-run on' : ''}</span>}
                             {!it.skillId && it.workflowId === 'lic' && <span className="mini gapmini">No skill yet</span>}
                           </div>
                         )}
@@ -52,18 +65,34 @@ async function HomeView() {
           })}
         </div>
         <aside className="homerail">
-          {s.personaId !== 'alex' && (
+          {askAuto && <AutoRunAsk />}
+          {!alex && (improve.length ? (
             <section className="panel">
-              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{improve.filter((p) => p.status === 'open').length} to review</span></div>
-              <p className="desc" style={{ fontSize: 13, marginBottom: 4 }}>Nothing changes until you accept.</p>
+              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>
+              <p className="desc" style={{ fontSize: 13, marginBottom: 4 }}>{s.day === 0 ? 'From setting up your workflows.' : 'From last night\u2019s run.'} Nothing changes until you accept.</p>
               {improve.map((x) => (
                 <div className="ritem" key={x.id}><span className="ic"><Icon name="spark" /></span><div><div>{x.title}</div>{x.detail && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{x.detail}</div>}{x.tag && <div className="imptag">{x.tag}</div>}</div></div>
+              ))}
+            </section>
+          ) : (
+            <section className="panel">
+              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2></div>
+              <p className="desc" style={{ fontSize: 13.5 }}>Tonight’s run looks at the day’s work across your workflows and suggests improvements here: a skill fix, a preference, an input to add. Nothing changes until you accept.</p>
+            </section>
+          ))}
+          {alex && (
+            <section className="panel">
+              <h2>Auto-run across Operations</h2>
+              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>People who use a skill and have turned on auto-run</p>
+              {AUTO_RUN_TEAM.map(([n, a, b]) => (
+                <div className="frow" key={n} style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 56px', marginBottom: 8 }}><span>{n}</span><span className="track"><i style={{ width: (a / b) * 100 + '%' }} /></span><span className="n">{a} of {b}</span></div>
               ))}
             </section>
           )}
         </aside>
       </div>
-      <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, Coupa and ServiceNow. All data is made up.</p>
+      {imp && <Impact imp={imp} day={s.day} nextSkill={imp.nextSkill ? { id: imp.nextSkill, name: sk[imp.nextSkill] } : null} nextTask={nextTask ? { id: nextTask.id, title: nextTask.title } : null} />}
+      {!alex && <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, Coupa and ServiceNow. Sample data: the Brightline invoice (Monday), Halyard invoice (Tuesday) and Brightline credit note (Wednesday) run end to end.</p>}
     </div></div>
   );
 }

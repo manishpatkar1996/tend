@@ -36,7 +36,7 @@ export async function resetDemo(db: Db) {
 export async function seed(db: Db) {
   // personas and twins
   await db.insert(t.personas).values(Object.entries(D.users).map(([id, u]: any) => ({ id, name: u.name, first: u.first, role: u.role, initials: u.ini, team: id === 'alex' ? 'Core AI' : 'Operations' })));
-  await db.insert(t.twins).values(Object.keys(D.users).map((id) => ({ personaId: id, access: { ...D.access }, onboarded: id !== 'sarah' })));
+  await db.insert(t.twins).values(Object.keys(D.users).map((id) => ({ personaId: id, access: { ...D.access }, onboarded: id !== 'sarah', toolkit: D.mine[id] ?? [] })));
   const facts: any[] = [];
   for (const [pid, m] of Object.entries(D.memory) as any) {
     const push = (section: string, rows: any[]) => rows.forEach((x) => facts.push({ personaId: pid, section, skillId: x.skill || null, text: x.t, source: x.src, when: x.when || null, status: x.st || 'ok', usedCount: x.used ?? null, conflict: x.conflict || null, expiresLabel: x.exp || null }));

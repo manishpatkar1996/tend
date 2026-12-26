@@ -14,6 +14,7 @@ export const twins = pgTable('twins', {
   personaId: text('persona_id').primaryKey().references(() => personas.id),
   access: jsonb('access').$type<Record<string, boolean>>().notNull().default({}),
   onboarded: boolean('onboarded').notNull().default(false),
+  toolkit: jsonb('toolkit').$type<string[]>().notNull().default([]), // skill ids in this person's workflows
 });
 
 export const twinFacts = pgTable('twin_facts', {
@@ -279,6 +280,7 @@ export const demoState = pgTable('demo_state', {
   id: integer('id').primaryKey().default(1),
   day: integer('day').notNull().default(0),
   autoRun: boolean('auto_run').notNull().default(false),
+  autoRunAsked: boolean('auto_run_asked').notNull().default(false), // Sarah answered "Not yet"
 });
 
 // Fixture connectors

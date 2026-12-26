@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, personas } from '@/db/schema';
+import { demoState, personas, twins } from '@/db/schema';
 
 export const PERSONAS = ['sarah', 'mike', 'alex'] as const;
 export type PersonaId = (typeof PERSONAS)[number];
@@ -20,7 +20,8 @@ export async function getSession() {
   const [state] = await db.select().from(demoState).where(eq(demoState.id, 1));
   const all = await db.select().from(personas);
   const persona = all.find((p) => p.id === personaId)!;
-  return { db, personaId, persona, personas: all, day: state?.day ?? 0, autoRun: state?.autoRun ?? false };
+  const [twin] = await db.select().from(twins).where(eq(twins.personaId, personaId));
+  return { db, personaId, persona, personas: all, day: state?.day ?? 0, autoRun: state?.autoRun ?? false, autoRunAsked: state?.autoRunAsked ?? false, toolkit: twin?.toolkit ?? [] };
 }
 
 /** Database for request-time rendering. Marks the caller as dynamic so Next never prerenders a DB read. */

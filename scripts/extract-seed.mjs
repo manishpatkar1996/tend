@@ -9,6 +9,8 @@ const code = [
   cut('const WF_DETAIL = {', 'function wfDetail'),
   cut('function queueFor(S) {', 'function Improve('),
   'const TREND_ = ' + cut('const TREND = ', ';\n').slice('const TREND = '.length) + ';',
+  'const MINE_ = ' + cut('const MINE = ', ';\n').slice('const MINE = '.length) + ';',
+  'const RECO_ = ' + cut('const RECO = ', ';\n').slice('const RECO = '.length) + ';',
 ].join('\n');
 const ctx = { html: () => '', I: () => '', useState: () => [], console, Object, Math, JSON, Array, String, Set };
 vm.createContext(ctx);
@@ -22,7 +24,7 @@ for (const persona of ['sarah', 'mike', 'alex']) for (let day = 0; day < 4; day+
   for (const t of base) { if (t.id === 'in-kes') t.cond = 'not_auto_run'; tasks.push({ persona, day, ...t }); }
   for (const t of extra) tasks.push({ persona, day, ...t });
 }
-globalThis.OUT = { users: USERS, days: DAYS, documents: NDAS, skillBody: NDA_BODY, skills: S0.skills, memory: S0.memory, wfPrefs: S0.wfPrefs, access: S0.access, updates: S0.updates, workflows: WORKFLOWS, recoWho: RECOWHO, wfDetail: WF_DETAIL, pastRuns: PAST_RUNS, suggestedWorkflows: SUGG_WF, workflowProposals: WFPROPS, trend: TREND_, chats: S0.chats, tasks };
+globalThis.OUT = { users: USERS, days: DAYS, documents: NDAS, skillBody: NDA_BODY, skills: S0.skills, memory: S0.memory, wfPrefs: S0.wfPrefs, access: S0.access, updates: S0.updates, workflows: WORKFLOWS, recoWho: RECOWHO, wfDetail: WF_DETAIL, pastRuns: PAST_RUNS, suggestedWorkflows: SUGG_WF, workflowProposals: WFPROPS, trend: TREND_, mine: MINE_, reco: RECO_, chats: S0.chats, tasks };
 `, ctx);
 fs.writeFileSync(process.argv[3], JSON.stringify(ctx.OUT, null, 1));
 console.log('tasks', ctx.OUT.tasks.length, 'skills', ctx.OUT.skills.length, 'workflows', ctx.OUT.workflows.length);
