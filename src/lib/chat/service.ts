@@ -173,9 +173,16 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   await advanceUntilStopped(db, run.id, runnerDeps());
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
-  if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: 'The check didn\u2019t finish. Try again in a moment.' }));
+  if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}. Try again in a moment.` }));
   const review: ReviewPayload = { runId: run.id, docId: d.id, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false };
   await add(db, chatId, personaId, 'review', review);
+}
+
+/** Why a run step failed, for the message in chat (the demo shows it so problems are easy to report). */
+async function failReason(db: Db, runId: number) {
+  const steps = await db.select().from(t.runSteps).where(and(eq(t.runSteps.runId, runId), eq(t.runSteps.status, 'failed')));
+  const err = (steps.pop()?.output as { error?: string } | null)?.error;
+  return err ? `: ${err.slice(0, 240)}` : '';
 }
 
 async function review(db: Db, chatId: string, msgId: number) {
@@ -248,6 +255,7 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
   const hasDraft = r.status === 'waiting' && !!(run.state as RunState).draft;
   await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt), next: hasDraft ? 'Email the vendor' : null });
   if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: 'Nothing to raise with the vendor. Approve it in Coupa when you\u2019re ready.' });
+  if (r.status === 'failed') await add(db, chatId, personaId, 'assistant', { text: `The vendor email didn\u2019t finish${await failReason(db, p.runId)}.` });
 }
 
 /** Show the vendor email the run drafted. Tend never sends it: the person copies it into their email. */
