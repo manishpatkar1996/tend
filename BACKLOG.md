@@ -18,9 +18,9 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Workflows list: suggested workflows box, workflow cards with health badge and step chain, Skills library tab, Suggested skills tab
 - [x] Workflow detail: health band, How it works flow (read mode), Needs attention, recent runs (expandable), preferences, rules
 - [x] Skill page: summary, good at / not for / try saying, what it learned timeline, health, preferences, instructions tab (SKILL.md), examples tab
-- [ ] Your twin: what it knows, access, activity
-- [ ] Adoption dashboard for Alex (overview, funnel, quality, people)
-- [ ] e2e: each page renders its key content for Sarah, Mike and Alex
+- [x] Your twin: what it knows, access, activity
+- [x] Adoption dashboard for Alex (overview, funnel, quality, people)
+- [x] e2e: each page renders its key content for Sarah, Mike and Alex
 
 ## M2: Runner and chat with the mock model
 - [ ] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)

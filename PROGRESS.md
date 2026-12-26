@@ -9,9 +9,6 @@
 - Tests: 4 unit (seed, steps, reset), 3 e2e (gate, Home, persona switch, workflows list). All passing locally.
 - CI: typecheck, lint, unit, build, e2e on every push and PR.
 
-## Next
-- M1 per BACKLOG.md.
-
 ## 2026-12-26: health check
 - `GET /api/health` (public, outside the password gate) reports `database: neon|pglite` and seeded counts. PR #1.
 - Preview and team URLs are behind Vercel deployment protection, so the loop can't open them; it uses GitHub commit statuses for deploy results.
@@ -31,6 +28,15 @@
 - Seed: GOOD (good at / try saying) extracted from the prototype.
 - Decisions: accepting or rejecting workflow suggestions waits for M4 (shown read-only now). Edit steps waits for M5. Undo and changing a skill with the agent wait for M3. The auto-run switch on the workflow header waits for M5.
 - Production check after PR #2: Vercel status on the merge commit was success. The loop couldn't open /api/health this run (the host isn't on this session's network allowlist and the fetch approval timed out).
+
+## 2026-12-26: M1 Your twin, Adoption, e2e per persona (PR #4). M1 done.
+- Your twin: What it knows (waiting for your OK, about you, everywhere, right now with Clear, preferences per workflow, never stored), Access (switches for the six read-only connections; turning Coupa on removes "asks you (no Coupa)" from the invoice workflow), Activity (seeded week; the runner logs real activity from M2).
+- Adoption for Alex: Overview, Funnel (skill picker), Quality and learning (changes learned this week from skill_versions plus the sample cash-break change), People and opportunities (Core AI picks are a local choice for now; "Featured on Home" has no consumer yet). Opens on a tab from `?tab=`.
+- Alex's Home tasks link to the matching Adoption tab.
+- e2e: `tests/e2e/m1-personas.spec.ts` walks each page for Sarah, Mike and Alex. Mutating tests use Mike's twin so they don't race the Sarah tests running in parallel.
+
+## Next
+- M2 per BACKLOG.md: the runner (`src/lib/runner`, port `docs/spike/spike.mjs`), then the skill executor and the mock model.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
