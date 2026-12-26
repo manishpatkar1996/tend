@@ -24,6 +24,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
   const [skill, setSkill] = useState('nda');
   const [feed, setFeed] = useState<Record<string, string>>({ Operations: '', Legal: '', Compliance: '', ...picks });
   const [saving, startSave] = useTransition();
+  const [saved, setSaved] = useState('');
   const F = FUNNELS[skill];
   const max = F.rows[0][1];
   const undone = log.filter((l) => l.undone).length;
@@ -128,8 +129,8 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
           </section>
           <section className="panel" aria-label="Core AI picks"><h2>Core AI picks</h2><p className="sub">Featured on Home for each team. Sarah and Mike are in Operations.</p>
             <div style={{ display: 'grid', gap: 10 }}>{Object.keys(feed).map((team) => (
-              <label style={{ display: 'grid', gap: 4 }} key={team}><span className="desc">{team}</span>
-                <select id={'feed-' + team} className="search" value={feed[team]} disabled={saving} onChange={(e) => { const v = e.target.value; setFeed({ ...feed, [team]: v }); startSave(() => setTeamPick(team, v)); }}><option value="">Nothing featured</option>{skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <label style={{ display: 'grid', gap: 4 }} key={team}><span className="desc">{team}{saved === team && !saving && <span className="pill" style={{ marginLeft: 8 }}>Saved</span>}</span>
+                <select id={'feed-' + team} className="search" value={feed[team]} disabled={saving} onChange={(e) => { const v = e.target.value; setFeed({ ...feed, [team]: v }); setSaved(''); startSave(async () => { await setTeamPick(team, v); setSaved(team); }); }}><option value="">Nothing featured</option>{skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             ))}</div>
           </section>

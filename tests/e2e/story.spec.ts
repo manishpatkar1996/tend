@@ -104,6 +104,34 @@ test('@ runs a workflow and a single skill answers with a next step', async ({ p
   await reset(page);
 });
 
+test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\u2019s and Mike\u2019s Home', async ({ page }) => {
+  await signIn(page);
+  const featured = page.getByRole('region', { name: 'Featured for Operations' });
+  await expect(featured.getByText('Match a vendor statement')).toBeVisible();
+  await expect(featured.getByRole('button', { name: 'Try it now' })).toBeVisible();
+  await btn(page, /Alex/).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Alex' })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Featured for/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Feature it for Operations' }).click();
+  await expect(page.getByRole('tab', { name: 'People and opportunities' })).toHaveAttribute('aria-selected', 'true');
+  await page.locator('#feed-Operations').selectOption({ label: 'Summarize meeting notes' });
+  await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
+  await page.goto('/');
+  await btn(page, /Mike/).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await expect(featured.getByText('Summarize meeting notes')).toBeVisible();
+  await featured.getByRole('link', { name: 'See the skill' }).click();
+  await expect(page.getByRole('heading', { name: 'Summarize meeting notes' })).toBeVisible();
+  await page.goto('/adoption?tab=people');
+  await page.locator('#feed-Operations').selectOption({ label: 'Nothing featured' });
+  await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Featured for/ })).toHaveCount(0);
+  await reset(page);
+  await expect(page.getByRole('region', { name: 'Featured for Operations' }).getByText('Match a vendor statement')).toBeVisible();
+});
+
 test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halyard goes to Treasury', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);

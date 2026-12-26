@@ -56,7 +56,7 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Auto-run offer and Ready for you items
 - [x] Create a skill: fork, describe (Tend drafts the SKILL.md), or paste a SKILL.md
 - [x] e2e: full Monday to Thursday story (across the story tests)
-- [ ] Adoption: Featured on Home and Alex's picks wired to people's Home
+- [x] Adoption: Featured on Home and Alex's picks wired to people's Home
 
 ## M6: Polish, live eval, video
 - [ ] Mobile pass, empty and error states, loading states
