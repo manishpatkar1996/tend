@@ -49,12 +49,14 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] e2e: Monday to Wednesday
 
 ## M5: Onboarding, create workflow, step form, fork, auto-run
-- [ ] Onboarding (connect, your work, skills for each step, how it works)
-- [ ] Workflow editing: flow edit mode, step form (add, edit, move, remove), preferences, workflow proposals
-- [ ] Create workflow (blank and from a suggested workflow)
-- [ ] Credit note: wrong skill, fork into Check a credit note
-- [ ] Auto-run offer and Ready for you items
-- [ ] e2e: full Monday to Thursday story (port `docs/spike` and the prototype walkthrough)
+- [x] Onboarding (connect, your work, skills for each step, how it works)
+- [x] Workflow editing: flow edit mode, step form (add, edit, move, remove), preferences, workflow proposals
+- [x] Create workflow (blank and from a suggested workflow)
+- [x] Credit note: wrong skill, fork into Check a credit note
+- [x] Auto-run offer and Ready for you items
+- [x] Create a skill: fork, describe (Tend drafts the SKILL.md), or paste a SKILL.md
+- [x] e2e: full Monday to Thursday story (across the story tests)
+- [ ] Adoption: Featured on Home and Alex's picks wired to people's Home
 
 ## M6: Polish, live eval, video
 - [ ] Mobile pass, empty and error states, loading states

@@ -39,6 +39,7 @@ async function HomeView() {
     <div className="scrollarea"><div className="wrap wide">
       <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
       <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p>
+      {!s.onboarded && <section className="panel trustask" style={{ marginTop: 14 }}><h2>Set up Tend for your work</h2><p className="desc" style={{ margin: '6px 0 10px' }}>Four short steps: connect, check the work Tend found, the skills for each step, and how it works. About two minutes.</p><Link className="btn pri" href="/onboarding">Set up my workflows</Link></section>}
       <div className="homelay">
         <div className="homemain">
           <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />

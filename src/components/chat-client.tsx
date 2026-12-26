@@ -12,7 +12,7 @@ import { money } from '@/lib/format';
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
-type Ctx = { drafted: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void };
+type Ctx = { drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void };
 
 const vs = (n: number) => `v1.${n}`;
 const LABEL: Record<string, string> = { fine: 'Fine', amber: 'Amber', red: 'Red', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -67,7 +67,7 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
   }, [waiting, last?.id, chat.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, waiting]);
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
-  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast };
+  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;
   return (
@@ -163,7 +163,10 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         <p style={{ marginTop: 12 }}>To start, press + and attach the invoice, or type @ to pick one of these.</p></div>;
     }
     case 'wrongskill': return <div className="a"><p>This is a credit note, not an invoice. Check a vendor invoice isn&rsquo;t meant for credit notes: it would treat the $1,200 as money we owe, and it wouldn&rsquo;t check the original invoice or how the money comes back.</p>
-      <p style={{ marginTop: 10 }}>9 of its 15 checks still apply, including vendor, entity, duplicates and currency. There&rsquo;s no credit-note skill yet; people in Operations have asked for one 6 times this week.</p></div>;
+      <p style={{ marginTop: 10 }}>9 of its 15 checks still apply, including vendor, entity, duplicates and currency. There&rsquo;s no credit-note skill yet; people in Operations have asked for one 6 times this week.</p>
+      {!p.done && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Check a vendor invoice into a credit-note skill'}</button></div>}</div>;
+    case 'forked': return <div className="offer"><div><b>Check a credit note v1.1 is now step 1 of your Credit notes workflow.</b> It keeps the 9 invoice checks that apply and adds the original-invoice match, the amount and how the money comes back. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
+      <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Checking\u2026' : 'Check the credit note with it'}</button>}<Link className="btn" href="/skills/license">Open the skill</Link></div></div>;
     default: return null;
   }
 }
@@ -186,8 +189,8 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const flagged = Object.keys(p.flags).length > 0;
   return (
     <div className="review" style={pending ? { opacity: 0.8 } : undefined}>
-      <div className="rhead"><h3>{doc?.who} invoice{p.rerun ? ', re-run' : ''}</h3>
-        <span className="skillchip"><Icon name="leaf" /> Check a vendor invoice {vs(p.version)}</span>
+      <div className="rhead"><h3>{doc?.who} {p.skillId === 'license' ? 'credit note' : 'invoice'}{p.rerun ? ', re-run' : ''}</h3>
+        <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Check a vendor invoice'} {vs(p.version)}</span>
         <span className="count"><b>{counts.fine}</b> fine, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> Amber, <b style={{ color: 'var(--red)' }}>{counts.red}</b> Red{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
       {p.findings.map((f, i) => {
         const st = status(f);
@@ -206,7 +209,7 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
             </div>
             <div style={{ position: 'relative' }}>
               <button className={'flagbtn' + (flag ? ' on' : '')} aria-label="Not right" title={flag || 'Not right'} disabled={p.accepted} onClick={() => setMenu('fl-' + i)}><Icon name="flag" /></button>
-              {menu === 'fl-' + i && <div className="menu" style={{ left: 'auto', right: 0 }}><div className="mh">Not right because</div>{['Missed something', 'Wrong rule', 'Wrong source', 'Should have escalated'].map((x) => <button key={x} onClick={() => { setMenu(null); run(() => act.flagAction(ctx.chatId, m.id, f.check, x)); ctx.note('Noted. I\u2019ll suggest what to do with it when you accept.'); }}>{x}</button>)}</div>}
+              {menu === 'fl-' + i && <div className="menu" style={{ left: 'auto', right: 0 }}><div className="mh">Not right because</div>{['Missed something', 'Wrong rule', 'Wrong source', 'Should have escalated'].map((x) => <button key={x} onClick={() => { setMenu(null); run(async () => { const n = await act.flagAction(ctx.chatId, m.id, f.check, x); ctx.note(n ?? 'Noted. I\u2019ll suggest what to do with it when you accept.'); }); }}>{x}</button>)}</div>}
             </div>
           </div>
         );

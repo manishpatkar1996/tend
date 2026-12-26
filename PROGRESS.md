@@ -100,8 +100,18 @@
 - e2e: Monday to Wednesday through the UI (Brightline, night, Halyard edit and flag, night, accept the fix, see the Treasury re-run).
 - Left for later: the twin's Activity tab still shows the seeded week.
 
+## 2026-12-26: M5 onboarding, editing, fork, create, auto-run (PR #15, built with Manish). M5 done except Adoption picks.
+- Credit note: the wrong-skill card offers "Fork Check a vendor invoice into a credit-note skill" (`ensureCreditNoteSkill`: new skill v1.1, not yet checked, step 1 of Credit notes, added to Sarah's skills); "Check the credit note with it" runs the Credit notes workflow; accepting saves a keeper toward the 3 it needs. `LICENSE_CHECKS` / `LICENSE_BODY` in fixtures.
+- Workflow editing: Edit steps on the workflow page (`?edit=1`): add a step anywhere, edit, move, remove, then Save steps (`saveWorkflowSteps` replaces the rows). The step form has who does it, which skill, only when, produces, wait for my OK.
+- Create workflow (`/workflows/new`, blank or `?from=` a suggestion): describe, Draft the steps, edit them, inputs (toggle required), sources, Create workflow.
+- Create a skill (`/skills/new`): fork, describe (Sonnet drafts the SKILL.md when live, a template in mock), or paste a SKILL.md (front matter read with gray-matter).
+- Onboarding (`/onboarding`, from a Home card while the twin isn't set up): connect, scan, your work (untick, add), skills per workflow, three habits; finishing marks the twin onboarded.
+- Auto-run: flagging a missed issue while auto-run is on pauses it. Thursday's Ready for you items are still the seeded ones.
+- e2e: onboarding, Wednesday fork and credit note check, auto-run into Thursday, editing steps, creating a workflow and a skill.
+- Left: Adoption's Featured on Home and Alex's picks; the twin's Activity tab still shows the seeded week; the M6 polish list.
+
 ## Next
-- M5: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
+- M6 per BACKLOG.md, and the two items left above. Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.

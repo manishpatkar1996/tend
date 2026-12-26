@@ -1,0 +1,14 @@
+import { Suspense } from 'react';
+import { getSession } from '@/lib/session';
+import { skillNames, workflowsWithSteps } from '@/lib/queries';
+import { Onboarding } from '@/components/onboarding';
+
+async function View() {
+  const s = await getSession();
+  const [ws, sk] = await Promise.all([workflowsWithSteps(s.db, s.personaId), skillNames(s.db)]);
+  return <Onboarding first={s.persona.first} workflows={ws.map((w) => ({ id: w.id, name: w.name, evidence: w.description, per: w.perLabel ?? (w.perWeek ? `~${w.perWeek} a week` : 'Added by you'), isNew: w.isNew, steps: w.steps.filter((x) => x.kind !== 'tend' || !/^Gather/i.test(x.name)).map((x) => ({ name: x.name, kind: x.kind, skill: x.skillId ? sk[x.skillId] ?? null : null })) }))} />;
+}
+
+export default function Page() {
+  return <Suspense fallback={<div className="scrollarea" />}><View /></Suspense>;
+}

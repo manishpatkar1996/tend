@@ -1,0 +1,32 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { createSkillFromDescription, createSkillFromFile, forkCreditNoteSkill } from '@/app/actions';
+
+/** Three ways to start a skill: fork one that works, describe a new one, or paste a SKILL.md. */
+export function NewSkillOptions({ forked }: { forked: boolean }) {
+  const [mode, setMode] = useState<null | 'describe' | 'upload'>(null);
+  const [name, setName] = useState('');
+  const [what, setWhat] = useState('');
+  const [body, setBody] = useState('');
+  const [pending, start] = useTransition();
+  return (
+    <div className="list" style={{ marginTop: 22 }}>
+      {!forked && <div className="lrow"><span className="t"><b>Fork Check a vendor invoice into Check a credit note</b><br /><small>Recommended. People in Operations asked about credit notes 6 times this week. Keeps 9 of the 15 invoice checks and adds the original-invoice match, amount and refund method</small></span><button className="btn pri" disabled={pending} onClick={() => start(() => forkCreditNoteSkill())}>Fork it</button></div>}
+      <div className="lrow" style={{ display: 'block' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><span className="t"><b>Describe a new skill</b><br /><small>Say what it should do; Tend drafts the SKILL.md. It starts as not yet checked.</small></span>{mode !== 'describe' && <button className="btn" onClick={() => setMode('describe')}>Describe</button>}</div>
+        {mode === 'describe' && <div className="stepform" style={{ marginTop: 10 }}>
+          <label>Name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Check a W-9" /></label>
+          <label>What it should do<textarea className="search" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="e.g. Check a vendor's W-9 is signed, dated this year, and the name and tax ID match the new-vendor form" /></label>
+          <div><button className="btn pri" disabled={pending || !name.trim() || !what.trim()} onClick={() => start(() => createSkillFromDescription(name, what))}>{pending ? 'Drafting\u2026' : 'Draft the skill'}</button></div>
+        </div>}
+      </div>
+      <div className="lrow" style={{ display: 'block' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><span className="t"><b>Add a SKILL.md</b><br /><small>Paste one written for Claude; Tend reads its front matter</small></span>{mode !== 'upload' && <button className="btn" onClick={() => setMode('upload')}>Paste</button>}</div>
+        {mode === 'upload' && <div className="stepform" style={{ marginTop: 10 }}>
+          <label>SKILL.md<textarea className="search mono" rows={8} value={body} onChange={(e) => setBody(e.target.value)} placeholder={'---\nname: check-a-w9\ndescription: ...\n---\n# Check a W-9\n...'} /></label>
+          <div><button className="btn pri" disabled={pending || !/^---[\s\S]*name:/.test(body.trim())} onClick={() => start(() => createSkillFromFile(body))}>{pending ? 'Adding\u2026' : 'Add the skill'}</button></div>
+        </div>}
+      </div>
+    </div>
+  );
+}
