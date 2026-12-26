@@ -46,8 +46,15 @@
 - The runner takes its skill executor, input lookup and condition model as dependencies (`RunnerDeps`), so the executor (next item) plugs in without changes here.
 - 10 unit tests on PGlite against the seeded invoice workflow.
 
+## 2026-12-26: M2 skill executor and model switch (PR #6, built in chat with Manish)
+- `src/lib/ai/models.ts`: `LLM_MODE=live` with a key uses `claude-sonnet-5-5` / `claude-haiku-5-5`; otherwise `mockModel(text)` (MockLanguageModelV4) so mock and live go through the same `generateText` + `Output.object` call.
+- `src/lib/skills/executor.ts`: instructions = live SKILL.md + workflow preferences + the person's twin facts (work, everywhere, this skill) + limits. Findings skills (`nda`, `license`) get the document lines, PO and vendor record, and a quote check against the cited line. Draft skills write from the findings that aren't fine. `gatherInputs` treats Coupa as present only when the twin has access, so Sarah (Coupa off) is asked for the PO.
+- `src/lib/skills/fixtures.ts`: mock output from the prototype (findings per document and version, long and short vendor drafts, single-skill answers).
+- Runner saves `tokens_in` / `tokens_out` on skill steps.
+- Decision: the short vendor email is used when preferences mention "120 words" (the Wednesday preference), as in the prototype.
+
 ## Next
-- M2 per BACKLOG.md: skill executor and the mock model, then chat.
+- M2: chat (empty state, + and @, task opens a chat), workflow run in chat, wrap-up and draft, canned skill chats, Brightline e2e.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
