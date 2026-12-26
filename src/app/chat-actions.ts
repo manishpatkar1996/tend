@@ -1,0 +1,94 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { refresh, revalidatePath } from 'next/cache';
+import { getSession } from '@/lib/session';
+import * as chat from '@/lib/chat/service';
+import type { FindingStatus } from '@/lib/runner';
+
+async function ctx() {
+  const s = await getSession();
+  return { db: s.db, personaId: s.personaId, day: s.day };
+}
+
+/** Open a Home task. Redirects to its chat, or returns a note when the task isn't part of the sample story. */
+export async function openTaskAction(taskId: string) {
+  const { db, personaId, day } = await ctx();
+  const id = await chat.openTask(db, personaId, day, taskId);
+  if (!id) return 'Not part of the sample story. The Brightline invoice, Halyard invoice and credit note run end to end.';
+  revalidatePath('/', 'layout'); // the sidebar's recent chats
+  redirect(`/chat/${id}`);
+}
+
+export async function startChatAction(input: chat.ChatInput) {
+  const { db, personaId, day } = await ctx();
+  const id = await chat.startChat(db, personaId, day, input);
+  revalidatePath('/', 'layout');
+  redirect(`/chat/${id}`);
+}
+
+export async function sendAction(chatId: string, input: chat.ChatInput) {
+  const { db, personaId, day } = await ctx();
+  await chat.sendInChat(db, personaId, day, chatId, input);
+  refresh();
+}
+
+export async function pickInvoiceAction(chatId: string, msgId: number, documentId: string) {
+  const { db, personaId, day } = await ctx();
+  await chat.pickInvoice(db, personaId, day, chatId, msgId, documentId);
+  refresh();
+}
+
+export async function submitFormAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await chat.submitForm(db, personaId, chatId, msgId);
+  refresh();
+}
+
+export async function setStatusAction(chatId: string, msgId: number, check: string, status: FindingStatus) {
+  const { db, personaId } = await ctx();
+  await chat.setFindingStatus(db, personaId, chatId, msgId, check, status);
+  refresh();
+}
+
+export async function flagAction(chatId: string, msgId: number, check: string, reason: string) {
+  const { db, personaId } = await ctx();
+  await chat.flagFinding(db, personaId, chatId, msgId, check, reason);
+  refresh();
+}
+
+export async function pinAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await chat.pinReview(db, personaId, chatId, msgId);
+  refresh();
+}
+
+export async function acceptAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await chat.acceptReview(db, personaId, chatId, msgId);
+  refresh();
+}
+
+export async function emailVendorAction(chatId: string) {
+  const { db, personaId } = await ctx();
+  await chat.emailVendor(db, personaId, chatId);
+  refresh();
+}
+
+export async function wrapChoiceAction(chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context') {
+  const { db, personaId } = await ctx();
+  await chat.wrapChoice(db, personaId, chatId, msgId, index, choice);
+  refresh();
+}
+
+export async function acceptCannedAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await chat.acceptCanned(db, personaId, chatId, msgId);
+  refresh();
+}
+
+export async function cannedNextAction(chatId: string, key: string) {
+  const { db, personaId } = await ctx();
+  await chat.cannedNext(db, personaId, chatId, key);
+  refresh();
+}
+

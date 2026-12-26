@@ -1,0 +1,232 @@
+'use client';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { Icon } from './icon';
+import { Composer, type ComposerData, type ComposerInput } from './composer';
+import * as act from '@/app/chat-actions';
+import type { Finding, FindingStatus } from '@/lib/runner/types';
+import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
+import { CANNED } from '@/lib/skills/fixtures';
+
+export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
+export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
+export type SkillInfo = { name: string; version: number; cleared: string };
+type Ctx = { drafted: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void };
+
+const vs = (n: number) => `v1.${n}`;
+const LABEL: Record<string, string> = { fine: 'Fine', amber: 'Amber', red: 'Red', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
+const CLS: Record<string, string> = { fine: 'fine', amber: 'amber', red: 'red', escalate: 'esc', couldnt: 'amber' };
+const STAGES = ['Inputs', 'Check', 'Your review', 'Email the vendor', 'Done'];
+
+/** Start a new chat from a composer (Home, New chat). */
+export function StartComposer({ data, placeholder, down }: { data: ComposerData; placeholder?: string; down?: boolean }) {
+  return <Composer data={data} placeholder={placeholder} down={down} onSend={(i) => act.startChatAction(i)} />;
+}
+
+/** A Home task's button: opens its chat. */
+export function TaskButton({ taskId, label, primary }: { taskId: string; label: string; primary?: boolean }) {
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+      <button className={'btn' + (primary ? ' pri' : '')} disabled={pending} onClick={() => start(async () => { const r = await act.openTaskAction(taskId); if (r) setNote(r); })}>{pending ? 'Opening\u2026' : label}</button>
+      {note && <span className="desc" role="status" style={{ fontSize: 12, maxWidth: 220, textAlign: 'right' }}>{note}</span>}
+    </span>
+  );
+}
+
+/** Cards in the "Pick up today's work" list on the empty chat. */
+export function TaskRowButton({ taskId, children }: { taskId: string; children: React.ReactNode }) {
+  const [pending, start] = useTransition();
+  return <button className="ecrow" disabled={pending} style={pending ? { opacity: 0.6 } : undefined} onClick={() => start(async () => { await act.openTaskAction(taskId); })}>{children}</button>;
+}
+
+export function RunWorkflowCard({ id, name, steps }: { id: string; name: string; steps: string[] }) {
+  const [pending, start] = useTransition();
+  return <button className="runcard" disabled={pending} onClick={() => start(async () => { await act.startChatAction({ workflowId: id }); })}><span className="wfic sm"><Icon name="flow" /></span><span><b>{name}</b><small>{steps.join(', then ')}</small></span></button>;
+}
+
+export function StartChip({ input, icon, children }: { input: ComposerInput; icon: string; children: React.ReactNode }) {
+  const [pending, start] = useTransition();
+  return <button className="chip" disabled={pending} onClick={() => start(async () => { await act.startChatAction(input); })}><Icon name={icon} /> {children}</button>;
+}
+
+export function ChatView(props: { chat: { id: string; title: string }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData }) {
+  const { chat, wf, msgs, stage, skills } = props;
+  const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
+  useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
+  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast };
+  const s = props.skillId ? skills[props.skillId] : null;
+  const d = doc ? props.docs[doc.id] : null;
+  return (
+    <>
+      <div className="chathead"><h2>{chat.title}</h2>
+        {wf ? (chat.title !== wf.name && <Link className="wfchip" href={`/workflows/${wf.id}`}><Icon name="flow" /> {wf.name}</Link>) : s && <span className="skillchip"><Icon name="leaf" /> {s.name} {vs(s.version)}</span>}
+        {stage >= 0 && <span className="stages" aria-label="Progress">{STAGES.map((t, i) => <span key={t} className={'stg' + (i < stage ? ' done' : i === stage ? ' on' : '')}>{t}</span>)}</span>}
+      </div>
+      <div className="scrollarea"><div className="msgs">
+        {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
+        <div ref={end} />
+      </div></div>
+      <div className="composerdock"><Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={(i) => act.sendAction(chat.id, i)} /></div>
+      {d && (
+        <aside className="docpanel float" aria-label="Document">
+          <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={() => setDoc(null)}><Icon name="x" /></button></div>
+          <div className="docbody"><h3>{d.title}</h3>
+            {d.lines.map(([n, h, text]) => <div key={n} id={`cl-${n}`} className={'clause' + (doc?.line === n ? ' hl' : '')} ref={doc?.line === n ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}><b>{n}. {h}</b>{text}</div>)}
+          </div>
+        </aside>
+      )}
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </>
+  );
+}
+
+function useAct() {
+  const [pending, start] = useTransition();
+  return { pending, run: (f: () => Promise<unknown>) => start(async () => { await f(); }) };
+}
+
+function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as Record<string, never>;
+  const { pending, run } = useAct();
+  switch (m.kind) {
+    case 'user': {
+      const docId = p.documentId as string | null;
+      return <div className="u">
+        {p.workflowId && <span className="wfchip"><Icon name="flow" /> {p.workflowId === 'nda' ? 'Vendor invoices' : String(p.workflowId)}</span>}
+        {p.skillId && ctx.skills[p.skillId] && <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId].name}</span>}
+        {docId && ctx.docs[docId] && <span className="filechip"><Icon name="file" /> {ctx.docs[docId].fileName}</span>}
+        {p.text && <span>{p.text}</span>}
+      </div>;
+    }
+    case 'assistant': return <div className="a">{p.text}</div>;
+    case 'note': return <p className="note">{p.text}</p>;
+    case 'steps': return <div className="steps">{(p.items as string[]).map((t, i) => <div key={i}><Icon name="check" /> {t.startsWith('Using ') ? <span className="skillchip"><Icon name="leaf" /> {t.replace('Using ', '')}</span> : t}</div>)}</div>;
+    case 'wfstart': {
+      const picked = p.picked as string | undefined;
+      return <div className="a"><p>Running <b>Vendor invoices</b>: gather the inputs, check the invoice, your review, then an email to the vendor if anything needs fixing. Which invoice?</p>
+        {picked ? <p className="note" style={{ marginTop: 8 }}>Picked {ctx.docs[picked]?.fileName}</p>
+          : ctx.pickable.length ? <div className="howlist">{ctx.pickable.map((k) => <button key={k} className="howitem" disabled={pending} onClick={() => run(() => act.pickInvoiceAction(ctx.chatId, m.id, k))}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="file" /></span><span><b>{ctx.docs[k].fileName}</b><span className="desc">{ctx.docs[k].who}. From the AP inbox</span></span></button>)}</div>
+          : <p style={{ marginTop: 8 }}>No new invoices in the AP inbox.</p>}
+        {!picked && <p className="note" style={{ marginTop: 8 }}>Or attach another invoice with +.</p>}
+      </div>;
+    }
+    case 'inputs': return <div className="inputscheck"><b>Checking the inputs</b>
+      {(p.rows as [string, string, boolean, string][]).map(([n, fmt, ok, note]) => <div key={n} className={'icrow' + (ok ? '' : ' miss')}><span className="ick">{ok ? <Icon name="check" /> : '!'}</span><span><b>{n}</b> <small>{fmt}</small></span><span className="desc">{note}</span></div>)}
+      <p className="note" style={{ marginTop: 6 }}>{p.note}</p></div>;
+    case 'form': {
+      const done = !!p.done;
+      return <div className="a"><p>{done ? 'Thanks. Checking it now.' : 'Two quick questions before I check it:'}</p>
+        <div className="formcard" style={{ marginTop: 10 }}>
+          {!p.known ? <label>Which of our entities is billed?<select disabled={done} defaultValue={p.entity}><option>{p.entity}</option><option>Ashby Lane Capital (UK) LLP</option></select></label> : <p className="note">Billed entity from your twin: {p.entity}</p>}
+          <label>{p.coupa ? 'Purchase order, found in Coupa' : 'Which purchase order? Coupa isn\u2019t connected'}<select disabled={done}><option>{p.po}</option><option>Another PO</option></select></label>
+          <label>Vendor type<select disabled={done}><option>{p.vendorKind}</option><option>Other</option></select></label>
+          {!done && <div><button className="btn pri" disabled={pending} onClick={() => run(() => act.submitFormAction(ctx.chatId, m.id))}>{pending ? 'Checking\u2026' : 'Check the invoice'}</button></div>}
+        </div></div>;
+    }
+    case 'review': return <Review m={m} ctx={ctx} />;
+    case 'wrap': return <Wrap m={m} ctx={ctx} />;
+    case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft email to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
+      <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}>{p.body}</div>
+      <div className="racts" style={{ marginTop: 10 }}><button className="btn" onClick={() => { navigator.clipboard?.writeText(String(p.body)); ctx.note('Copied. Paste it into your email.'); }}><Icon name="copy" /> Copy the draft</button></div>
+      <p className="guide" style={{ marginTop: 10 }}><Icon name="check" /> Invoice check done for {p.who}. Edit the draft, then send it from your email. Approve the invoice in Coupa.</p></div>;
+    case 'canned': {
+      const k = CANNED[p.key as string] ?? CANNED.summarize;
+      return <div className="a">
+        <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}><b style={{ fontFamily: 'var(--sans)', fontSize: 14 }}>{k.title}</b>{'\n'}{k.body}</div>
+        <div className="racts" style={{ fontFamily: 'var(--sans)', marginTop: 10 }}>
+          {p.ok ? <span className="pill"><Icon name="check" /> Accepted</span> : <><button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptCannedAction(ctx.chatId, m.id))}>Accept</button><button className="btn" onClick={() => ctx.note('Noted as not right. Tonight\u2019s run will look at it.')}>Not right</button></>}
+          {k.next && <button className="btn" disabled={pending} onClick={() => run(() => act.cannedNextAction(ctx.chatId, k.next![1]))}>Next: {k.next[0]}</button>}
+        </div>
+        <p className="note" style={{ marginTop: 6 }}>Sample answer: only the Brightline invoice, Halyard invoice and credit note run end to end.</p></div>;
+    }
+    case 'how': {
+      const items: [string, string][] = [['nda', 'Mike used it on 12 invoices last week'], ['reply', 'Writes the email to the vendor from your check'], ['markup', 'For monthly vendor statements']];
+      return <div className="a"><p>For vendor invoices, three skills fit. Each is cleared for this kind of work:</p>
+        <div className="howlist">{items.filter(([id]) => ctx.skills[id]).map(([id, ex]) => <Link key={id} className="howitem" href={`/skills/${id}`}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span><span><b>{ctx.skills[id].name}</b><span className="desc">{ex}</span><br /><span className="badge" style={{ marginTop: 6 }}><Icon name="shield" /> {ctx.skills[id].cleared}</span></span></Link>)}</div>
+        <p style={{ marginTop: 12 }}>To start, press + and attach the invoice, or type @ to pick one of these.</p></div>;
+    }
+    case 'wrongskill': return <div className="a"><p>This is a credit note, not an invoice. Check a vendor invoice isn&rsquo;t meant for credit notes: it would treat the $1,200 as money we owe, and it wouldn&rsquo;t check the original invoice or how the money comes back.</p>
+      <p style={{ marginTop: 10 }}>9 of its 15 checks still apply, including vendor, entity, duplicates and currency. There&rsquo;s no credit-note skill yet; people in Operations have asked for one 6 times this week.</p></div>;
+    default: return null;
+  }
+}
+
+function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as unknown as ReviewPayload;
+  const [menu, setMenu] = useState<string | null>(null);
+  const { pending, run } = useAct();
+  const doc = ctx.docs[p.docId];
+  const status = (f: Finding) => (p.edits[f.check] ?? f.status) as FindingStatus;
+  const counts = { fine: 0, amber: 0, red: 0, escalate: 0 } as Record<string, number>;
+  p.findings.forEach((f) => { const st = status(f); counts[st === 'couldnt' ? 'amber' : st]++; });
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.menu')) setMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
+  const edited = Object.keys(p.edits).length > 0;
+  const flagged = Object.keys(p.flags).length > 0;
+  return (
+    <div className="review" style={pending ? { opacity: 0.8 } : undefined}>
+      <div className="rhead"><h3>{doc?.who} invoice{p.rerun ? ', re-run' : ''}</h3>
+        <span className="skillchip"><Icon name="leaf" /> Check a vendor invoice {vs(p.version)}</span>
+        <span className="count"><b>{counts.fine}</b> fine, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> Amber, <b style={{ color: 'var(--red)' }}>{counts.red}</b> Red{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
+      {p.findings.map((f, i) => {
+        const st = status(f);
+        const isEdited = !!p.edits[f.check];
+        const flag = p.flags[f.check];
+        return (
+          <div className={'rrow' + (m.fresh ? ' rowin' : '')} style={m.fresh ? { animationDelay: `${i * 70}ms` } : undefined} key={f.check} data-check={f.check}>
+            <div className="name">{f.name ?? f.check}{isEdited && <span className="edited">edited</span>}</div>
+            <div className="status">
+              <button className={'st ' + CLS[st]} aria-label={`Status ${LABEL[st]}, change`} disabled={p.accepted} onClick={() => setMenu('st-' + i)}>{LABEL[st]}</button>
+              {menu === 'st-' + i && <div className="menu"><div className="mh">Change to</div>{(['fine', 'amber', 'red', 'escalate'] as FindingStatus[]).map((x) => <button key={x} onClick={() => { setMenu(null); run(() => act.setStatusAction(ctx.chatId, m.id, f.check, x)); }}>{LABEL[x]}</button>)}</div>}
+            </div>
+            <div className="note">{f.note}
+              {f.quote && <button className="quote" onClick={() => ctx.openDoc(p.docId, f.line)}><span className="cl">Line {f.line}</span>&ldquo;{f.quote}&rdquo;{f.quoteOk === false && <span className="edited" style={{ marginLeft: 6 }}>not found on that line</span>}</button>}
+              {(isEdited || flag) && !p.accepted && <span className="noted">Noted{flag ? ': ' + flag.toLowerCase() : ''}. I&rsquo;ll suggest what to do with it when you accept.</span>}
+            </div>
+            <div style={{ position: 'relative' }}>
+              <button className={'flagbtn' + (flag ? ' on' : '')} aria-label="Not right" title={flag || 'Not right'} disabled={p.accepted} onClick={() => setMenu('fl-' + i)}><Icon name="flag" /></button>
+              {menu === 'fl-' + i && <div className="menu" style={{ left: 'auto', right: 0 }}><div className="mh">Not right because</div>{['Missed something', 'Wrong rule', 'Wrong source', 'Should have escalated'].map((x) => <button key={x} onClick={() => { setMenu(null); run(() => act.flagAction(ctx.chatId, m.id, f.check, x)); ctx.note('Noted. I\u2019ll suggest what to do with it when you accept.'); }}>{x}</button>)}</div>}
+            </div>
+          </div>
+        );
+      })}
+      {doc && doc.couldnt.length > 0 && <div className="couldnt"><b>Couldn&rsquo;t check</b>{doc.couldnt.map((x) => <span key={x}>{x}</span>)}</div>}
+      <div className="rfoot">
+        {p.accepted ? <span className="pill"><Icon name="check" /> Accepted</span> : <button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptAction(ctx.chatId, m.id))}>Accept</button>}
+        <button className="btn" disabled={pending || p.pinned} onClick={() => run(() => act.pinAction(ctx.chatId, m.id))}>{p.pinned ? 'Pinned' : 'Keep this right'}</button>
+        <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the invoice.' : 'Some quotes didn\u2019t match the invoice.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the Red and Amber items. Tap a status to change it, or flag a finding, then Accept.'}</span>
+      </div>
+    </div>
+  );
+}
+
+const WRAP_K: Record<string, [string, string]> = { gap: ['Skill gap', 'spark'], context: ['Missing context', 'file'], tonight: ['For tonight\u2019s run', 'moon'], keeper: ['Saved', 'check'] };
+function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as { items: WrapItem[]; next: string | null };
+  const { pending, run } = useAct();
+  return (
+    <div className="wrapcard">
+      <div className="wraph"><b>What I took from this chat</b><span className="desc">{p.items.length} thing{p.items.length > 1 ? 's' : ''}</span></div>
+      {p.items.map((it, i) => (
+        <div className="witem" key={i}>
+          <span className="ic"><Icon name={WRAP_K[it.k][1]} /></span>
+          <div><div className="k">{WRAP_K[it.k][0]}</div><div>{it.t}</div>{it.d && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{it.d}</div>}
+            {it.state === 'ask' && it.k === 'gap' && <div className="racts"><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'once'))}>Just this once</button></div>}
+            {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always ask for timesheets first</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
+            {it.state !== 'ask' && it.res && <div className="desc" style={{ fontSize: 13, marginTop: 4, color: 'var(--moss)' }}>{it.res}</div>}
+          </div>
+        </div>
+      ))}
+      {p.next && !ctx.drafted && <div className="wnext"><span className="desc">Next in Vendor invoices</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
+    </div>
+  );
+}

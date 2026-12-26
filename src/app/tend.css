@@ -690,3 +690,9 @@ i.bad,.dot.bad{background:var(--red)}
 .wfdgrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 .fstart,.fstep{position:relative}
 .fstart::before,.fstep::before{content:'';position:absolute;left:15px;top:32px;bottom:0;border-left:2px solid var(--line)}
+/* chat (M2) */
+.docpanel.float{position:fixed;right:0;top:0;width:min(440px,100%);z-index:20;box-shadow:-20px 0 40px -20px rgba(0,0,0,.3)}
+@keyframes rowin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.rrow.rowin{animation:rowin .3s both}
+@media (prefers-reduced-motion:reduce){.rrow.rowin{animation:none}}
+.rrow:has(.menu){position:relative;z-index:5}

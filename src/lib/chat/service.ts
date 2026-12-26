@@ -1,0 +1,300 @@
+// Chat: what happens when a person opens a task, sends a message, or acts on a card in a chat.
+// Messages are rows in chat_messages ({ kind, payload }). Workflow runs go through the runner, so every step is
+// saved and traced; the chat only shows where the run is and what the person decided.
+import { and, asc, eq } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import * as t from '@/db/schema';
+import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus, type RunState } from '@/lib/runner';
+import { runnerDeps } from '@/lib/skills/executor';
+import { CANNED } from '@/lib/skills/fixtures';
+
+export const vs = (n: number) => `v1.${n}`;
+export type ChatInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
+export type WrapItem = { k: 'gap' | 'context' | 'tonight' | 'keeper'; state: 'ask' | 'done'; t: string; d?: string; res?: string; rule?: string };
+export type ReviewPayload = { runId: number; docId: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean };
+
+const ENTITY = 'Ashby Lane Capital US LLC';
+const newId = () => 'c' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+
+async function add(db: Db, chatId: string, personaId: string, kind: string, payload: Record<string, unknown> = {}) {
+  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind, payload }).returning();
+  return m;
+}
+async function msgById(db: Db, chatId: string, id: number) {
+  const [m] = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.id, id)));
+  if (!m) throw new Error('Message not found');
+  return m;
+}
+const setPayload = (db: Db, id: number, payload: Record<string, unknown>) => db.update(t.chatMessages).set({ payload }).where(eq(t.chatMessages.id, id));
+async function getChat(db: Db, chatId: string, personaId: string) {
+  const [c] = await db.select().from(t.chats).where(and(eq(t.chats.id, chatId), eq(t.chats.personaId, personaId)));
+  if (!c) throw new Error('Chat not found');
+  return c;
+}
+async function skillLabel(db: Db, id: string) {
+  const [s] = await db.select().from(t.skills).where(eq(t.skills.id, id));
+  return s ? `${s.name} ${vs(s.liveVersion)}` : id;
+}
+async function doc(db: Db, id: string) {
+  const [d] = await db.select().from(t.documents).where(eq(t.documents.id, id));
+  if (!d) throw new Error(`Document ${id} not found`);
+  return d;
+}
+const docTitle = (d: { who: string; kind: string }) => d.who + (d.kind === 'credit_note' ? ' credit note' : ' invoice');
+
+async function createChat(db: Db, personaId: string, day: number, o: { title: string; workflowId?: string | null; skillId?: string | null; documentId?: string | null }) {
+  const id = newId();
+  await db.insert(t.chats).values({ id, personaId, title: o.title.slice(0, 60), workflowId: o.workflowId ?? null, skillId: o.skillId ?? null, documentId: o.documentId ?? null, day });
+  return id;
+}
+
+/** Check a document: read it, gather the inputs (via the runner), then ask the two questions. */
+async function beginDocument(db: Db, personaId: string, day: number, chatId: string, documentId: string, taskId?: string) {
+  const d = await doc(db, documentId);
+  await add(db, chatId, personaId, 'steps', { items: [`Reading ${d.fileName}`, `Using ${await skillLabel(db, 'nda')}`] });
+  if (d.kind === 'credit_note') {
+    await db.update(t.chats).set({ title: docTitle(d), documentId, skillId: 'nda', workflowId: null }).where(eq(t.chats.id, chatId));
+    await add(db, chatId, personaId, 'wrongskill', { done: false });
+    return;
+  }
+  const run = await startRun(db, { workflowId: 'nda', personaId, title: docTitle(d), documentId, taskId, day });
+  await db.update(t.chats).set({ title: docTitle(d), documentId, workflowId: 'nda', skillId: 'nda', runId: run.id }).where(eq(t.chats.id, chatId));
+  await advanceUntilStopped(db, run.id, runnerDeps(), 1); // gather only
+  const [r] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  const st = r.state as RunState;
+  const [twin] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
+  const coupa = !!twin?.access?.coupa;
+  const po = (d.po ?? '').split(',')[0];
+  const has = (name: string) => !!st.inputs?.[name];
+  const rows: [string, string, boolean, string][] = [
+    ['The invoice', 'PDF', has('The invoice'), d.fileName],
+    ['Purchase order', 'Coupa record', has('Purchase order'), coupa ? `Found ${po} in Coupa` : 'Coupa isn\u2019t connected, so I\u2019ll ask you'],
+    ['Timesheet or callout log', 'PDF or Excel', has('Timesheet or delivery note'), has('Timesheet or delivery note') ? 'Approved November timesheet' : 'Mentioned on the invoice but not attached'],
+    ['Vendor record', 'Vendor list', has('Vendor record'), 'Found, bank details on file'],
+  ];
+  const note = st.missingOptional?.length ? 'The callout log is optional for this workflow, so I\u2019ll carry on and mark the hours I can\u2019t check. You can make it required in the workflow\u2019s inputs.' : 'Everything required is here.';
+  await add(db, chatId, personaId, 'inputs', { rows, note });
+  const facts = await db.select().from(t.twinFacts).where(eq(t.twinFacts.personaId, personaId));
+  await add(db, chatId, personaId, 'form', { docId: documentId, known: facts.some((f) => /billed to/i.test(f.text)), entity: ENTITY, po: d.po, vendorKind: d.vendorKind, coupa, done: false });
+}
+
+async function canned(db: Db, personaId: string, chatId: string, key: string) {
+  const c = CANNED[key] ?? CANNED[key.replace(/^nda$/, 'ndaClean')] ?? CANNED.summarize;
+  await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, c.skill)}`] });
+  await add(db, chatId, personaId, 'canned', { key: CANNED[key] ? key : 'summarize', skillId: c.skill, ok: false });
+}
+
+async function respond(db: Db, personaId: string, day: number, chatId: string, i: ChatInput) {
+  if (i.documentId) return beginDocument(db, personaId, day, chatId, i.documentId);
+  if (i.workflowId) {
+    if (i.workflowId === 'nda') return void (await add(db, chatId, personaId, 'wfstart', { workflowId: 'nda' }));
+    const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, i.workflowId)).orderBy(asc(t.workflowSteps.position));
+    const first = steps.find((s) => s.kind === 'skill' && s.skillId);
+    if (first?.skillId) return canned(db, personaId, chatId, first.skillId);
+    return void (await add(db, chatId, personaId, 'assistant', { text: i.workflowId === 'lic' ? 'There\u2019s no credit-note skill yet. Attach the credit note with + and I\u2019ll show which invoice checks still apply.' : 'This workflow has no skills yet. Tell me what you\u2019re working on and I\u2019ll suggest the steps.' }));
+  }
+  if (i.skillId === 'nda') return void (await add(db, chatId, personaId, 'assistant', { text: 'Attach the invoice with + and I\u2019ll check it against the contract and purchase order.' }));
+  if (i.skillId) return canned(db, personaId, chatId, i.skillId);
+  const text = i.text ?? '';
+  const c = await getChat(db, chatId, personaId);
+  if (/draft|reply|email/i.test(text) && c.runId) return emailVendor(db, personaId, chatId);
+  if (/how|what can/i.test(text)) return void (await add(db, chatId, personaId, 'how', {}));
+  await add(db, chatId, personaId, 'assistant', { text: /invoice|bill/i.test(text) ? 'This sounds like Vendor invoices. Type @ to run the workflow, or press + to attach the invoice.' : 'Tell me what you\u2019re working on, press + to attach a document, or type @ to run a workflow or use a skill.' });
+}
+
+const defaultText = (i: ChatInput, kind?: string) => i.text?.trim() || (i.documentId ? (kind === 'credit_note' ? 'Can you check this credit note?' : 'Check this invoice') : '');
+
+/** A new chat from the composer (Home or New chat). Returns the chat id. */
+export async function startChat(db: Db, personaId: string, day: number, i: ChatInput) {
+  const d = i.documentId ? await doc(db, i.documentId) : null;
+  const wfName = i.workflowId ? (await db.select().from(t.workflows).where(eq(t.workflows.id, i.workflowId)))[0]?.name : null;
+  const skName = i.skillId ? (await db.select().from(t.skills).where(eq(t.skills.id, i.skillId)))[0]?.name : null;
+  const title = d ? docTitle(d) : wfName ?? skName ?? (i.text?.trim() || 'New chat');
+  const id = await createChat(db, personaId, day, { title, workflowId: i.workflowId, skillId: i.skillId, documentId: i.documentId });
+  await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null });
+  await respond(db, personaId, day, id, i);
+  return id;
+}
+
+/** A message in an existing chat. */
+export async function sendInChat(db: Db, personaId: string, day: number, chatId: string, i: ChatInput) {
+  await getChat(db, chatId, personaId);
+  const d = i.documentId ? await doc(db, i.documentId) : null;
+  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null });
+  await respond(db, personaId, day, chatId, i);
+}
+
+/** Open a task from Home. Returns the chat to show, or null when the task isn't part of the sample story. */
+export async function openTask(db: Db, personaId: string, day: number, taskId: string): Promise<string | null> {
+  const [task] = await db.select().from(t.tasks).where(and(eq(t.tasks.id, taskId), eq(t.tasks.personaId, personaId), eq(t.tasks.day, day)));
+  if (!task) return null;
+  if (task.chat) {
+    const [c] = await db.select().from(t.chats).where(and(eq(t.chats.personaId, personaId), eq(t.chats.documentId, task.chat)));
+    if (c) return c.id;
+  }
+  if (!task.documentId && !task.skillId) return null;
+  await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoNothing();
+  if (task.documentId) {
+    const d = await doc(db, task.documentId);
+    const id = await createChat(db, personaId, day, { title: docTitle(d), documentId: d.id, workflowId: d.kind === 'invoice' ? 'nda' : null, skillId: 'nda' });
+    await add(db, id, personaId, 'user', { text: defaultText({ documentId: d.id }, d.kind), documentId: d.id });
+    await beginDocument(db, personaId, day, id, d.id, taskId);
+    return id;
+  }
+  const id = await createChat(db, personaId, day, { title: task.title.replace(/[\u201c\u201d]/g, ''), skillId: task.skillId });
+  await add(db, id, personaId, 'user', { text: task.title, skillId: task.skillId });
+  await canned(db, personaId, id, task.canned || task.skillId!);
+  return id;
+}
+
+/** Run a workflow on the invoice picked from the AP inbox. */
+export async function pickInvoice(db: Db, personaId: string, day: number, chatId: string, msgId: number, documentId: string) {
+  const m = await msgById(db, chatId, msgId);
+  await setPayload(db, m.id, { ...m.payload, picked: documentId });
+  await add(db, chatId, personaId, 'user', { text: 'Run it on this one', documentId });
+  const taskId = documentId === 'larkspur' ? 'in-lark' : documentId === 'corvane' ? 'in-corv' : null;
+  if (taskId) await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoNothing();
+  await beginDocument(db, personaId, day, chatId, documentId, taskId ?? undefined);
+}
+
+/** The two questions answered: remember the entity, give the PO if Coupa couldn't, run the check. */
+export async function submitForm(db: Db, personaId: string, chatId: string, msgId: number) {
+  const c = await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  if ((m.payload as { done?: boolean }).done || !c.runId) return;
+  await setPayload(db, m.id, { ...m.payload, done: true });
+  const d = await doc(db, c.documentId!);
+  const facts = await db.select().from(t.twinFacts).where(eq(t.twinFacts.personaId, personaId));
+  if (!facts.some((f) => /billed to/i.test(f.text))) await db.insert(t.twinFacts).values({ personaId, section: 'work', text: `Invoices are billed to ${ENTITY}`, source: 'From your answer in a chat', when: 'Today' });
+  if (!facts.some((f) => f.text.includes(d.who))) await db.insert(t.twinFacts).values({ personaId, section: 'right_now', text: `Working on the ${d.who} invoice`, source: 'From your chats', when: 'Today', expiresLabel: 'Clears after 30 days' });
+  await add(db, chatId, personaId, 'steps', { items: ['Running 15 checks against the contract, purchase order and vendor record', 'Matching every quote against the invoice'] });
+  const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
+  if (run.status === 'needs_input') await resume(db, run.id, { inputs: Object.fromEntries(((run.state as RunState).missingRequired ?? []).map((n) => [n, true])) });
+  await advanceUntilStopped(db, run.id, runnerDeps());
+  const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  const st = after.state as RunState;
+  if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: 'The check didn\u2019t finish. Try again in a moment.' }));
+  const review: ReviewPayload = { runId: run.id, docId: d.id, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false };
+  await add(db, chatId, personaId, 'review', review);
+}
+
+async function review(db: Db, chatId: string, msgId: number) {
+  const m = await msgById(db, chatId, msgId);
+  return { m, p: m.payload as unknown as ReviewPayload };
+}
+
+export async function setFindingStatus(db: Db, personaId: string, chatId: string, msgId: number, check: string, status: FindingStatus) {
+  await getChat(db, chatId, personaId);
+  const { m, p } = await review(db, chatId, msgId);
+  if (p.accepted) return;
+  const f = p.findings.find((x) => x.check === check);
+  if (!f) return;
+  const edits = { ...p.edits };
+  if (f.status === status) delete edits[check]; else edits[check] = status;
+  await setPayload(db, m.id, { ...p, edits });
+}
+
+export async function flagFinding(db: Db, personaId: string, chatId: string, msgId: number, check: string, reason: string) {
+  await getChat(db, chatId, personaId);
+  const { m, p } = await review(db, chatId, msgId);
+  if (p.accepted) return;
+  await setPayload(db, m.id, { ...p, flags: { ...p.flags, [check]: reason } });
+}
+
+export async function pinReview(db: Db, personaId: string, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const { m, p } = await review(db, chatId, msgId);
+  await setPayload(db, m.id, { ...p, pinned: true });
+  await db.update(t.keepers).set({ pinned: true }).where(eq(t.keepers.runId, p.runId));
+  await db.insert(t.signals).values({ runId: p.runId, personaId, type: 'pin', payload: { skillId: 'nda', version: p.version } });
+}
+
+const LABEL: Record<string, string> = { fine: 'Fine', amber: 'Amber', red: 'Red', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
+
+/** The wrap-up rules on Accept (no model): edited → skill gap, couldn't check → missing context, flag only → tonight, nothing → keeper. */
+export function wrapItems(p: ReviewPayload, couldnt: string[]): WrapItem[] {
+  const items: WrapItem[] = [];
+  for (const [check, to] of Object.entries(p.edits)) {
+    const f = p.findings.find((x) => x.check === check);
+    const name = f?.name ?? check;
+    if (p.docId === 'corvane' && check === 'rate' && to === 'red' && p.version < 4) items.push({ k: 'gap', state: 'ask', t: 'You marked the after-hours line Red because the contract needs written pre-approval and the PO has none. That would apply to any vendor.', d: 'Update Check a vendor invoice: after-hours or overtime charges are Red unless the PO shows pre-approval.', rule: 'After-hours or overtime: mark it Red unless the purchase order shows written pre-approval, and suggest holding that line.' });
+    else items.push({ k: 'gap', state: 'ask', t: `You changed \u201c${name}\u201d to ${LABEL[to]}.`, d: `Update Check a vendor invoice so lines like this are ${LABEL[to]}?`, rule: `${name}: treat lines like this one as ${LABEL[to]}.` });
+  }
+  if (couldnt.length) items.push({ k: 'context', state: 'ask', t: 'The callout log wasn\u2019t attached, so the after-hours hours couldn\u2019t be checked.', d: 'Missing context, not a skill problem. I can ask for the timesheet or delivery note before checking an invoice.' });
+  for (const [check, reason] of Object.entries(p.flags)) {
+    if (p.edits[check]) continue;
+    const name = p.findings.find((x) => x.check === check)?.name ?? check;
+    items.push({ k: 'tonight', state: 'done', t: `You flagged \u201c${name}\u201d as \u201c${reason.toLowerCase()}\u201d without saying the rule.`, d: 'Tonight\u2019s run will look at it alongside similar cases across the team and propose a fix.' });
+  }
+  if (!items.length) items.push({ k: 'keeper', state: 'done', t: 'Nothing needed changing. Saved as a keeper.', d: 'Future changes to Check a vendor invoice are checked against this one.' });
+  return items;
+}
+
+/** Accept the review: the runner records edits, flags and the keeper, then drafts the vendor email if something isn't fine. */
+export async function acceptReview(db: Db, personaId: string, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const { m, p } = await review(db, chatId, msgId);
+  if (p.accepted) return;
+  await setPayload(db, m.id, { ...p, accepted: true });
+  await resume(db, p.runId, {
+    accept: true,
+    edits: Object.entries(p.edits).map(([check, to]) => ({ check, to })),
+    flags: Object.entries(p.flags).map(([check, reason]) => ({ check, reason })),
+  });
+  if (p.pinned) await db.update(t.keepers).set({ pinned: true }).where(eq(t.keepers.runId, p.runId));
+  const r = await advanceUntilStopped(db, p.runId, runnerDeps());
+  const d = await doc(db, p.docId);
+  const [run] = await db.select().from(t.runs).where(eq(t.runs.id, p.runId));
+  const hasDraft = r.status === 'waiting' && !!(run.state as RunState).draft;
+  await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt), next: hasDraft ? 'Email the vendor' : null });
+  if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: 'Nothing to raise with the vendor. Approve it in Coupa when you\u2019re ready.' });
+}
+
+/** Show the vendor email the run drafted. Tend never sends it: the person copies it into their email. */
+export async function emailVendor(db: Db, personaId: string, chatId: string) {
+  const c = await getChat(db, chatId, personaId);
+  if (!c.runId) return;
+  const existing = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'draft')));
+  if (existing.length) return;
+  const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
+  const st = run.state as RunState;
+  if (run.status !== 'waiting' || st.waitingFor?.kind !== 'ok' || !st.draft) return;
+  const d = await doc(db, run.documentId!);
+  const short = !/Kind regards/.test(st.draft.body);
+  await add(db, chatId, personaId, 'user', { text: '', skillId: 'reply' });
+  await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, 'reply')}${short ? ' with your references' : ''}`] });
+  await add(db, chatId, personaId, 'draft', { runId: run.id, docId: d.id, who: d.who, short, ...st.draft });
+  await resume(db, run.id, { approvedDraft: st.draft });
+  await advanceUntilStopped(db, run.id, runnerDeps());
+}
+
+/** A choice on a wrap-up item. */
+export async function wrapChoice(db: Db, personaId: string, chatId: string, msgId: number, index: number, choice: 'once' | 'skip' | 'context') {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { items: WrapItem[]; next: string | null };
+  const it = p.items[index];
+  if (!it || it.state !== 'ask') return;
+  if (choice === 'context') {
+    await db.insert(t.twinFacts).values({ personaId, section: 'skill', skillId: 'nda', text: 'Ask for the timesheet or delivery note before checking', source: 'You chose it at the end of a chat', when: 'Today', usedCount: 0 });
+    it.res = 'Saved to your twin: ask for the timesheet or delivery note before checking.';
+  } else it.res = choice === 'once' ? 'Kept for this answer only. Tonight\u2019s run may still learn from it.' : 'Skipped.';
+  it.state = 'done';
+  await setPayload(db, m.id, p as unknown as Record<string, unknown>);
+}
+
+export async function acceptCanned(db: Db, personaId: string, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { skillId: string; ok: boolean };
+  if (p.ok) return;
+  await setPayload(db, m.id, { ...p, ok: true });
+  await db.insert(t.signals).values({ personaId, type: 'accept', payload: { skillId: p.skillId, chatId } });
+}
+
+export async function cannedNext(db: Db, personaId: string, chatId: string, key: string) {
+  await getChat(db, chatId, personaId);
+  const c = CANNED[key];
+  await add(db, chatId, personaId, 'user', { text: '', skillId: c?.skill ?? key });
+  await canned(db, personaId, chatId, key);
+}

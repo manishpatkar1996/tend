@@ -1,4 +1,5 @@
 export const PATHS: Record<string, string> = {
+  copy: 'M9 9h10v10H9zM5 15V5h10',
   leaf: 'M5 21c0-9 5-15 15-16-1 10-7 15-15 16Zm0 0 8-8',
   plus: 'M12 5v14M5 12h14',
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',

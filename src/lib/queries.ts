@@ -87,3 +87,17 @@ export async function workflowDetail(db: Db, id: string, personaId: string, day:
   const props = (await db.select().from(t.proposals).where(and(eq(t.proposals.workflowId, id), eq(t.proposals.personaId, personaId), lte(t.proposals.day, day)))).filter((p) => ['add_step', 'input_change', 'workflow_change', 'skill_change'].includes(p.kind));
   return { w, steps, skills: Object.fromEntries(skillRows.map((s) => [s.id, s])), runs, prefs, facts, props };
 }
+
+/** What the composer offers: the person's workflows (first), their skills, and the sample documents. */
+export async function composerData(db: Db, personaId: string, toolkit: string[]) {
+  let ws = await workflowsWithSteps(db, personaId);
+  if (!ws.length) ws = (await workflowsWithSteps(db)).filter((w) => w.ownerId === 'sarah').slice(0, 2);
+  const skills = (await db.select().from(t.skills)).filter((s) => toolkit.includes(s.id));
+  const docs = await db.select().from(t.documents).orderBy(asc(t.documents.id));
+  const order = ['larkspur', 'corvane', 'license'];
+  return {
+    workflows: ws.map((w) => ({ id: w.id, name: w.name, steps: w.steps.filter((s) => s.kind === 'skill').map((s) => s.name) })),
+    skills: toolkit.map((id) => skills.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ id: s.id, name: s.name, description: s.description })),
+    documents: docs.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind })),
+  };
+}

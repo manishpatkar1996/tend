@@ -1,11 +1,12 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getSession, DAYS } from '@/lib/session';
-import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, helpedBy } from '@/lib/queries';
+import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, helpedBy, composerData } from '@/lib/queries';
 import { impact } from '@/lib/stats';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
-import { HomeComposer, AutoRunAsk } from '@/components/home-client';
+import { AutoRunAsk } from '@/components/home-client';
+import { StartComposer, TaskButton } from '@/components/chat-client';
 import { Impact } from '@/components/impact';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
@@ -13,12 +14,11 @@ const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license
 const AUTO_RUN_TEAM: [string, number, number][] = [['Check a vendor invoice', 9, 14], ['Email the vendor', 3, 11], ['Match a vendor statement', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
 const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
-const taskHref = (it: { id: string; go: string | null }) => (it.go && GO[it.go]) || `/chat?task=${it.id}`;
 const GROUPS: [string, string][] = [['needs', 'Needs you'], ['ready', 'Ready for you'], ['waiting', 'Waiting on others']];
 
 async function HomeView() {
   const s = await getSession();
-  const [tasks, wf, sk, props, week, wfs, helped] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), helpedBy(s.db, s.personaId)]);
+  const [tasks, wf, sk, props, week, wfs, helped, composer] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), helpedBy(s.db, s.personaId), composerData(s.db, s.personaId, s.toolkit)]);
   const sarah = s.personaId === 'sarah';
   const alex = s.personaId === 'alex';
   // Asked once Sarah has reviewed a few checks (from Wednesday), until she answers.
@@ -36,7 +36,7 @@ async function HomeView() {
       <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p>
       <div className="homelay">
         <div className="homemain">
-          <HomeComposer placeholder="Ask anything, or type @ to run a workflow" />
+          <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
           {GROUPS.map(([g, label]) => {
             const items = tasks.filter((x) => x.grp === g);
             if (!items.length) return null;
@@ -59,7 +59,7 @@ async function HomeView() {
                         )}
                         {it.coach && <div className="coach">{it.coach}</div>}
                       </div>
-                      {it.action && <Link className={'btn' + (it === first ? ' pri' : '')} href={taskHref(it)}>{it.action}</Link>}
+                      {it.action && (it.go && GO[it.go] ? <Link className={'btn' + (it === first ? ' pri' : '')} href={GO[it.go]}>{it.action}</Link> : <TaskButton taskId={it.id} label={it.action} primary={it === first} />)}
                     </div>
                   ))}
                 </div>

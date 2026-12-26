@@ -1,0 +1,98 @@
+'use client';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { Icon } from './icon';
+
+export type ComposerData = {
+  workflows: { id: string; name: string; steps: string[] }[];
+  skills: { id: string; name: string; description: string }[];
+  documents: { id: string; fileName: string; vendorKind: string | null; kind: string }[];
+};
+export type ComposerInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
+
+/** The message box: type, attach a document with +, or pick a workflow or skill with @ (workflows first). */
+export function Composer({ data, onSend, placeholder, down }: { data: ComposerData; onSend: (i: ComposerInput) => Promise<unknown>; placeholder?: string; down?: boolean }) {
+  const [t, setT] = useState('');
+  const [file, setFile] = useState<string | null>(null);
+  const [skillId, setSkill] = useState<string | null>(null);
+  const [wfId, setWf] = useState<string | null>(null);
+  const [menu, setMenu] = useState<null | 'plus' | 'skills' | 'wfs'>(null);
+  const [pending, start] = useTransition();
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setMenu(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
+
+  const at = /(^|\s)@(\w*)$/.exec(t);
+  const ql = at ? at[2].toLowerCase() : '';
+  const atW = at ? data.workflows.filter((w) => w.name.toLowerCase().includes(ql)) : [];
+  const atS = at ? data.skills.filter((s) => s.name.toLowerCase().includes(ql)) : [];
+  const showAt = !!at && (atW.length > 0 || atS.length > 0);
+  const clearAt = () => { if (at) setT(t.slice(0, at.index + (at[1] ? 1 : 0))); };
+  const focus = () => setTimeout(() => input.current?.focus(), 0);
+  const pickSkill = (id: string) => { setSkill(id); setWf(null); clearAt(); setMenu(null); focus(); };
+  const pickWf = (id: string) => { setWf(id); setSkill(null); clearAt(); setMenu(null); focus(); };
+  const ready = !!(t.trim() || file || skillId || wfId) && !pending;
+  const go = () => {
+    if (!ready) return;
+    const payload = { text: t.trim(), documentId: file, skillId, workflowId: wfId };
+    start(async () => { await onSend(payload); setT(''); setFile(null); setSkill(null); setWf(null); });
+  };
+  const hint = !file && !skillId && !wfId && /\b(invoice|bill|statement)/i.test(t);
+  const doc = data.documents.find((d) => d.id === file);
+  const wf = data.workflows.find((w) => w.id === wfId);
+  const sk = data.skills.find((s) => s.id === skillId);
+
+  return (
+    <div ref={box} className={'composer' + (down ? ' opendown' : '')} style={{ position: 'relative', opacity: pending ? 0.7 : 1 }}>
+      {(doc || sk || wf) && (
+        <div style={{ margin: '0 4px 8px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {wf && <span className="wfchip"><Icon name="flow" /> {wf.name}<button className="chipx" aria-label="Remove workflow" onClick={() => setWf(null)}><Icon name="x" /></button></span>}
+          {sk && <span className="skillchip"><Icon name="leaf" /> {sk.name}<button className="chipx" aria-label="Remove skill" onClick={() => setSkill(null)}><Icon name="x" /></button></span>}
+          {doc && <span className="filechip"><Icon name="file" /> {doc.fileName}<button className="chipx" aria-label="Remove file" onClick={() => setFile(null)}><Icon name="x" /></button></span>}
+        </div>
+      )}
+      <textarea ref={input} id="composer-input" rows={1} placeholder={placeholder ?? 'Ask anything, or type @ to run a workflow or use a skill'} value={t} aria-label="Message"
+        onChange={(e) => setT(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (showAt) { if (atW.length) pickWf(atW[0].id); else pickSkill(atS[0].id); } else go();
+          }
+        }} />
+      {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Vendor invoices. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the invoice with +.</p>}
+      <div className="comprow">
+        <button className="iconbtn" aria-label="Attach, run a workflow or add a skill" onClick={() => setMenu(menu ? null : 'plus')}><Icon name="plus" /></button>
+        <button className="iconbtn" aria-label="Run a workflow or pick a skill" style={{ fontWeight: 600 }} onClick={() => setMenu(menu === 'skills' ? null : 'skills')}>@</button>
+        <span className="demo">Sample documents are made up</span>
+        <button className="send" aria-label="Send" disabled={!ready} onClick={go}><Icon name="send" /></button>
+      </div>
+      {menu === 'plus' && (
+        <div className="attachmenu">
+          <div className="mh">Attach a file</div>
+          {data.documents.map((d) => <button key={d.id} onClick={() => { setFile(d.id); setMenu(null); }}><Icon name="file" /><span>{d.fileName}<small>{d.vendorKind ?? d.kind}</small></span></button>)}
+          <div className="mh">Run a workflow</div>
+          <button onClick={() => setMenu('wfs')}><Icon name="flow" /><span>Your workflows<small>{data.workflows.length} workflows, every step in one go</small></span></button>
+          <div className="mh">Use one skill</div>
+          <button onClick={() => setMenu('skills')}><Icon name="leaf" /><span>Your skills<small>{data.skills.length} skills, one step at a time</small></span></button>
+        </div>
+      )}
+      {menu === 'wfs' && (
+        <div className="attachmenu">
+          <div className="mh">Run a workflow</div>
+          {data.workflows.map((w) => <button key={w.id} onClick={() => pickWf(w.id)}><Icon name="flow" /><span>{w.name}<small>{w.steps.join(', then ')}</small></span></button>)}
+        </div>
+      )}
+      {(menu === 'skills' || showAt) && (
+        <div className="attachmenu">
+          {(showAt ? atW : data.workflows).length > 0 && <><div className="mh">Workflows</div>{(showAt ? atW : data.workflows).map((w) => <button key={w.id} onClick={() => pickWf(w.id)}><Icon name="flow" /><span>{w.name}<small>Runs every step</small></span></button>)}</>}
+          {(showAt ? atS : data.skills).length > 0 && <><div className="mh">Skills</div>{(showAt ? atS : data.skills).map((s) => <button key={s.id} onClick={() => pickSkill(s.id)}><Icon name="leaf" /><span>{s.name}<small>{s.description}</small></span></button>)}</>}
+        </div>
+      )}
+    </div>
+  );
+}
