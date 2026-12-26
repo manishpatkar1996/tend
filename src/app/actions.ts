@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath, refresh } from 'next/cache';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, proposals, workflowPrefs, twinFacts } from '@/db/schema';
+import { demoState, proposals, workflowPrefs, twinFacts, skills } from '@/db/schema';
 import { resetDemo } from '@/db/seed';
 import { PERSONAS, getPersonaId } from '@/lib/session';
 import { AUTH_COOKIE, passwordToken } from '@/lib/auth';
@@ -68,5 +68,12 @@ export async function confirmSkillPref(id: number) {
 export async function forgetSkillPref(id: number) {
   const db = await getDb();
   await db.delete(twinFacts).where(and(eq(twinFacts.id, id), eq(twinFacts.personaId, await getPersonaId())));
+  refresh();
+}
+
+/** "Changes need approval" on a skill's Instructions tab. */
+export async function setSkillApproval(id: string, on: boolean) {
+  const db = await getDb();
+  await db.update(skills).set({ approvalRequired: on }).where(eq(skills.id, id));
   refresh();
 }
