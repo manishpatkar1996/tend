@@ -1,6 +1,6 @@
 # Tend build spec v2 (workflows first)
 
-Source of truth for the build loop. Mirrors the "Build spec" tab of the spec doc (https://claude.ai/artifact/7tM5i3sF1wSXtEgNPQn3q3). Prototype: `reference/prototype/` (live copy: https://claude.ai/artifact/F513zERyURyFxq4FQXAmUE).
+Source of truth for the build loop. For what is built today (tools, context, runner), see `docs/ARCHITECTURE.md`. Mirrors the "Build spec" tab of the spec doc (https://claude.ai/artifact/7tM5i3sF1wSXtEgNPQn3q3). Prototype: `reference/prototype/` (live copy: https://claude.ai/artifact/F513zERyURyFxq4FQXAmUE).
 
 ## 1. What done looks like
 - The Monday to Thursday story from the prototype runs in the deployed app with a real model: Brightline invoice, Halyard invoice (edit, flag, update skill, missing input), overnight run, accept fixes on Home, credit note fork, auto-run on Thursday.

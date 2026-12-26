@@ -3,7 +3,7 @@
 Tend is a demo: workflows that get better every night. An operations analyst (Sarah) runs vendor-invoice workflows; skills do the steps; an overnight run proposes fixes that are replayed against accepted answers before they go live. All data is made up.
 
 ## Read first, every session
-1. `docs/SPEC.md`: the build spec (stack, data model, runner, learning loops, milestones).
+1. `docs/SPEC.md`: the build spec (stack, data model, runner, learning loops, milestones). `docs/ARCHITECTURE.md` is what is built today; update it when you change how context, tools or the runner work.
 2. `BACKLOG.md`: the ordered work list. Take the top unchecked item.
 3. `PROGRESS.md`: what the last session did and anything left open.
 4. `reference/prototype/`: the clickable prototype (`app.js`, `styles.css`). It is the visual and behavioural reference. Match its copy, layout and story.
