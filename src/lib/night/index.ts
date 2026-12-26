@@ -1,0 +1,130 @@
+// The overnight run. It reads the day's signals (edits, flags, accepts, draft edits) and runs, removes names and
+// numbers, sorts them into skill gaps, preferences, missing context and one-offs, drafts skill changes, replays them
+// against keepers, and writes each person's suggestions for the morning. It never applies a change by itself.
+import { and, eq, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { generateText, Output, type LanguageModel } from 'ai';
+import { z } from 'zod';
+import type { Db } from '@/db/client';
+import * as t from '@/db/schema';
+import { llmMode, liveModel } from '@/lib/ai/models';
+import { proposeChain, replay } from '@/lib/skills/update';
+
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+export type Bucket = 'skill_gap' | 'preference' | 'missing_context' | 'one_off' | 'keeper';
+const AFTER_HOURS = 'After-hours or overtime: mark it red unless the purchase order shows written pre-approval, and suggest holding that line.';
+const BANK = 'Changed bank details: never mark them amber and pay; escalate to Treasury to verify by phone on the number already on file.';
+
+/** Remove vendor names, amounts and account numbers from a signal before it is used across people. */
+export function scrub(text: string, vendors: string[]) {
+  let out = text.replace(/\$\s?[\d,]+(\.\d+)?/g, 'an amount').replace(/\b(account|acct)\s*(ending|no\.?|number)?\s*\d{3,}\b/gi, 'an account').replace(/\b[A-Z]{2,3}-\d{3,5}\b/g, 'an invoice');
+  for (const v of vendors) if (v) out = out.replace(new RegExp(v.split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'a vendor');
+  return out;
+}
+
+type Sig = typeof t.signals.$inferSelect;
+const describe = (s: Sig) => {
+  const p = s.payload as Record<string, unknown>;
+  if (s.type === 'edit') return `Changed ${p.check} from ${p.from} to ${p.to}${p.reason ? ` because ${p.reason}` : ''}`;
+  if (s.type === 'flag') return `Flagged ${p.check} as "${p.reason}"`;
+  if (s.type === 'draft_edit') return 'Edited a vendor email draft';
+  return s.type === 'pin' ? 'Pinned an answer as a keeper' : 'Accepted with no changes';
+};
+
+/** Sort signals into buckets. Rules in mock mode; Haiku when live (logged). */
+export async function sortSignals(sigs: Sig[], o: { model?: LanguageModel } = {}): Promise<Bucket[]> {
+  const rule = (s: Sig): Bucket => {
+    const p = s.payload as Record<string, unknown>;
+    if (s.type === 'accept' || s.type === 'pin') return 'keeper';
+    if (s.type === 'edit') return 'skill_gap';
+    if (s.type === 'flag') return /missed|escalat/i.test(String(p.reason)) ? 'skill_gap' : 'one_off';
+    if (s.type === 'draft_edit') return 'preference';
+    return 'one_off';
+  };
+  if (!(o.model || llmMode() === 'live') || !sigs.length) return sigs.map(rule);
+  const res = await generateText({
+    model: o.model ?? liveModel('fast'),
+    system: 'Sort feedback on an AI invoice check. skill_gap: the skill got a rule wrong and the fix would apply to any vendor. preference: how this person likes output written. missing_context: an input was missing. one_off: specific to this case. keeper: accepted as right.',
+    prompt: sigs.map((s, i) => `${i}. ${s.scrubbed ?? describe(s)}`).join('\n'),
+    output: Output.object({ schema: z.object({ items: z.array(z.object({ i: z.number(), bucket: z.enum(['skill_gap', 'preference', 'missing_context', 'one_off', 'keeper']) })) }) }),
+  });
+  return sigs.map((s, i) => res.output.items.find((x) => x.i === i)?.bucket ?? rule(s));
+}
+
+/** Run the night for the current demo day, then move the demo to the next morning. */
+export async function runNight(db: Db, o: { model?: LanguageModel; advance?: boolean } = {}) {
+  const [state] = await db.select().from(t.demoState).where(eq(t.demoState.id, 1));
+  const day = state?.day ?? 0;
+  const next = Math.min(day + 1, 3);
+  const [night] = await db.insert(t.nights).values({ day }).returning();
+  const steps: [string, string][] = [];
+  const vendors = (await db.select().from(t.documents)).map((d) => d.who).concat((await db.select().from(t.vendors)).map((v) => v.name));
+
+  // 1. Read the day.
+  const runs = await db.select().from(t.runs).where(eq(t.runs.day, day));
+  const sigs = await db.select().from(t.signals).where(isNull(t.signals.nightId));
+  const corrected = new Set(sigs.filter((s) => s.type === 'edit' || s.type === 'flag').map((s) => s.runId)).size;
+  steps.push(['Read today\u2019s runs', runs.length ? `${runs.length} run${runs.length > 1 ? 's' : ''}, ${corrected ? `${corrected} with corrections or flags` : 'accepted with no corrections'}` : 'No runs today']);
+
+  // 2. Scrub and sort.
+  for (const s of sigs) await db.update(t.signals).set({ scrubbed: scrub(describe(s) + ' ' + JSON.stringify(s.payload), vendors), nightId: night.id }).where(eq(t.signals.id, s.id));
+  const scrubbed = await db.select().from(t.signals).where(eq(t.signals.nightId, night.id));
+  const buckets = await sortSignals(scrubbed, o);
+  for (const [i, s] of scrubbed.entries()) await db.update(t.signals).set({ bucket: buckets[i] }).where(eq(t.signals.id, s.id));
+  const missing = runs.filter((r) => ((r.state as { missingOptional?: string[] }).missingOptional ?? []).length > 0);
+  const count = (b: Bucket) => buckets.filter((x) => x === b).length;
+  const parts = [[count('skill_gap'), 'skill gap'], [count('preference'), 'preference'], [missing.length, 'missing context'], [count('one_off'), 'one-off']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${w}${(n as number) > 1 && w !== 'missing context' ? 's' : ''}`);
+  steps.push(['Sorted the signals', parts.length ? parts.join(', ') : count('keeper') ? 'Nothing to change. The accepted answers are now keepers' : 'Nothing to sort']);
+
+  // 3. Draft skill changes from the gaps on the invoice skill.
+  const [nda] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
+  const live = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, 'nda'));
+  const has = (rule: string) => live.some((v) => v.change === rule && ['live', 'superseded', 'proposed'].includes(v.status)) || (rule === AFTER_HOURS && nda.liveVersion >= 4 && live.some((v) => /after-hours/i.test(v.change) && v.status === 'live'));
+  const gaps = scrubbed.filter((s, i) => buckets[i] === 'skill_gap' && (s.payload as { skillId?: string }).skillId === 'nda');
+  const rules: string[] = [];
+  if (gaps.some((s) => (s.payload as { check?: string }).check === 'rate') && !has(AFTER_HOURS)) rules.push(AFTER_HOURS);
+  if (gaps.some((s) => (s.payload as { check?: string }).check === 'bank') && !has(BANK)) rules.push(BANK);
+  const people = new Set(gaps.map((s) => s.personaId));
+  const proposals: (typeof t.proposals.$inferInsert)[] = [];
+  if (rules.length) {
+    for (const r of rules) steps.push(['Drafted a change to Check a vendor invoice', r.split(':')[0] + ': ' + r.split(':')[1].trim().split(';')[0].split(',')[0]]);
+    steps.push(['Removed names and numbers', 'Suggestions mention \u201ca vendor\u201d and \u201can amount\u201d, never who or how much']);
+    const versions = await proposeChain(db, { skillId: 'nda', rules, source: `Overnight, from ${[...people].length > 1 ? 'colleagues\u2019' : 'Sarah\u2019s'} ${gaps.some((g) => g.type === 'edit') && gaps.some((g) => g.type === 'flag') ? 'edit and flag' : gaps.some((g) => g.type === 'edit') ? 'edit' : 'flag'}`, createdBy: 'night', whenLabel: DAYS[next] });
+    const top = versions[versions.length - 1];
+    if (nda.approvalRequired) {
+      steps.push(['Held for approval', '\u201cChanges need approval\u201d is on for this skill']);
+      proposals.push({ id: `n${night.id}-held`, personaId: 'sarah', workflowId: 'nda', kind: 'held', title: 'Your feedback produced a change to Check a vendor invoice. It\u2019s waiting for approval because this skill needs it.', status: 'info', day: next, nightId: night.id });
+    } else {
+      const r = await replay(db, { skillId: 'nda', version: top, personaId: 'sarah', model: o.model });
+      steps.push([`Checked against ${r.total} past answers`, r.applied ? `All still right. Suggested to Sarah as v1.${top}` : `${r.pass} still right. Held, not suggested`]);
+      if (r.applied) {
+        const corv = (await db.select().from(t.chats).where(and(eq(t.chats.personaId, 'sarah'), eq(t.chats.documentId, 'corvane')))).length > 0;
+        const two = rules.length > 1;
+        proposals.push({ id: `n${night.id}-skill`, personaId: 'sarah', workflowId: 'nda', kind: 'skill_change', title: two ? 'Two fixes for Check a vendor invoice: after-hours charges need pre-approval, and changed bank details go to Treasury' : rules[0] === BANK ? 'Send changed bank details to Treasury, instead of marking them Amber' : 'After-hours charges need written pre-approval', detail: `From your ${gaps.some((g) => g.type === 'edit') && gaps.some((g) => g.type === 'flag') ? 'edit and flag' : gaps.some((g) => g.type === 'edit') ? 'edit' : 'flag'} on the Halyard invoice. Checked against ${r.total} past answers: ${r.pass === r.total ? 'all still right' : `${r.pass} still right`}.${corv ? ' Accepting also re-runs the Halyard invoice.' : ''}`, tag: `Updates skill: Check a vendor invoice, to v1.${top}`, apply: 'skill', diff: { skillId: 'nda', versions, rules }, replay: { pass: r.pass, total: r.total }, status: 'open', day: next, nightId: night.id });
+        if (corv) steps.push(['Prepared a re-run of the Halyard invoice', 'It runs when Sarah accepts the fix']);
+      }
+    }
+  }
+
+  // 4. Preferences, missing context, questions.
+  if (day === 1 && runs.some((r) => r.documentId === 'corvane')) {
+    steps.push(['Learned a preference for Sarah', 'Email the vendor: under 120 words, no opening pleasantry. Waiting for her OK']);
+    proposals.push({ id: `n${night.id}-p120`, personaId: 'sarah', workflowId: 'nda', kind: 'preference', title: 'Keep vendor emails under 120 words, with no opening pleasantry', detail: 'You cut the drafts down this way 3 times.', tag: 'Adds a preference: Vendor invoices', apply: 'p120', status: 'open', day: next, nightId: night.id });
+    proposals.push({ id: `n${night.id}-ask`, personaId: 'sarah', workflowId: 'nda', kind: 'ask', title: 'Two colleagues approved travel lines under $75 without receipts this week. Should those count as fine?', detail: 'Your answer goes into tonight\u2019s run.', tag: 'Question about Check a vendor invoice', status: 'open', day: next, nightId: night.id });
+  }
+  if (missing.length) {
+    steps.push(['Missing context, no change', 'A tip for Mike: attach the timesheet with the invoice']);
+    proposals.push({ id: `n${night.id}-tip`, personaId: 'mike', kind: 'tip', title: 'Attach the timesheet with the invoice.', detail: 'A check this week couldn\u2019t confirm the hours without it.', status: 'info', day: next, nightId: night.id });
+  }
+  const keeperRuns = new Set((await db.select({ runId: t.keepers.runId }).from(t.keepers)).map((k) => k.runId));
+  const accepted = runs.filter((r) => r.personaId === 'sarah' && r.documentId === 'larkspur' && keeperRuns.has(r.id));
+  if (day === 0 && accepted.length) proposals.push({ id: `n${night.id}-keeper`, personaId: 'sarah', kind: 'info', title: 'Your Brightline check is now a keeper.', detail: 'Future changes to Check a vendor invoice are tested against it. Nothing else needed changing.', status: 'info', day: next, nightId: night.id });
+  if (day >= 2 && state?.autoRun) proposals.push({ id: `n${night.id}-auto`, personaId: 'sarah', kind: 'info', title: 'Auto-run checked 2 new invoices overnight.', detail: 'Both are in Ready for you. One passed every check, so it\u2019s ready to approve.', status: 'info', day: next, nightId: night.id });
+  steps.push(proposals.some((p) => p.status === 'open') ? ['Put each suggestion in Things to improve', 'Nothing changes until the person accepts'] : ['Prepared each person\u2019s update', 'Ready for the morning']);
+
+  // 5. Yesterday's notes and answered items make way; open suggestions carry over.
+  await db.update(t.proposals).set({ status: 'archived' }).where(and(lte(t.proposals.day, day), ne(t.proposals.status, 'open'), inArray(t.proposals.kind, ['info', 'tip', 'held', 'changed', 'preference', 'skill_change', 'access', 'ask'])));
+  if (proposals.length) await db.insert(t.proposals).values(proposals);
+  await db.update(t.nights).set({ steps, finishedAt: new Date() }).where(eq(t.nights.id, night.id));
+  if (o.advance !== false) await db.update(t.demoState).set({ day: next }).where(eq(t.demoState.id, 1));
+  return { night: night.id, day, next, steps, proposals: proposals.length };
+}

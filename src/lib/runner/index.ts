@@ -202,7 +202,9 @@ export async function resume(db: Db, runId: number, d: Decision): Promise<Advanc
     if (d.accept) {
       if (!d.edits?.length && !d.flags?.length) await signal('accept', { skillId: state.findingsBy?.skillId, version: state.findingsBy?.version });
       if (state.findingsBy && state.findings?.length) {
-        await db.insert(t.keepers).values({ skillId: state.findingsBy.skillId, runId, documentId: run.documentId, label: run.title, expected: state.findings.map((f) => ({ check: f.check, status: finalStatus(f) })) });
+        // A flag without an edit says the finding is wrong but not what's right, so that check isn't part of the keeper.
+        const expected = state.findings.filter((f) => !f.flag || f.editedTo).map((f) => ({ check: f.check, status: finalStatus(f) }));
+        await db.insert(t.keepers).values({ skillId: state.findingsBy.skillId, runId, documentId: run.documentId, label: run.title, expected });
       }
       await emit(db, runId, 'accepted', { edits: d.edits?.length ?? 0, flags: d.flags?.length ?? 0 });
     }

@@ -1,4 +1,4 @@
-import { and, eq, desc, lte, gte, asc } from 'drizzle-orm';
+import { and, eq, desc, lte, gte, asc, ne } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import type { Week } from './stats';
@@ -29,7 +29,7 @@ export async function skillNames(db: Db) {
 }
 
 export async function openProposals(db: Db, personaId: string, day: number) {
-  return db.select().from(t.proposals).where(and(eq(t.proposals.personaId, personaId), lte(t.proposals.day, day))).orderBy(desc(t.proposals.createdAt));
+  return db.select().from(t.proposals).where(and(eq(t.proposals.personaId, personaId), lte(t.proposals.day, day), ne(t.proposals.status, 'archived'))).orderBy(desc(t.proposals.createdAt));
 }
 
 export async function recentChats(db: Db, personaId: string) {

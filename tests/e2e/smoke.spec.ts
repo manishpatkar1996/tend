@@ -44,3 +44,8 @@ test('health check is public and reports the seed', async ({ request }) => {
   expect(body.workflows).toBe(6);
   expect(body.llm).toBe('mock');
 });
+
+test('the night endpoint needs the cron secret', async ({ request }) => {
+  const res = await request.get('/api/night');
+  expect(res.status()).toBe(401);
+});

@@ -1,0 +1,81 @@
+// Accepting or rejecting a suggestion from Things to improve (Home) or a workflow's suggestions.
+import { and, desc, eq } from 'drizzle-orm';
+import type { Db } from '@/db/client';
+import * as t from '@/db/schema';
+import { applyChain, undoVersion } from '@/lib/skills/update';
+import { rerunWithLiveSkill } from '@/lib/chat/service';
+import { DAYS } from './index';
+
+export async function acceptProposal(db: Db, personaId: string, id: string) {
+  const [p] = await db.select().from(t.proposals).where(and(eq(t.proposals.id, id), eq(t.proposals.personaId, personaId)));
+  if (!p || p.status !== 'open') return null;
+  const [state] = await db.select().from(t.demoState).where(eq(t.demoState.id, 1));
+  const when = DAYS[state?.day ?? 0];
+  let result = 'Done.';
+  let chatId: string | null = null;
+  const addPref = async (text: string, source: string) => db.insert(t.workflowPrefs).values({ workflowId: p.workflowId ?? 'nda', personaId, text, source, whenLabel: when });
+
+  if (p.apply === 'coupa') {
+    const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
+    await db.update(t.twins).set({ access: { ...tw.access, coupa: true } }).where(eq(t.twins.personaId, personaId));
+    result = 'Done. Your twin can look up purchase orders in Coupa, read only.';
+  } else if (p.apply === 'copy') {
+    await addPref('Copy the budget owner when a line is held', 'Accepted from a suggestion');
+    result = 'Added to your Vendor invoices preferences.';
+  } else if (p.apply === 'p120') {
+    await addPref('Vendor emails: under 120 words, no opening pleasantry', 'Learned from 3 edited drafts');
+    result = 'Added to your Vendor invoices preferences.';
+  } else if (p.apply === 'skill') {
+    const d = p.diff as { skillId: string; versions: number[] };
+    const r = p.replay ?? { pass: 0, total: 0 };
+    await applyChain(db, d.skillId, d.versions, `Checked against ${r.total} past answers: ${r.pass === r.total ? 'all still right' : `${r.pass} still right`}`);
+    await db.update(t.skillVersions).set({ source: `Overnight, from your feedback. Accepted by ${personaId === 'sarah' ? 'Sarah' : personaId}` }).where(and(eq(t.skillVersions.skillId, d.skillId), eq(t.skillVersions.createdBy, 'night')));
+    const top = d.versions[d.versions.length - 1];
+    chatId = await rerunWithLiveSkill(db, personaId, 'corvane');
+    result = `Applied as v1.${top}.` + (chatId ? ' The Halyard invoice was re-run and the bank change went to Treasury.' : '');
+    await db.insert(t.proposals).values({ id: `${p.id}-mike`, personaId: 'mike', kind: 'changed', title: 'Check a vendor invoice improved: after-hours charges need written pre-approval, and changed bank details go to Treasury.', detail: `From a colleague\u2019s correction. Checked against ${r.total} past answers.`, status: 'info', day: state?.day ?? 0 }).onConflictDoNothing();
+  } else if (p.apply === 'w-ts') {
+    const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
+    await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/timesheet|callout|delivery note/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
+    result = 'The timesheet is now a required input. Tend asks for it before checking.';
+  } else if (p.apply === 'w-tre') {
+    await addTreasuryStep(db);
+    result = 'Added the Treasury step after your review.';
+  } else if (p.apply === 'w-stmt') {
+    await db.update(t.workflows).set({ autoRun: true }).where(eq(t.workflows.id, 'stmt'));
+    result = 'Vendor statements now start the match as soon as a statement arrives.';
+  }
+  await db.update(t.proposals).set({ status: 'accepted', result }).where(eq(t.proposals.id, id));
+  await db.insert(t.events).values({ type: 'proposal_accepted', data: { id, personaId, apply: p.apply } });
+  return { result, chatId };
+}
+
+export async function rejectProposal(db: Db, personaId: string, id: string) {
+  await db.update(t.proposals).set({ status: 'rejected', result: 'Not applied. Tend won\u2019t suggest it again this week.' }).where(and(eq(t.proposals.id, id), eq(t.proposals.personaId, personaId), eq(t.proposals.status, 'open')));
+  await db.insert(t.signals).values({ personaId, type: 'reject', payload: { proposal: id } });
+}
+
+export async function answerAsk(db: Db, personaId: string, id: string, answer: string) {
+  await db.update(t.proposals).set({ status: 'accepted', result: `Thanks. \u201c${answer}\u201d goes into tonight\u2019s run.` }).where(and(eq(t.proposals.id, id), eq(t.proposals.personaId, personaId)));
+  await db.insert(t.signals).values({ personaId, type: 'answer', payload: { proposal: id, answer } });
+}
+
+/** Undo an accepted skill change from Things to improve. */
+export async function undoProposal(db: Db, personaId: string, id: string) {
+  const [p] = await db.select().from(t.proposals).where(and(eq(t.proposals.id, id), eq(t.proposals.personaId, personaId)));
+  if (!p || p.apply !== 'skill' || p.status !== 'accepted') return;
+  const d = p.diff as { skillId: string; versions: number[] };
+  let back = 0;
+  for (const v of [...d.versions].reverse()) back = await undoVersion(db, d.skillId, v);
+  await db.update(t.proposals).set({ status: 'undone', result: `Undone. Check a vendor invoice is back to v1.${back}.` }).where(eq(t.proposals.id, id));
+}
+
+/** The Treasury step: after review, only when bank details changed. */
+export async function addTreasuryStep(db: Db) {
+  const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, 'nda')).orderBy(desc(t.workflowSteps.position));
+  if (steps.some((s) => /treasury/i.test(s.name))) return;
+  const review = steps.find((s) => s.kind === 'you' && /review/i.test(s.name));
+  const at = (review?.position ?? 2) + 1;
+  for (const s of steps.filter((x) => x.position >= at)) await db.update(t.workflowSteps).set({ position: s.position + 1 }).where(eq(t.workflowSteps.id, s.id));
+  await db.insert(t.workflowSteps).values({ workflowId: 'nda', position: at, name: 'Treasury verifies changed bank details', kind: 'tend', description: 'Opens a ServiceNow ticket so Treasury can call the vendor on the number already on file.', whenText: 'Only when bank details changed', produces: 'A ticket for Treasury', gate: false });
+}

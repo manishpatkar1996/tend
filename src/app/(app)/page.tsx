@@ -7,6 +7,9 @@ import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
+import { SuggestionItem } from '@/components/improve-client';
+import { chats as chatsTable } from '@/db/schema';
+import { and as andOp, eq as eqOp } from 'drizzle-orm';
 import { Impact } from '@/components/impact';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
@@ -29,7 +32,9 @@ async function HomeView() {
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const first = tasks.find((x) => x.grp === 'needs');
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
-  const openCount = improve.filter((p) => p.status === 'open').length;
+  const openCount = improve.filter((p) => p.status === 'open' || (p.kind === 'ask' && p.status === 'open')).length;
+  const [halyard] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(andOp(eqOp(chatsTable.personaId, s.personaId), eqOp(chatsTable.documentId, 'corvane')));
+  const halyardChat = halyard?.id ?? null;
   return (
     <div className="scrollarea"><div className="wrap wide">
       <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
@@ -73,9 +78,7 @@ async function HomeView() {
             <section className="panel">
               <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>
               <p className="desc" style={{ fontSize: 13, marginBottom: 4 }}>{s.day === 0 ? 'From setting up your workflows.' : 'From last night\u2019s run.'} Nothing changes until you accept.</p>
-              {improve.map((x) => (
-                <div className="ritem" key={x.id}><span className="ic"><Icon name="spark" /></span><div><div>{x.title}</div>{x.detail && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{x.detail}</div>}{x.tag && <div className="imptag">{x.tag}</div>}</div></div>
-              ))}
+              {improve.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result, apply: x.apply }} chatId={x.apply === 'skill' ? halyardChat : null} />)}
             </section>
           ) : (
             <section className="panel">

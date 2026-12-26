@@ -1,5 +1,6 @@
 import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
+import { SuggestionItem } from '@/components/improve-client';
 import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { workflowDetail, weekFor, type RunSummary } from '@/lib/queries';
@@ -119,14 +120,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
             )}
             <h3 className="h3">Improve this workflow</h3>
             {props.length === 0 && <p className="desc" style={{ fontSize: 13 }}>No suggestions right now. Tonight’s run will look again.</p>}
-            {props.map((x) => (
-              <div className="ritem" key={x.id}><span className="ic"><Icon name="spark" /></span><div>
-                <div>{x.title}</div>
-                {x.detail && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{x.detail}</div>}
-                {x.tag && <div className="imptag">{x.tag}</div>}
-                {x.status !== 'open' && <div className="racts"><span className="desc" style={{ fontSize: 13, color: x.status === 'accepted' ? 'var(--moss)' : 'var(--muted)' }}>{x.status === 'accepted' ? 'Done. The workflow is updated.' : 'Not applied.'}</span></div>}
-              </div></div>
-            ))}
+            {props.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result ?? (x.status === 'accepted' ? 'Done. The workflow is updated.' : x.status === 'rejected' ? 'Not applied.' : null), apply: x.apply }} />)}
           </section>
 
           <RecentRuns runs={runs} />

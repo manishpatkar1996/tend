@@ -69,7 +69,7 @@ describe('runner', () => {
     const sig = await db.select().from(schema.signals).where(eq(schema.signals.runId, r.id));
     expect(sig.map((s) => s.type).sort()).toEqual(['draft_edit', 'edit', 'flag']);
     const [k] = await db.select().from(schema.keepers).where(eq(schema.keepers.runId, r.id));
-    expect(k.expected).toEqual([{ check: 'rate', status: 'red' }, { check: 'bank', status: 'amber' }, { check: 'timesheet', status: 'couldnt' }]);
+    expect(k.expected).toEqual([{ check: 'rate', status: 'red' }, { check: 'timesheet', status: 'couldnt' }]); // the flagged bank check is left out
     const [rate] = await db.select().from(schema.findings).where(and(eq(schema.findings.runId, r.id), eq(schema.findings.check, 'rate')));
     expect(rate.editedTo).toBe('red');
     const ev = await events(r.id);

@@ -75,7 +75,7 @@ The user message carries the document, the PO and vendor records and the missing
 | Update the skill: Haiku drafts the rule, replay keepers (pinned all, others 95%), apply or hold, undo | Built (`src/lib/skills/update.ts`) |
 | Missing context to the workflow: make the callout log a required input | Built |
 | Live eval: 6 invoices with known answers, match rate, quote failures, latency, cost | Built (`scripts/live-eval.ts`, manual GitHub Action "Live eval") |
-| Overnight: scrub signals, sort, draft changes, replay, proposals on Home | M4 |
+| Overnight: scrub signals, sort, draft changes, replay, proposals on Home | Built (`src/lib/night`): Run overnight button; `/api/night` with CRON_SECRET |
 
 ## Data model (main tables, `src/db/schema.ts`)
 personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers · workflows, workflow_steps, workflow_prefs · documents, purchase_orders, vendors · tasks, started_tasks · runs, run_steps, findings, events · chats, chat_messages · signals, proposals, nights · demo_state (day, auto-run).
@@ -89,5 +89,4 @@ personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers
 
 ## Next (architecture)
 - **Tools for skill steps** once records don't fit in the prompt.
-- **Haiku** for sorting overnight signals (M4).
 - **Streaming** chat replies (today the reply appears when it's complete).
