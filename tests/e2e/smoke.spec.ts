@@ -33,3 +33,12 @@ test('workflows page lists the seeded workflows', async ({ page }) => {
   await page.getByRole('link', { name: 'Workflows' }).first().click();
   await expect(page.getByText('Gather the inputs → Check the invoice')).toBeVisible();
 });
+
+test('health check is public and reports the seed', async ({ request }) => {
+  const res = await request.get('/api/health');
+  expect(res.ok()).toBeTruthy();
+  const body = await res.json();
+  expect(body.ok).toBe(true);
+  expect(body.personas).toBe(3);
+  expect(body.workflows).toBe(6);
+});
