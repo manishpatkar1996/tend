@@ -37,6 +37,19 @@ export async function answerAutoRun(yes: boolean) {
   refresh();
 }
 
+/** Alex's Core AI picks on Adoption: the skill featured on Home for a team ('' features nothing). */
+export async function setTeamPick(team: string, skillId: string) {
+  if (!['Operations', 'Legal', 'Compliance'].includes(team)) return;
+  const db = await getDb();
+  if (skillId) {
+    const [sk] = await db.select({ id: skills.id }).from(skills).where(eq(skills.id, skillId));
+    if (!sk) return;
+  }
+  const [state] = await db.select({ picks: demoState.picks }).from(demoState).where(eq(demoState.id, 1));
+  await db.update(demoState).set({ picks: { ...(state?.picks ?? {}), [team]: skillId } }).where(eq(demoState.id, 1));
+  refresh();
+}
+
 /** "Not mine" on a suggested workflow. */
 export async function dismissSuggestedWorkflow(id: string) {
   const db = await getDb();

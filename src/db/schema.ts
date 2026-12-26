@@ -281,6 +281,7 @@ export const demoState = pgTable('demo_state', {
   day: integer('day').notNull().default(0),
   autoRun: boolean('auto_run').notNull().default(false),
   autoRunAsked: boolean('auto_run_asked').notNull().default(false), // Sarah answered "Not yet"
+  picks: jsonb('picks').$type<Record<string, string>>().notNull().default({ Operations: 'markup', Legal: 'summarize', Compliance: 'preclear' }), // Core AI picks: team -> skill featured on Home
 });
 
 // Fixture connectors
