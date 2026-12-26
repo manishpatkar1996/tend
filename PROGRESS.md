@@ -84,11 +84,18 @@
 - Production: `scripts/db-setup.ts` reloads the demo story once if its seed predates the golden invoices.
 - Watch on live: replay compares statuses exactly, so a noisy live answer can hold a change. The eval will show how often.
 
+## 2026-12-26: M3 done: cost, conditions, tools, required inputs, live eval (PR #13)
+- Cost: `PRICES` and `costOf` in `src/lib/ai/models.ts` (list prices checked 26 Dec: Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 per million tokens). Saved on `run_steps.cost`; the review card shows tokens and cost; chat replies log cost and tools used.
+- Unknown "Only when" conditions go to Haiku in live mode (`evaluateCondition`, logged as `condition_model`).
+- Chat replies have read-only tools (`src/lib/ai/tools.ts`); payments come from a small ERP fixture (`PAYMENTS`).
+- Missing context: "Make it required in Vendor invoices" on the wrap-up; the next run then stops and says the log is needed. The form only answers the PO question.
+- Live eval: `scripts/live-eval.ts` + manual GitHub Action "Live eval". Needs Manish to add `ANTHROPIC_API_KEY` as a repository secret to run it.
+
 ## Next
-- M3: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
+- M4: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
-- Nothing open.
+- To run the live eval: add `ANTHROPIC_API_KEY` as a GitHub repository secret (Settings > Secrets and variables > Actions), then run the "Live eval" action.

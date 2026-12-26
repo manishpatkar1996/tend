@@ -7,6 +7,15 @@ import type { LanguageModel } from 'ai';
 export const MODEL_IDS = { skill: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5' } as const;
 export type ModelRole = keyof typeof MODEL_IDS;
 
+/** List prices in USD per million tokens (Claude API, checked 26 Dec 2026; Haiku 5.5 for prompts up to 100K tokens). */
+export const PRICES: Record<ModelRole, { input: number; output: number }> = { skill: { input: 2, output: 10 }, fast: { input: 0.1, output: 0.5 } };
+export function costOf(role: ModelRole, usage: { inputTokens?: number; outputTokens?: number } | undefined) {
+  if (!usage) return null;
+  const p = PRICES[role];
+  return ((usage.inputTokens ?? 0) * p.input + (usage.outputTokens ?? 0) * p.output) / 1_000_000;
+}
+export { money } from '@/lib/format';
+
 export const llmMode = (): 'live' | 'mock' => (process.env.LLM_MODE === 'live' && process.env.ANTHROPIC_API_KEY ? 'live' : 'mock');
 
 export function liveModel(role: ModelRole): LanguageModel {

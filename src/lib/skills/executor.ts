@@ -138,7 +138,21 @@ export async function gatherInputs(ctx: RunContext): Promise<Record<string, bool
   return found;
 }
 
-/** The runner's dependencies wired to the real executor. */
-export function runnerDeps(o: { model?: LanguageModel } = {}): RunnerDeps {
-  return { gather: gatherInputs, runSkill: (ctx, step) => runSkillStep(ctx, step, o) };
+/** An "Only when" the code doesn't know, asked of Haiku as yes or no against the run so far. */
+export async function evaluateCondition(ctx: RunContext, whenText: string, o: { model?: LanguageModel } = {}) {
+  const model = o.model ?? liveModel('fast');
+  const res = await generateText({
+    model,
+    system: 'You decide whether a workflow step should run. Answer only from the run state given. When unsure, answer run: true.',
+    prompt: `Step condition: ${whenText}\nRun state: ${JSON.stringify({ inputs: ctx.state.inputs, missingOptional: ctx.state.missingOptional, findings: ctx.state.findings?.map((f) => ({ check: f.check, status: f.editedTo ?? f.status, note: f.note })) })}`,
+    output: Output.object({ schema: z.object({ run: z.boolean(), why: z.string() }) }),
+  });
+  await ctx.db.insert(t.events).values({ runId: ctx.run.id, type: 'condition_model', data: { when: whenText, run: res.output.run, why: res.output.why, inputTokens: res.usage.inputTokens ?? null, outputTokens: res.usage.outputTokens ?? null } });
+  return res.output.run;
+}
+
+/** The runner's dependencies wired to the real executor. Unknown conditions go to Haiku only in live mode. */
+export function runnerDeps(o: { model?: LanguageModel; conditionModel?: LanguageModel } = {}): RunnerDeps {
+  const useModel = !!o.conditionModel || (llmMode() === 'live' && !o.model);
+  return { gather: gatherInputs, runSkill: (ctx, step) => runSkillStep(ctx, step, o), evaluateCondition: useModel ? (ctx, when) => evaluateCondition(ctx, when, { model: o.conditionModel }) : undefined };
 }

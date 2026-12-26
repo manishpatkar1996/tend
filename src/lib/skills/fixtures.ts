@@ -108,3 +108,10 @@ export const GOLDEN: GoldenDoc[] = [
     checks: [['vendor', 'Approved vendor', 'fine', 1, 'Sable Office Supplies is in the vendor list', 'Sable Office Supplies Co.'], ['extra', 'Extra charges', 'fine', 5, 'Delivery under $50 counts as fine', 'Delivery charge: $45.00'], ['bank', 'Bank details unchanged', 'amber', 6, 'New bank account. Confirm with the vendor before paying', 'Please pay our new account']],
   },
 ];
+
+/** Payments the ERP fixture knows about (read-only). */
+export const PAYMENTS = [
+  { invoice: 'KS-1022', vendor: 'Kestrel Analytics', amount: 7480, paidOn: '28 October 2026', bankConfirmed: '29 October 2026', reference: 'PAY-87644', run: '28 October payment run' },
+  { invoice: 'ND-2231', vendor: 'Northwind Data', amount: 4200, paidOn: '14 November 2026', bankConfirmed: '15 November 2026', reference: 'PAY-88120', run: '14 November payment run' },
+  { invoice: 'BL-4398', vendor: 'Brightline Consulting', amount: 43200, paidOn: '30 November 2026', bankConfirmed: '1 December 2026', reference: 'PAY-88311', run: '30 November payment run' },
+];
