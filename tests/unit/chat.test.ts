@@ -84,3 +84,13 @@ describe('chat', () => {
     expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'wrongskill']);
   });
 });
+
+describe('chat when a step fails', () => {
+  it('says why the check did not finish', async () => {
+    // The mock model answers with a status the schema doesn't allow, like a bad live answer would.
+    await db.update(schema.documents).set({ checks: [['terms', 'Payment terms', 'maybe', 9, 'Net 15', 'Net 15']] }).where(eq(schema.documents.id, 'corvane'));
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    expect(((await last(id, 'assistant')).payload as { text: string }).text).toMatch(/^The check didn\u2019t finish: .+\. Try again in a moment\.$/);
+  });
+});

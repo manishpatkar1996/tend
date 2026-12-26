@@ -63,6 +63,11 @@
 - Gotcha: Next keeps the previous page mounted but hidden, so e2e locators for shared controls (composer) need `.filter({ visible: true })`.
 - Fix: the row with an open status menu is lifted above the next row (the row entrance animation gave each row its own layer).
 
+## 2026-12-26: live mode is on in production (PRs #8, #9)
+- `/api/health` now shows `llm`, the model ids and `keySet` (never the key). Production reports `llm: live`, `keySet: true`: Vercel has `ANTHROPIC_API_KEY` and `LLM_MODE=live`, so chat on production calls claude-sonnet-5-5.
+- When a step fails, the chat now says why ("The check didn't finish: <reason>") so a live failure can be reported from a screenshot.
+- Not yet checked: the first live invoice check on production (needs Manish to sign in and run Brightline).
+
 ## Next
 - M3: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 
