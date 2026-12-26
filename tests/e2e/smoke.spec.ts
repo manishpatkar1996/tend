@@ -42,4 +42,5 @@ test('health check is public and reports the seed', async ({ request }) => {
   expect(body.ok).toBe(true);
   expect(body.personas).toBe(3);
   expect(body.workflows).toBe(6);
+  expect(body.llm).toBe('mock');
 });
