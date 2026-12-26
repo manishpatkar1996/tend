@@ -85,7 +85,7 @@ async function HomeView() {
           })}
         </div>
         <aside className="homerail">
-          {askAuto && <AutoRunAsk />}
+          {sarah && <AutoRunAsk ask={askAuto} />}
           {!alex && (improve.length ? (
             <section className="panel">
               <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>

@@ -2,10 +2,12 @@
 import { useState, useTransition } from 'react';
 import { answerAutoRun } from '@/app/actions';
 
-export function AutoRunAsk() {
+/** Always mounted on Home so the answer stays on screen after the refresh hides the question. */
+export function AutoRunAsk({ ask }: { ask: boolean }) {
   const [pending, start] = useTransition();
   const [said, setSaid] = useState<string | null>(null);
   if (said) return <section className="panel trustask"><p className="desc" role="status">{said}</p></section>;
+  if (!ask) return null;
   return (
     <section className="panel trustask" style={pending ? { opacity: 0.6 } : undefined}>
       <h2>Run Check a vendor invoice automatically?</h2>

@@ -59,6 +59,6 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Adoption: Featured on Home and Alex's picks wired to people's Home
 
 ## M6: Polish, live eval, video
-- [ ] Mobile pass, empty and error states, loading states
+- [x] Mobile pass, empty and error states, loading states
 - [ ] Live eval recorded on production; findings quality notes in PROGRESS.md
 - [ ] Video script and a demo reset link

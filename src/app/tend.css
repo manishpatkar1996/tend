@@ -720,5 +720,7 @@ i.bad,.dot.bad{background:var(--red)}
   .sugcard{flex-wrap:wrap}.sugcard>div:first-child{flex-basis:100%}
   .ecrow{flex-wrap:wrap}.ecrow>.t{flex:1 1 220px;min-width:0}
   .pagehead{flex-wrap:wrap}
+  .chathead{flex-wrap:wrap;padding:10px 16px;gap:6px 10px}.chathead h2{font-size:16px}
+  .chathead .stages{flex-basis:100%;margin-left:-8px;flex-wrap:nowrap;overflow-x:auto}.stg{white-space:nowrap}
   .wfdhead{align-items:flex-start}.wfdhead>div{flex-basis:calc(100% - 60px)!important}.wfdhead h1{font-size:28px}
 }
