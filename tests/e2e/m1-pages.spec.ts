@@ -1,0 +1,91 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function login(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
+test.describe('Home', () => {
+  test('Sarah sees full task rows and This week with AI', async ({ page }) => {
+    await login(page);
+    const row = page.locator('[data-task="in-lark"]');
+    await expect(row.getByText('Outlook, AP inbox')).toBeVisible();
+    await expect(row.getByText('Check a vendor invoice')).toBeVisible();
+    await expect(row.getByText('A first check against the contract and PO takes about a minute.')).toBeVisible();
+    await expect(page.getByPlaceholder('Ask anything, or type @ to run a workflow')).toBeVisible();
+    const week = page.getByRole('region', { name: 'This week with AI' });
+    await expect(week.getByText('2.9 h')).toBeVisible();
+    await expect(week.getByText('14 of 37')).toBeVisible();
+    await expect(week.getByText('You’re ahead of 5 of 13 this week.')).toBeVisible();
+    await expect(week.getByRole('cell', { name: 'Vendor invoices' })).toBeVisible();
+    await expect(page.getByText('From setting up your workflows. Nothing changes until you accept.')).toBeVisible();
+  });
+
+  test('Mike sees his numbers, Alex sees auto-run across Operations', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: /Mike/ }).click();
+    await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'This week with AI' }).getByText('4.8 h')).toBeVisible();
+    await page.getByRole('button', { name: /Alex/ }).click();
+    await expect(page.getByRole('heading', { name: 'Good morning, Alex' })).toBeVisible();
+    await expect(page.getByText('Auto-run across Operations')).toBeVisible();
+    await expect(page.getByText('9 of 14')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'This week with AI' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Fork a skill' })).toHaveAttribute('href', '/skills/new?fork=nda');
+  });
+});
+
+test.describe('Workflows', () => {
+  test('Sarah sees workflow cards with health and the step chain', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows');
+    const inv = page.locator('[data-workflow="nda"]');
+    await expect(inv.getByRole('link', { name: 'Vendor invoices', exact: true })).toBeVisible();
+    await expect(inv.getByText('Running well')).toBeVisible();
+    await expect(inv.getByText('14 of 25 done with Tend this week')).toBeVisible();
+    await expect(inv.getByText('Check a vendor invoice. Used 2 times this week')).toBeVisible();
+    await expect(page.locator('[data-workflow="lic"]').getByText('No runs yet')).toBeVisible();
+    await expect(page.locator('[data-workflow="lic"]').getByText('Create or fork a skill')).toBeVisible();
+    await inv.getByRole('link', { name: 'Open Vendor invoices' }).click();
+    await expect(page.getByRole('heading', { name: 'Vendor invoices' })).toBeVisible();
+  });
+
+  test('suggested workflow can be dismissed', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows');
+    const box = page.getByText('Work Tend spotted that isn’t set up yet');
+    await expect(box).toBeVisible();
+    await expect(page.getByText('Vendor setup and bank changes')).toBeVisible();
+    await page.getByRole('button', { name: 'Not mine' }).click();
+    await expect(box).toHaveCount(0);
+  });
+
+  test('skills library searches and filters; suggested skills list recommendations', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows');
+    await page.getByRole('tab', { name: 'Skills library (15)' }).click();
+    await expect(page.locator('[data-skill]')).toHaveCount(15);
+    await page.getByLabel('Search skills').fill('vendor');
+    await expect(page.locator('[data-skill="nda"]')).toBeVisible();
+    await expect(page.locator('[data-skill="policy"]')).toHaveCount(0);
+    await page.getByLabel('Search skills').fill('');
+    await page.getByLabel('Team', { exact: true }).selectOption('HR');
+    await expect(page.locator('[data-skill]')).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Suggested skills' }).click();
+    await expect(page.getByText('Recommended for you')).toBeVisible();
+    await expect(page.getByText('Match a vendor statement')).toBeVisible();
+    await expect(page.getByText('Check a credit note')).toBeVisible();
+  });
+
+  test('Mike sees his skills first', async ({ page }) => {
+    await login(page);
+    await page.getByRole('button', { name: /Mike/ }).click();
+    await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+    await page.goto('/workflows');
+    await expect(page.getByRole('tab', { name: 'My skills (4)' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-skill="markup"]')).toBeVisible();
+    await expect(page.locator('[data-skill]')).toHaveCount(4);
+  });
+});

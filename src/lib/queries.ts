@@ -1,6 +1,8 @@
-import { and, eq, desc, lte } from 'drizzle-orm';
+import { and, eq, desc, lte, gte, asc } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
+import type { Week } from './stats';
+import { DAYS } from './session';
 
 export async function tasksFor(db: Db, personaId: string, day: number, autoRun: boolean) {
   const [nda] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
@@ -32,4 +34,38 @@ export async function openProposals(db: Db, personaId: string, day: number) {
 
 export async function recentChats(db: Db, personaId: string) {
   return db.select().from(t.chats).where(eq(t.chats.personaId, personaId)).orderBy(desc(t.chats.createdAt)).limit(12);
+}
+
+/** This week's runs for a person, for the Home numbers and skill statuses. */
+export async function weekFor(db: Db, personaId: string): Promise<Week> {
+  const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
+  const skillRuns: Record<string, number> = {};
+  for (const r of rows) if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
+  return { invoiceRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns };
+}
+
+/** Workflows with their steps, runs and first skill, in seed order. */
+export async function workflowsWithSteps(db: Db, ownerId?: string) {
+  const ws = await db.select().from(t.workflows).where(ownerId ? eq(t.workflows.ownerId, ownerId) : undefined);
+  const steps = await db.select().from(t.workflowSteps).orderBy(asc(t.workflowSteps.position));
+  const runRows = await db.select({ workflowId: t.runs.workflowId, outcome: t.runs.outcome }).from(t.runs);
+  return ws.map((w) => {
+    const st = steps.filter((s) => s.workflowId === w.id);
+    return { ...w, steps: st, firstSkill: st.find((s) => s.kind === 'skill')?.skillId ?? null, outcomes: runRows.filter((r) => r.workflowId === w.id).map((r) => r.outcome) };
+  });
+}
+
+export async function allSkills(db: Db) {
+  const rows = await db.select().from(t.skills);
+  const versions = await db.select({ skillId: t.skillVersions.skillId, whenLabel: t.skillVersions.whenLabel, status: t.skillVersions.status }).from(t.skillVersions);
+  // A version learned this week carries a demo day as its label (Monday to Thursday).
+  const learned = (id: string) => versions.filter((v) => v.skillId === id && v.status !== 'undone' && DAYS.includes(v.whenLabel ?? '')).length;
+  return rows.map((s) => ({ ...s, learnedThisWeek: learned(s.id) }));
+}
+
+/** Colleagues helped by Sarah's fixes: her accepted fix to the invoice skill (v1.4 and later) reaches 3 people. */
+export async function helpedBy(db: Db, personaId: string) {
+  if (personaId !== 'sarah') return 0;
+  const [nda] = await db.select({ v: t.skills.liveVersion }).from(t.skills).where(eq(t.skills.id, 'nda'));
+  return (nda?.v ?? 3) >= 4 ? 3 : 0;
 }

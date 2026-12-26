@@ -1778,6 +1778,32 @@
   "margin": "steady",
   "quotes": "new"
  },
+ "mine": {
+  "sarah": [
+   "nda",
+   "reply",
+   "summarize",
+   "email"
+  ],
+  "mike": [
+   "nda",
+   "reply",
+   "markup",
+   "email"
+  ],
+  "alex": [
+   "weekly",
+   "summarize",
+   "notes",
+   "email"
+  ]
+ },
+ "reco": {
+  "markup": "Operations analysts use it for monthly statements",
+  "clause": "Popular with operations analysts",
+  "quotes": "Used in Operations for vendor renewals",
+  "notes": "Used by 58 people this week"
+ },
  "chats": [
   {
    "id": "m1",

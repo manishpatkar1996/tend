@@ -14,8 +14,8 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] First green Vercel deploy (Neon connected; https://tend-eta-six.vercel.app)
 
 ## M1: Read-only pages from seed
-- [ ] Home: full task rows (source, workflow, skill, coach), auto-run question, This week with AI (north star, tiles, peers, next skill)
-- [ ] Workflows list: suggested workflows box, workflow cards with health badge and step chain, Skills library tab, Suggested skills tab
+- [x] Home: full task rows (source, workflow, skill, coach), auto-run question, This week with AI (north star, tiles, peers, next skill)
+- [x] Workflows list: suggested workflows box, workflow cards with health badge and step chain, Skills library tab, Suggested skills tab
 - [ ] Workflow detail: health band, How it works flow (read mode), Needs attention, recent runs (expandable), preferences, rules
 - [ ] Skill page: summary, good at / not for / try saying, what it learned timeline, health, preferences, instructions tab (SKILL.md), examples tab
 - [ ] Your twin: what it knows, access, activity

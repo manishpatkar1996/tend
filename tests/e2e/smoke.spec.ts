@@ -31,7 +31,8 @@ test('workflows page lists the seeded workflows', async ({ page }) => {
   await page.getByLabel('Password').fill('demo-pass');
   await page.getByRole('button', { name: 'Enter' }).click();
   await page.getByRole('link', { name: 'Workflows' }).first().click();
-  await expect(page.getByText('Gather the inputs → Check the invoice')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'My workflows (6)' })).toBeVisible();
+  await expect(page.locator('[data-workflow="nda"]').getByText('Check the invoice')).toBeVisible();
 });
 
 test('health check is public and reports the seed', async ({ request }) => {
