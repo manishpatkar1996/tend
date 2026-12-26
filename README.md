@@ -13,8 +13,11 @@ npm run build && npm run e2e
 ```
 Set `DEMO_PASSWORD` to turn on the password gate. `LLM_MODE=mock` (default) uses fixture models; `LLM_MODE=live` needs `ANTHROPIC_API_KEY`.
 
+To start the story fresh, open `/reset` (or `/reset?as=mike`, `/reset?as=alex`). It resets the demo to Monday and lands on Home; if you're signed out, you sign in first and come back to it.
+
 ## Docs
 - `docs/SPEC.md`: build spec
+- `docs/VIDEO.md`: the demo video script, scene by scene
 - `BACKLOG.md`, `PROGRESS.md`: what's next, what's done
 - `reference/prototype/`: the clickable prototype this app follows
 - `docs/spike/spike.mjs`: the technical spike (runner, gates, replay, overnight sorting), offline
