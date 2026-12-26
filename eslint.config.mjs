@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Reference material, not app code:
+    "reference/**",
+    "docs/spike/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 
