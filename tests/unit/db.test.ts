@@ -25,7 +25,7 @@ describe('seed', () => {
     expect(await count('personas')).toBe(3);
     expect(await count('skills')).toBe(15);
     expect(await count('workflows')).toBe(6);
-    expect(await count('documents')).toBe(3);
+    expect(await count('documents')).toBe(7); // 3 story documents + 4 golden invoices;
     expect(await count('tasks')).toBeGreaterThan(40);
   });
   it('gives the invoice workflow five steps with a gate on your review', async () => {

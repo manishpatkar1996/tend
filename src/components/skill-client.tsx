@@ -1,10 +1,10 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { setSkillApproval } from '@/app/actions';
+import { changeSkill, setSkillApproval, undoSkillVersion } from '@/app/actions';
 import { Icon } from './icon';
 
 type SkillInfo = { id: string; name: string; description: string; clearedFor: string; notFor: string | null; inputs: string | null; outcome: string | null; version: string; approval: boolean; stats: { uses: number; accept: number; pick: number; keepers: number; expert?: number; trend?: string } };
-type Version = { version: string; change: string; source: string; when: string | null; check: string | null; undone: boolean };
+type Version = { n: number; version: string; change: string; source: string; when: string | null; check: string | null; undone: boolean; held: boolean; canUndo: boolean };
 type Keeper = { id: number; label: string; note: string; pinned: boolean };
 type Pref = { id: number; text: string; source: string; learned: boolean };
 
@@ -35,8 +35,8 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
               {timeline.map((t) => (
                 <div className={'tli' + (t.undone ? ' undone' : '')} key={t.version}>
                   <span className="ver">{t.version}</span>
-                  <div><b>{t.change}</b><small>{t.source}{t.when ? ', ' + t.when : ''}</small>{t.check && <small>{t.check}</small>}{t.undone && <small>Undone</small>}</div>
-                  <span></span>
+                  <div><b>{t.change}</b><small>{t.source}{t.when ? ', ' + t.when : ''}</small>{t.check && <small>{t.check}</small>}{t.undone && <small>Undone</small>}{t.held && <small>Held: not applied</small>}</div>
+                  <span>{t.canUndo && <button className="btn ghost" disabled={pending} onClick={() => start(() => undoSkillVersion(s.id, t.n))}><Icon name="undo" /> Undo</button>}</span>
                 </div>
               ))}
             </div>
@@ -72,7 +72,7 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
             ))}
           </div>
           <textarea className="mono" id="skill-body" value={body} readOnly aria-label="SKILL.md" />
-          <p className="desc" style={{ fontSize: 13 }}>Changing a skill with the agent, checked against its keepers before it applies, arrives in M3.</p>
+          <ChangeWithTend skillId={s.id} keepers={s.stats.keepers} />
           <button className={'switch' + (s.approval ? ' on' : '')} role="switch" aria-checked={s.approval} disabled={pending} onClick={() => start(() => setSkillApproval(s.id, !s.approval))}>
             <i></i> Changes need approval {s.approval ? '(automatic changes are held)' : '(off: changes apply after checks)'}
           </button>
@@ -90,5 +90,21 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
         </div>
       )}
     </>
+  );
+}
+
+/** Describe a change; Tend writes the rule, replays the keepers, then applies it or holds it. */
+function ChangeWithTend({ skillId }: { skillId: string; keepers: number }) {
+  const [text, setText] = useState('');
+  const [pending, start] = useTransition();
+  const [res, setRes] = useState<Awaited<ReturnType<typeof changeSkill>>>(null);
+  return (
+    <div className="panel" style={{ display: 'grid', gap: 8 }}>
+      <b>Change it with Tend</b>
+      <p className="desc" style={{ fontSize: 13 }}>Say what should change. Tend writes it as a rule, checks it against the answers people accepted, and applies it only if they still come out right.</p>
+      <textarea aria-label="Describe the change" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="For example: delivery charges under $75 count as fine" style={{ font: 'inherit', padding: 10, borderRadius: 10, border: '1px solid var(--line)' }} />
+      <div><button className="btn pri" disabled={pending || !text.trim()} onClick={() => start(async () => { setRes(await changeSkill(skillId, text)); setText(''); })}>{pending ? 'Checking against past answers\u2026' : 'Check and apply'}</button></div>
+      {res && <p role="status" className="desc" style={{ fontSize: 13.5, color: res.applied ? 'var(--moss)' : 'var(--amber)' }}>{res.applied ? `Applied as v1.${res.version}: ${res.pass} of ${res.total} past answers still right.` : `Not applied: ${res.pass} of ${res.total} past answers still right${res.pinnedFail ? ', and a pinned answer would change' : ''}.`} Rule: {res.rule}</p>}
+    </div>
   );
 }

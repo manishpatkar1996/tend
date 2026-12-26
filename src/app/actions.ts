@@ -95,3 +95,24 @@ export async function setAccess(key: string, on: boolean) {
   await db.update(twins).set({ access: { ...tw.access, [key]: on } }).where(eq(twins.personaId, personaId));
   refresh();
 }
+
+/** Undo a skill change from the skill page. */
+export async function undoSkillVersion(skillId: string, version: number) {
+  const { undoVersion } = await import('@/lib/skills/update');
+  await undoVersion(await getDb(), skillId, version);
+  refresh();
+}
+
+/** Change a skill by describing it: Haiku writes the rule, the keepers are replayed, then it applies or is held. */
+export async function changeSkill(skillId: string, text: string) {
+  const { draftRule, updateSkill } = await import('@/lib/skills/update');
+  const db = await getDb();
+  const personaId = await getPersonaId();
+  const [k] = await db.select().from(skills).where(eq(skills.id, skillId));
+  const [state] = await db.select().from(demoState).where(eq(demoState.id, 1));
+  if (!k || !text.trim()) return null;
+  const rule = await draftRule({ skillName: k.name, correction: text, suggested: text.trim().replace(/\.?$/, '.') });
+  const r = await updateSkill(db, { skillId, rule, source: `Changed with Tend by ${personaId.charAt(0).toUpperCase() + personaId.slice(1)}`, personaId, whenLabel: ['Monday', 'Tuesday', 'Wednesday', 'Thursday'][state?.day ?? 0] });
+  refresh();
+  return { rule, version: r.version, applied: r.applied, pass: r.replay.pass, total: r.replay.total, pinnedFail: r.replay.pinnedFail };
+}

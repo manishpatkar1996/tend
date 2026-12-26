@@ -8,7 +8,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import type { Draft, Finding, RunContext, RunnerDeps, SkillOutput, Step } from '@/lib/runner/types';
 import { llmMode, liveModel, mockModel } from '@/lib/ai/models';
-import { draftFixture, findingsFixture } from './fixtures';
+import { draftFixture, findingsFixture, NDA_CHECKS } from './fixtures';
 
 export const FindingsSchema = z.object({
   findings: z.array(z.object({
@@ -27,15 +27,16 @@ const FINDINGS_SKILLS = new Set(['nda', 'license']);
 
 export type SkillContext = { skillId: string; version: number; name: string; body: string; prefs: string[]; facts: string[] };
 
-export async function skillContext(db: Db, skillId: string, workflowId: string | null, personaId: string): Promise<SkillContext> {
+export async function skillContext(db: Db, skillId: string, workflowId: string | null, personaId: string, version?: number): Promise<SkillContext> {
   const [skill] = await db.select().from(t.skills).where(eq(t.skills.id, skillId));
   if (!skill) throw new Error(`Skill ${skillId} not found`);
-  const [sv] = await db.select().from(t.skillVersions).where(and(eq(t.skillVersions.skillId, skillId), eq(t.skillVersions.version, skill.liveVersion)));
+  const v = version ?? skill.liveVersion;
+  const [sv] = await db.select().from(t.skillVersions).where(and(eq(t.skillVersions.skillId, skillId), eq(t.skillVersions.version, v)));
   const prefs = workflowId ? (await db.select().from(t.workflowPrefs).where(and(eq(t.workflowPrefs.workflowId, workflowId), eq(t.workflowPrefs.personaId, personaId)))).map((p) => p.text) : [];
   const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), inArray(t.twinFacts.section, ['work', 'everywhere', 'skill']), eq(t.twinFacts.status, 'ok'))))
     .filter((f) => f.section !== 'skill' || f.skillId === skillId)
     .map((f) => f.text);
-  return { skillId, version: skill.liveVersion, name: skill.name, body: sv?.body ?? skill.description, prefs, facts };
+  return { skillId, version: v, name: skill.name, body: sv?.body ?? (await liveBody(db, skillId)) ?? skill.description, prefs, facts };
 }
 
 export function instructionsFor(c: SkillContext) {
@@ -64,6 +65,37 @@ const wantsShort = (c: SkillContext) => /120 words|short email|keep (it|emails) 
 type Usage = { inputTokens?: number; outputTokens?: number };
 export type ExecutorResult = SkillOutput & { usage?: Usage };
 
+/** The most recent body a skill has (versions without a body of their own inherit it). */
+export async function liveBody(db: Db, skillId: string) {
+  const rows = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, skillId));
+  return rows.filter((r) => r.body).sort((a, b) => b.version - a.version)[0]?.body ?? null;
+}
+
+type Doc = typeof t.documents.$inferSelect;
+
+/** Check one document with a given skill version: the findings call used by workflow runs, replays and the eval. */
+export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; context: SkillContext; missingOptional?: string[]; model?: LanguageModel; live?: boolean }) {
+  const { doc, context: c } = o;
+  const po = doc.po ? (await db.select().from(t.purchaseOrders).where(eq(t.purchaseOrders.id, doc.po.split(',')[0].trim())))[0] : undefined;
+  const vendor = (await db.select().from(t.vendors)).find((v) => doc.who.toLowerCase().startsWith(v.name.toLowerCase().split(' ')[0]));
+  const missing = o.missingOptional ?? [];
+  const prompt = [
+    `Check this ${doc.kind.replace('_', ' ')}. Return one finding per check in your instructions that applies to it.`,
+    o.skillId === 'nda' ? `Check ids: ${NDA_CHECKS.map(([id]) => id).join(', ')}.` : '',
+    `# ${doc.title} (${doc.fileName})`,
+    ...doc.lines.map(([n, h, text]) => `Line ${n}. ${h}: ${text}`),
+    po ? `# Purchase order\n${JSON.stringify(po)}` : '# Purchase order\nNot available: mark checks that need it as couldnt.',
+    vendor ? `# Vendor record\n${JSON.stringify(vendor)}` : '',
+    missing.length ? `# Not attached\n${missing.join(', ')}. Mark the checks that need these as couldnt or amber, and say so.` : '',
+  ].filter(Boolean).join('\n');
+  const live = o.live ?? (llmMode() === 'live' && !o.model);
+  const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: findingsFixture(doc, c.version) })));
+  const call = () => generateText({ model, system: instructionsFor(c), prompt, output: Output.object({ schema: FindingsSchema }) });
+  // A malformed structured answer gets one more try before the step fails.
+  const res = await call().catch((e) => { if (live) return call(); throw e; });
+  return { findings: quoteCheck(res.output.findings, doc.lines), usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
+}
+
 /** Run one skill step. `model` overrides the provider (tests). */
 export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: LanguageModel } = {}): Promise<ExecutorResult> {
   const { db, run } = ctx;
@@ -74,21 +106,8 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
 
   if (FINDINGS_SKILLS.has(skillId)) {
     if (!doc) throw new Error('This skill needs a document');
-    const po = doc.po ? (await db.select().from(t.purchaseOrders).where(eq(t.purchaseOrders.id, doc.po.split(',')[0].trim())))[0] : undefined;
-    const vendor = (await db.select().from(t.vendors)).find((v) => doc.who.toLowerCase().startsWith(v.name.toLowerCase().split(' ')[0]));
-    const missing = ctx.state.missingOptional ?? [];
-    const prompt = [
-      `Check this ${doc.kind.replace('_', ' ')}. Return one finding per check in your instructions.`,
-      `# ${doc.title} (${doc.fileName})`,
-      ...doc.lines.map(([n, h, text]) => `Line ${n}. ${h}: ${text}`),
-      po ? `# Purchase order\n${JSON.stringify(po)}` : '# Purchase order\nNot available: mark checks that need it as couldnt.',
-      vendor ? `# Vendor record\n${JSON.stringify(vendor)}` : '',
-      missing.length ? `# Not attached\n${missing.join(', ')}. Mark the checks that need these as couldnt or Amber, and say so.` : '',
-    ].filter(Boolean).join('\n');
-    const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: findingsFixture(doc, c.version) })));
-    const res = await generateText({ model, system: instructionsFor(c), prompt, output: Output.object({ schema: FindingsSchema }) });
-    const findings = quoteCheck(res.output.findings, doc.lines);
-    return { kind: 'findings', findings, version: c.version, usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
+    const r = await checkDocument(db, { skillId, doc, context: c, missingOptional: ctx.state.missingOptional, model: o.model });
+    return { kind: 'findings', findings: r.findings, version: c.version, usage: r.usage };
   }
 
   // Draft skills (Email the vendor): write from the findings that aren't fine.

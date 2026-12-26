@@ -75,6 +75,15 @@
 - The chat shows "Thinking" and asks for the reply after the message appears, so the message is never held up by the model.
 - Mock reply summarises the chat from the same context, so CI covers the path.
 
+## 2026-12-26: M3 Update the skill with replay (PR #12, built with Manish)
+- `src/lib/skills/update.ts`: `draftRule` (Haiku live, the wrap-up's suggested rule in mock), `proposeVersion` (new skill_versions row with the rule added under Rules, version line bumped), `replay` (re-checks every keeper that has a document with the candidate version), `settle` (applies only if every pinned keeper and at least 95% of the rest still match; otherwise held), `undoVersion`.
+- Keepers are now real: the Brightline invoice plus four golden invoices (`GOLDEN` in fixtures: duplicate number, rate above contract, clean, changed bank). They are documents (`g-*`, hidden from the composer) and double as the live eval set.
+- `NDA_BODY_V3`: the v1.3 SKILL.md without this week's rules, listing the 15 check ids so live answers compare with keepers. `checkDocument()` in the executor runs any version on any document (runs, replays, eval) and retries a malformed live answer once.
+- Chat: Update the skill on a skill gap shows the replay counting up, then "N still right. Applied as v1.4" with Undo and See what it learned, or "Not applied" with what would change. Skill page: Undo on this week's live change, held versions marked, and Change it with Tend (describe a change; same replay path).
+- Links from workflow and skill pages (Run, Try it) open New chat with the workflow or skill filled in; Try it now on Home opens the task.
+- Production: `scripts/db-setup.ts` reloads the demo story once if its seed predates the golden invoices.
+- Watch on live: replay compares statuses exactly, so a noisy live answer can hold a change. The eval will show how often.
+
 ## Next
 - M3: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 

@@ -51,3 +51,60 @@ export const CANNED: Record<string, { skill: string; title: string; body: string
   notes: { skill: 'notes', title: 'Meeting notes', body: 'Decisions: renew Brightline for 12 months. Owners: Sarah drafts the renewal summary by Friday.', next: null },
   summarize: { skill: 'summarize', title: 'Summary', body: 'A short summary with the key points and open questions.', next: null },
 };
+
+/** Check a vendor invoice v1.3, as it reads before this week's changes. The check ids keep live answers comparable with keepers. */
+export const NDA_CHECKS: [string, string][] = [
+  ['vendor', 'Approved vendor'], ['entity', 'Billed to the right entity'], ['dup', 'Not a duplicate'], ['po', 'Matches a purchase order'],
+  ['rate', 'Rates match the contract'], ['qty', 'Hours or quantities match the timesheet or delivery note'], ['math', 'Totals add up'], ['tax', 'Tax is right'],
+  ['terms', 'Payment terms'], ['bank', 'Bank details unchanged'], ['extra', 'Extra charges'], ['period', 'Within the contract period'],
+  ['curr', 'Currency'], ['approve', 'Who approves'], ['code', 'Cost center'],
+];
+export const NDA_BODY_V3 = `---
+name: check-vendor-invoice
+description: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.
+not_for: payroll, taxes, or invoices already paid
+inputs_required: [the invoice, purchase order, timesheet or delivery note]
+cleared_for: Vendor invoices and contracts. Confidential data, not MNPI.
+outcome_metric: days from invoice received to approved
+version: 1.3
+---
+# Check a vendor invoice
+
+1. Read the invoice and run the checks below. Use these check ids exactly; leave out a check only if it can't apply to this invoice.
+${NDA_CHECKS.map(([id, name]) => `   - ${id}: ${name}`).join('\n')}
+2. For each check, quote the invoice line and mark it fine, amber or red. Use escalate only when someone else must decide before anything is paid. Use couldnt when an input is missing.
+3. For every amber and red, say what to do: pay, hold the line, or ask the vendor.
+4. List anything you couldn't check.
+
+## Rules
+- Rates: must match the contract or statement of work.
+- Payment terms: pay on the contract's terms, not the invoice's.
+- Delivery charges under $50 count as fine.
+- Duplicate invoice numbers are red: never pay twice.
+`;
+
+type GoldenDoc = { id: string; fileName: string; who: string; vendorKind: string; po: string; title: string; lines: [number, string, string][]; checks: [string, string, string, number | null, string, string | null][] };
+
+/** Small invoices with answers experts agreed on. They are the keepers every skill change is replayed against, and the live eval set. */
+export const GOLDEN: GoldenDoc[] = [
+  {
+    id: 'g-dup', fileName: 'Golden_07_Kestrel_KS-1022.pdf', who: 'Kestrel Analytics', vendorKind: 'Data provider', po: 'PO-22750', title: 'Invoice KS-1022 from Kestrel Analytics (golden 07)',
+    lines: [[1, 'Vendor', 'Kestrel Analytics Ltd'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number KS-1022. Invoice date 2 December 2026. Service period October 2026.'], [4, 'Purchase order', 'PO-22750'], [5, 'Services', 'Market data feed, October 2026: $7,480.00'], [6, 'Payment terms', 'Net 30']],
+    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Kestrel Analytics is in the vendor list', 'Kestrel Analytics Ltd'], ['entity', 'Billed to the right entity', 'fine', 2, 'Ashby Lane Capital US LLC', 'Ashby Lane Capital US LLC'], ['dup', 'Not a duplicate', 'red', 3, 'KS-1022 was already paid on 28 October. Don\u2019t pay it again', 'Invoice number KS-1022'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+  },
+  {
+    id: 'g-rate', fileName: 'Golden_12_Pellucid_PE-551.pdf', who: 'Pellucid Research', vendorKind: 'Consultancy', po: 'PO-22817', title: 'Invoice PE-551 from Pellucid Research (golden 12)',
+    lines: [[1, 'Vendor', 'Pellucid Research LLC'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number PE-551. Service period November 2026.'], [4, 'Services', 'Research support: 40 hours at $210/hour = $8,400.00'], [5, 'Contract rate', 'Statement of work rate: $180/hour'], [6, 'Payment terms', 'Net 30']],
+    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Pellucid Research is in the vendor list', 'Pellucid Research LLC'], ['rate', 'Rates match the contract', 'red', 4, '$210 an hour, but the contract rate is $180. Ask for a corrected invoice', '40 hours at $210/hour'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+  },
+  {
+    id: 'g-north', fileName: 'Golden_03_Northwind_ND-2250.pdf', who: 'Northwind Data', vendorKind: 'Data provider', po: 'PO-22950', title: 'Invoice ND-2250 from Northwind Data (golden 03)',
+    lines: [[1, 'Vendor', 'Northwind Data Inc.'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number ND-2250. Service period November 2026.'], [4, 'Services', 'Data feed, November 2026: $4,200.00'], [5, 'Remit to', 'Chase, account ending 1180, as on file'], [6, 'Payment terms', 'Net 30']],
+    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Northwind Data is in the vendor list', 'Northwind Data Inc.'], ['dup', 'Not a duplicate', 'fine', 3, 'ND-2250 hasn\u2019t been seen before', 'Invoice number ND-2250'], ['bank', 'Bank details unchanged', 'fine', 5, 'Same account as the vendor record', 'account ending 1180'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+  },
+  {
+    id: 'g-bank', fileName: 'Golden_19_Sable_SB-310.pdf', who: 'Sable Office Supplies', vendorKind: 'Supplies', po: 'PO-22904', title: 'Invoice SB-310 from Sable Office Supplies (golden 19)',
+    lines: [[1, 'Vendor', 'Sable Office Supplies Co.'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number SB-310. Invoice date 3 December 2026.'], [4, 'Goods', 'Office supplies: $1,240.00'], [5, 'Delivery', 'Delivery charge: $45.00'], [6, 'Remit to', 'Please pay our new account: First Republic, account ending 7731']],
+    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Sable Office Supplies is in the vendor list', 'Sable Office Supplies Co.'], ['extra', 'Extra charges', 'fine', 5, 'Delivery under $50 counts as fine', 'Delivery charge: $45.00'], ['bank', 'Bank details unchanged', 'amber', 6, 'New bank account. Confirm with the vendor before paying', 'Please pay our new account']],
+  },
+];
