@@ -68,6 +68,13 @@
 - When a step fails, the chat now says why ("The check didn't finish: <reason>") so a live failure can be reported from a screenshot.
 - Not yet checked: the first live invoice check on production (needs Manish to sign in and run Brightline).
 
+## 2026-12-26: free-text replies in chat (PR #10, built with Manish)
+- Manish found that typed questions ("can you summarise the task?") got a canned line: free text never reached a model.
+- `src/lib/ai/prompts.ts`: the Tend assistant system prompt (who the person is, their twin facts, workflows and skills; read-only limits; plain short answers; say which control runs work). Skill steps keep their own prompt (SKILL.md + preferences + twin facts + limits) in the executor.
+- `src/lib/chat/reply.ts`: the chat's cards become text the model reads (inputs, findings with final statuses and edits, wrap-up, draft) plus the document lines; one reply per message (the user message carries `awaitingReply`, claimed atomically). Tokens logged as `chat_reply` events.
+- The chat shows "Thinking" and asks for the reply after the message appears, so the message is never held up by the model.
+- Mock reply summarises the chat from the same context, so CI covers the path.
+
 ## Next
 - M3: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 

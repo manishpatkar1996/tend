@@ -41,6 +41,11 @@ test('Monday: Brightline from Home through review, keeper and the vendor email',
   await expect(page.getByText('Draft email to Brightline Consulting. Not sent.')).toBeVisible();
   await expect(stage(page)).toHaveText('Done');
 
+  // A question in plain words gets an answer from the model (mock in tests), with the chat as context.
+  await page.locator('#composer-input').filter({ visible: true }).fill('can you summarise where this is?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a', { hasText: '13 checks fine, 2 Amber, 0 Red. You accepted the review.' })).toBeVisible();
+
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.locator('[data-task="in-lark"]')).toHaveCount(0);
 });

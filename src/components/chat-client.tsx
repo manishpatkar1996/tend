@@ -56,7 +56,15 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
+  const last = msgs[msgs.length - 1];
+  const waiting = last?.kind === 'user' && last.payload.awaitingReply === true;
+  const asked = useRef<number | null>(null);
+  useEffect(() => {
+    if (!waiting || asked.current === last.id) return;
+    asked.current = last.id;
+    void act.replyAction(chat.id);
+  }, [waiting, last?.id, chat.id]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, waiting]);
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
   const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast };
   const s = props.skillId ? skills[props.skillId] : null;
@@ -69,6 +77,7 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
       </div>
       <div className="scrollarea"><div className="msgs">
         {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
+        {waiting && <div className="a thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span> Thinking</div>}
         <div ref={end} />
       </div></div>
       <div className="composerdock"><Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={(i) => act.sendAction(chat.id, i)} /></div>
