@@ -1,20 +1,67 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense } from 'react';
-import { requestDb } from '@/lib/session';
-import { workflows, workflowSteps } from '@/db/schema';
+import { and, eq, lte } from 'drizzle-orm';
+import { getSession } from '@/lib/session';
+import { workflowsWithSteps, allSkills, weekFor } from '@/lib/queries';
+import { skillStatus, coverage, health } from '@/lib/stats';
+import { proposals } from '@/db/schema';
+import seedData from '@/db/seed-data.json';
+import { WorkflowsView, type WfCardData, type SkillRowData, type SuggestedWfData } from '@/components/workflows-client';
 
-async function List() {
-  const db = await requestDb();
-  const ws = await db.select().from(workflows);
-  const steps = await db.select().from(workflowSteps).orderBy(workflowSteps.position);
-  return (
-    <div className="list" style={{ marginTop: 16 }}>
-      {ws.map((w) => (
-        <div className="lrow" key={w.id}><span className="t"><b>{w.name}</b><br /><small>{steps.filter((s) => s.workflowId === w.id).map((s) => s.name).join(' → ')}</small></span></div>
-      ))}
-    </div>
-  );
+const SRC_NAME: Record<string, string> = { outlook: 'Outlook', teams: 'Teams', servicenow: 'ServiceNow', coupa: 'Coupa', cal: 'Calendar', tend: 'Tend', sharepoint: 'SharePoint', erp: 'ERP payments' };
+const RECO: Record<string, string> = (seedData as any).reco;
+
+async function View() {
+  const s = await getSession();
+  const [wfs, skills, week, sugg] = await Promise.all([
+    workflowsWithSteps(s.db, 'sarah'),
+    allSkills(s.db),
+    weekFor(s.db, s.personaId),
+    s.db.select().from(proposals).where(and(eq(proposals.personaId, 'sarah'), eq(proposals.kind, 'new_workflow'), eq(proposals.status, 'open'), lte(proposals.day, s.day))),
+  ]);
+  const byId = Object.fromEntries(skills.map((k) => [k.id, k]));
+  const status = (id: string) => skillStatus(id, { toolkit: s.toolkit, autoRun: s.autoRun, week });
+
+  const cards: WfCardData[] = wfs.map((w) => {
+    const c = coverage(w, week);
+    const apps = w.sources.map((x) => SRC_NAME[x.app] ?? x.app).filter((v, i, a) => a.indexOf(v) === i);
+    return {
+      id: w.id,
+      name: w.name,
+      isNew: w.isNew,
+      sub: (w.perLabel || (w.perWeek ? `About ${w.perWeek} a week` : '')) + (apps.length ? ', from ' + apps.join(' and ') : ''),
+      health: health(w.outcomes),
+      coverage: `${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}`,
+      steps: w.steps.map((st) => {
+        const sk = st.skillId ? byId[st.skillId] : null;
+        const [label, cls] = sk ? status(sk.id) : ['', ''];
+        return { name: st.name, kind: st.kind, skillId: sk?.id ?? null, cls, note: sk ? `${sk.name}. ${label}` : st.kind === 'you' ? 'Manual' : st.kind === 'tend' ? 'Automatic' : 'Create or fork a skill' };
+      }),
+    };
+  });
+
+  const mine = s.toolkit.concat(s.personaId === 'sarah' && byId.license && !s.toolkit.includes('license') ? ['license'] : []);
+  const rows: SkillRowData[] = skills.map((k) => ({
+    id: k.id,
+    name: k.name,
+    description: k.description,
+    team: k.team,
+    clearedFor: k.clearedFor,
+    isNew: k.isNew,
+    approval: k.approvalRequired,
+    uses: k.stats.uses,
+    accept: k.stats.accept,
+    trend: k.stats.trend ?? '',
+    learned: k.learnedThisWeek,
+    myRuns: k.id === 'nda' ? 2 + week.invoiceRuns : 3,
+  }));
+
+  const recs = ['markup', 'clause', 'quotes'].filter((id) => !mine.includes(id) && byId[id]).map((id) => ({ id, name: byId[id].name, note: `${RECO[id]}. ${byId[id].description}` }));
+  const suggested: SuggestedWfData[] = sugg.map((p) => ({ id: p.id, name: p.title, ev: p.detail ?? '', steps: ((p.diff as any)?.steps ?? []).map((x: any[]) => x[0]) }));
+
+  return <WorkflowsView persona={s.personaId} cards={cards} skills={rows} mine={mine} recs={recs} hasCreditSkill={!!byId.license} suggested={suggested} />;
 }
 
 export default function Page() {
-  return <div className="scrollarea"><div className="wrap wide"><h1 className="hello">Workflows</h1><p className="sub">The full page arrives in M1.</p><Suspense fallback={null}><List /></Suspense></div></div>;
+  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><h1 className="hello">Workflows</h1></div></div>}><View /></Suspense>;
 }
