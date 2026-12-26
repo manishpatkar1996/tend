@@ -1,6 +1,7 @@
 import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { SuggestionItem } from '@/components/improve-client';
+import { FlowEditor } from '@/components/flow-editor';
 import { notFound } from 'next/navigation';
 import { getSession } from '@/lib/session';
 import { workflowDetail, weekFor, type RunSummary } from '@/lib/queries';
@@ -14,8 +15,9 @@ const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: '
 const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'] };
 const vs = (n: number) => `v1.${n}`;
 
-async function View({ params }: { params: Promise<{ id: string }> }) {
+async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).edit === '1';
   const s = await getSession();
   const d = await workflowDetail(s.db, id, s.personaId, s.day);
   if (!d) notFound();
@@ -62,9 +64,10 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
       <div className="wfdgrid">
         <div className="wfdmain">
           <section className="panel flowpanel" aria-label="How it works">
-            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2></div>
+            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2>{!editing && <Link className="btn ghost sm" href={`/workflows/${w.id}?edit=1`}>Edit steps</Link>}</div>
             <p className="sub">What happens on every run, in order.</p>
             <div className="flegend"><span><span className="fnode xs tend"><Icon name="spark" /></span>Tend, automatically</span><span><span className="fnode xs skill"><Icon name="leaf" /></span>A skill</span><span><span className="fnode xs you"><Icon name="users" /></span>You</span><span><span className="gatechip">Waits</span>Pauses for you</span></div>
+            {editing ? <FlowEditor workflowId={w.id} skills={Object.values(skills).map((k) => ({ id: k.id, name: k.name }))} initial={steps.map((x) => ({ name: x.name, kind: x.kind, skillId: x.skillId, description: x.description ?? '', whenText: x.whenText ?? '', produces: x.produces ?? '', gate: x.gate }))} /> : (
             <div className="flow">
               <div className="fstart"><span className="fnode start"><Icon name="send" /></span><div className="fbody"><span className="fkind">Starts when</span>
                 {w.sources.map((x, i) => <div className="fsrc" key={i}><SrcTag app={x.app} where={x.where} /><span className="desc">{x.what}</span>{x.app === 'coupa' && !coupa && <Link className="btn ghost sm" href="/twin">Connect</Link>}</div>)}
@@ -106,6 +109,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
               })}
               <div className="fend"><span className="fnode end"><Icon name="check" /></span><div className="fbody"><span className="fkind">You get</span><span>{w.output}</span></div></div>
             </div>
+            )}
           </section>
         </div>
 
@@ -138,6 +142,6 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function Page(props: { params: Promise<{ id: string }> }) {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><View params={props.params} /></Suspense>;
+export default function Page(props: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
+  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><View params={props.params} searchParams={props.searchParams} /></Suspense>;
 }

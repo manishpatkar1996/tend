@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import data from './seed-data.json';
 import * as t from './schema';
-import { GOLDEN, NDA_BODY_V3 } from '../lib/skills/fixtures';
+import { GOLDEN, LICENSE_CHECKS, NDA_BODY_V3 } from '../lib/skills/fixtures';
 import type { Db } from './client';
 
 const D: any = data;
@@ -72,7 +72,7 @@ export async function seed(db: Db) {
   for (const [wid, prefs] of Object.entries(D.wfPrefs) as any) await db.insert(t.workflowPrefs).values(prefs.map((p: any) => ({ workflowId: wid, personaId: 'sarah', text: p.t, source: p.src, whenLabel: p.when || null })));
 
   // documents
-  await db.insert(t.documents).values(Object.entries(D.documents).map(([id, d]: any) => ({ id, kind: d.doc === 'credit note' ? 'credit_note' : 'invoice', fileName: d.file, who: d.who, vendorKind: d.kind, po: d.po || null, title: d.title, lines: d.clauses, checks: d.rows || [], couldnt: d.couldnt || [] })));
+  await db.insert(t.documents).values(Object.entries(D.documents).map(([id, d]: any) => ({ id, kind: d.doc === 'credit note' ? 'credit_note' : 'invoice', fileName: d.file, who: d.who, vendorKind: d.kind, po: d.po || null, title: d.title, lines: d.clauses, checks: id === 'license' ? LICENSE_CHECKS : d.rows || [], couldnt: d.couldnt || [] })));
   await db.insert(t.documents).values(GOLDEN.map((g) => ({ id: g.id, kind: 'invoice', fileName: g.fileName, who: g.who, vendorKind: g.vendorKind, po: g.po, title: g.title, lines: g.lines, checks: g.checks, couldnt: [] })));
 
   // tasks per persona and day

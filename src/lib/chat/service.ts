@@ -6,7 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus, type RunState } from '@/lib/runner';
 import { runnerDeps } from '@/lib/skills/executor';
-import { CANNED } from '@/lib/skills/fixtures';
+import { CANNED, LICENSE_BODY } from '@/lib/skills/fixtures';
 import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
@@ -14,7 +14,7 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 export const vs = (n: number) => `v1.${n}`;
 export type ChatInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
 export type WrapItem = { k: 'gap' | 'context' | 'tonight' | 'keeper'; state: 'ask' | 'done'; t: string; d?: string; res?: string; rule?: string };
-export type ReviewPayload = { runId: number; docId: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean; tokens?: number; cost?: number };
+export type ReviewPayload = { runId: number; docId: string; skillId?: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean; tokens?: number; cost?: number };
 
 const ENTITY = 'Ashby Lane Capital US LLC';
 const newId = () => 'c' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
@@ -220,6 +220,13 @@ export async function flagFinding(db: Db, personaId: string, chatId: string, msg
   const { m, p } = await review(db, chatId, msgId);
   if (p.accepted) return;
   await setPayload(db, m.id, { ...p, flags: { ...p.flags, [check]: reason } });
+  // A missed issue pauses auto-run until the skill earns it back.
+  const [state] = await db.select().from(t.demoState).where(eq(t.demoState.id, 1));
+  if (state?.autoRun && personaId === 'sarah' && /missed|escalat/i.test(reason)) {
+    await db.update(t.demoState).set({ autoRun: false, autoRunAsked: false }).where(eq(t.demoState.id, 1));
+    return 'Check a vendor invoice missed an issue, so auto-run is paused until it earns it back.';
+  }
+  return null;
 }
 
 export async function pinReview(db: Db, personaId: string, chatId: string, msgId: number) {
@@ -247,7 +254,7 @@ export function wrapItems(p: ReviewPayload, couldnt: string[]): WrapItem[] {
     const name = p.findings.find((x) => x.check === check)?.name ?? check;
     items.push({ k: 'tonight', state: 'done', t: `You flagged \u201c${name}\u201d as \u201c${reason.toLowerCase()}\u201d without saying the rule.`, d: 'Tonight\u2019s run will look at it alongside similar cases across the team and propose a fix.' });
   }
-  if (!items.length) items.push({ k: 'keeper', state: 'done', t: 'Nothing needed changing. Saved as a keeper.', d: 'Future changes to Check a vendor invoice are checked against this one.' });
+  if (!items.length) items.push({ k: 'keeper', state: 'done', t: 'Nothing needed changing. Saved as a keeper.', d: p.skillId === 'license' ? 'Check a credit note needs 3 keepers before it counts as checked.' : 'Future changes to Check a vendor invoice are checked against this one.' });
   return items;
 }
 
@@ -268,7 +275,7 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, p.runId));
   const hasDraft = r.status === 'waiting' && !!(run.state as RunState).draft;
   await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt), next: hasDraft ? 'Email the vendor' : null });
-  if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: 'Nothing to raise with the vendor. Approve it in Coupa when you\u2019re ready.' });
+  if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: p.skillId === 'license' ? 'Checked. Apply the credit in Coupa when you\u2019re ready; Tend never applies it.' : 'Nothing to raise with the vendor. Approve it in Coupa when you\u2019re ready.' });
   if (r.status === 'failed') await add(db, chatId, personaId, 'assistant', { text: `The vendor email didn\u2019t finish${await failReason(db, p.runId)}.` });
 }
 
@@ -370,4 +377,44 @@ export async function rerunWithLiveSkill(db: Db, personaId: string, documentId: 
   await add(db, c.id, personaId, 'review', { runId: run.id, docId: documentId, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false, rerun: true } satisfies ReviewPayload);
   if (st.findings.some((f) => f.check === 'bank' && f.status === 'escalate')) await add(db, c.id, personaId, 'esc', {});
   return c.id;
+}
+
+/** Fork Check a vendor invoice into Check a credit note: a new skill, step 1 of the Credit notes workflow, not yet checked. */
+export async function forkCreditNote(db: Db, personaId: string, day: number, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  if ((m.payload as { done?: boolean }).done) return;
+  await ensureCreditNoteSkill(db, personaId, day);
+  await setPayload(db, m.id, { ...m.payload, done: true });
+  await add(db, chatId, personaId, 'forked', {});
+}
+
+/** Run the credit note through the Credit notes workflow with the forked skill. */
+export async function checkCreditNote(db: Db, personaId: string, day: number, chatId: string) {
+  const c = await getChat(db, chatId, personaId);
+  if (c.runId) return;
+  const d = await doc(db, 'license');
+  const run = await startRun(db, { workflowId: 'lic', personaId, title: docTitle(d), documentId: 'license', day });
+  await db.update(t.chats).set({ runId: run.id, workflowId: 'lic', skillId: 'license' }).where(eq(t.chats.id, chatId));
+  await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, 'license')}`, 'Matching the original invoice BL-4398 in the payment records'] });
+  await advanceUntilStopped(db, run.id, runnerDeps());
+  const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  if (after.status === 'needs_input') { await resume(db, run.id, { inputs: Object.fromEntries(((after.state as RunState).missingRequired ?? []).map((n) => [n, true])) }); await advanceUntilStopped(db, run.id, runnerDeps()); }
+  const [r] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  const st = r.state as RunState;
+  if (!st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}.` }));
+  await add(db, chatId, personaId, 'review', { runId: run.id, docId: 'license', skillId: 'license', version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false } as ReviewPayload);
+}
+
+/** Create Check a credit note (forked from Check a vendor invoice) if it doesn't exist, and make it step 1 of Credit notes. */
+export async function ensureCreditNoteSkill(db: Db, personaId: string, day: number) {
+  const [persona] = await db.select().from(t.personas).where(eq(t.personas.id, personaId));
+  const [exists] = await db.select().from(t.skills).where(eq(t.skills.id, 'license'));
+  if (!exists) {
+    await db.insert(t.skills).values({ id: 'license', name: 'Check a credit note', description: 'Check a vendor credit note: that it matches the original invoice, the amount is right, and how the money comes back. Plus the invoice checks that apply.', team: 'Operations', clearedFor: 'Vendor credit notes. Confidential data, not MNPI.', notFor: 'Credit notes already applied', inputs: 'the credit note, the original invoice', outcomeMetric: 'Days from credit note received to applied', approvalRequired: false, liveVersion: 1, stats: { uses: 0, accept: 0, pick: 0, keepers: 0 }, isNew: true });
+    await db.insert(t.skillVersions).values({ skillId: 'license', version: 1, body: LICENSE_BODY, change: 'Kept 9 invoice checks; added original-invoice match, amount and refund method', source: `Forked from Check a vendor invoice by ${persona.first}`, check: 'Not yet checked: needs 3 keepers', status: 'live', whenLabel: DAY_NAMES[day] ?? 'Today', createdBy: personaId });
+  }
+  const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
+  if (tw && !tw.toolkit.includes('license')) await db.update(t.twins).set({ toolkit: [...tw.toolkit, 'license'] }).where(eq(t.twins.personaId, personaId));
+  await db.update(t.workflowSteps).set({ kind: 'skill', skillId: 'license' }).where(and(eq(t.workflowSteps.workflowId, 'lic'), eq(t.workflowSteps.name, 'Check the credit note')));
 }

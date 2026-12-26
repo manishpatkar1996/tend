@@ -115,3 +115,34 @@ export const PAYMENTS = [
   { invoice: 'ND-2231', vendor: 'Northwind Data', amount: 4200, paidOn: '14 November 2026', bankConfirmed: '15 November 2026', reference: 'PAY-88120', run: '14 November payment run' },
   { invoice: 'BL-4398', vendor: 'Brightline Consulting', amount: 43200, paidOn: '30 November 2026', bankConfirmed: '1 December 2026', reference: 'PAY-88311', run: '30 November payment run' },
 ];
+
+/** What Check a credit note finds on the Brightline credit note (9 invoice checks that apply, plus 3 of its own). */
+export const LICENSE_CHECKS: [string, string, string, number | null, string, string | null][] = [
+  ['vendor', 'Approved vendor', 'fine', 1, 'Brightline Consulting LLC is in the vendor list', 'Brightline Consulting LLC'],
+  ['dup', 'Not a duplicate', 'fine', 2, 'CN-118 hasn\u2019t been seen before', 'Credit note CN-118'],
+  ['original', 'Matches the original invoice', 'fine', 3, 'BL-4398 was paid on 30 November (PAY-88311), so there is something to credit', 'Credits invoice BL-4398'],
+  ['amount', 'Amount is right', 'fine', 4, '5 hours at the $240 contract rate is $1,200', 'Credit of $1,200.00 for 5 hours billed twice'],
+  ['refund', 'How the money comes back', 'amber', 5, 'Offset against the next payment: note it on Brightline\u2019s December invoice so it isn\u2019t missed', 'To be offset against your next payment'],
+  ['period', 'Within the contract period', 'fine', 6, 'SOW 4 runs to June 2027', 'statement of work 4'],
+  ['curr', 'Currency', 'fine', 4, 'USD, as contracted', '$1,200.00'],
+];
+
+export const LICENSE_BODY = `---
+name: check-credit-note
+description: Check a vendor credit note against the original invoice, the amount, and how the money comes back. Forked from Check a vendor invoice.
+not_for: credit notes already applied
+inputs_required: [the credit note, the original invoice]
+cleared_for: Vendor credit notes. Confidential data, not MNPI.
+version: 1.1
+---
+# Check a credit note
+
+1. Read the credit note and run these checks (ids exactly): vendor, dup, original, amount, refund, period, curr.
+2. For each, quote the credit note line and mark it fine, amber or red.
+3. Kept from Check a vendor invoice: vendor, duplicates, contract period, currency.
+4. Added: the original invoice exists and was paid; the amount matches the contract rate; how the money comes back.
+
+## Rules
+- Never apply a credit: the person does it in Coupa.
+- A credit offset against a future payment is amber until it is noted on that invoice.
+`;

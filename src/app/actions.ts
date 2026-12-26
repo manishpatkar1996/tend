@@ -150,3 +150,72 @@ export async function undoSuggestion(id: string) {
   await undoProposal(await getDb(), await getPersonaId(), id);
   refresh();
 }
+
+/** Replace a workflow's steps with the edited list (in order). */
+export async function saveWorkflowSteps(workflowId: string, steps: { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean }[]) {
+  const db = await getDb();
+  const { workflowSteps: ws } = await import('@/db/schema');
+  const clean = steps.filter((s) => s.name.trim()).map((s, position) => ({ workflowId, position, name: s.name.trim().slice(0, 120), kind: ['tend', 'skill', 'you', 'gap'].includes(s.kind) ? s.kind : 'you', skillId: s.kind === 'skill' ? s.skillId : null, description: s.description || null, whenText: s.whenText || null, produces: s.produces || null, gate: s.kind === 'you' ? true : !!s.gate }));
+  await db.delete(ws).where(eq(ws.workflowId, workflowId));
+  if (clean.length) await db.insert(ws).values(clean);
+  revalidatePath(`/workflows/${workflowId}`);
+}
+
+/** Create a workflow from the form (blank or from a suggested workflow) and open it. */
+export async function createWorkflow(o: { suggestionId: string | null; name: string; description: string; steps: { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean }[]; sources: string[]; inputs: { name: string; format: string; from: string; required: string }[] }) {
+  const db = await getDb();
+  const personaId = await getPersonaId();
+  const { workflows: wfs } = await import('@/db/schema');
+  const id = 'cw-' + crypto.randomUUID().slice(0, 8);
+  await db.insert(wfs).values({ id, ownerId: personaId, name: o.name.slice(0, 80), description: o.description || 'Added by you', perWeek: 0, perLabel: 'Added by you', isNew: true, sources: o.sources.map((app) => ({ app, where: '', what: 'New work like this' })), inputs: o.inputs, rules: ['Never sends, approves or pays: you do'], output: 'The result, checked by you', createdFrom: o.suggestionId });
+  await saveWorkflowSteps(id, o.steps);
+  if (o.suggestionId) await db.update(proposals).set({ status: 'accepted', result: 'Set up as a workflow.' }).where(eq(proposals.id, o.suggestionId));
+  const [tw] = await db.select().from(twins).where(eq(twins.personaId, personaId));
+  const add = o.steps.map((s) => s.skillId).filter((x): x is string => !!x && !tw.toolkit.includes(x));
+  if (add.length) await db.update(twins).set({ toolkit: [...tw.toolkit, ...add] }).where(eq(twins.personaId, personaId));
+  revalidatePath('/workflows');
+  redirect(`/workflows/${id}`);
+}
+
+const DAY_LABEL = async () => ['Monday', 'Tuesday', 'Wednesday', 'Thursday'][(await (await getDb()).select().from(demoState).where(eq(demoState.id, 1)))[0]?.day ?? 0];
+
+export async function forkCreditNoteSkill() {
+  const { ensureCreditNoteSkill } = await import('@/lib/chat/service');
+  const db = await getDb();
+  const [state] = await db.select().from(demoState).where(eq(demoState.id, 1));
+  await ensureCreditNoteSkill(db, await getPersonaId(), state?.day ?? 0);
+  redirect('/skills/license');
+}
+
+export async function createSkillFromDescription(name: string, what: string) {
+  const { draftSkillBody, saveNewSkill } = await import('@/lib/skills/create');
+  const personaId = await getPersonaId();
+  const body = await draftSkillBody(name.trim(), what.trim());
+  const id = await saveNewSkill(await getDb(), personaId, { name: name.trim(), body, source: `Described by ${personaId.charAt(0).toUpperCase() + personaId.slice(1)}, drafted by Tend`, whenLabel: await DAY_LABEL() });
+  redirect(`/skills/${id}`);
+}
+
+export async function createSkillFromFile(body: string) {
+  const { saveNewSkill } = await import('@/lib/skills/create');
+  const matter = (await import('gray-matter')).default;
+  const fm = matter(body).data as { name?: string };
+  const name = (fm.name ?? 'New skill').replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const id = await saveNewSkill(await getDb(), await getPersonaId(), { name, body, source: 'Uploaded SKILL.md', whenLabel: await DAY_LABEL() });
+  redirect(`/skills/${id}`);
+}
+
+/** Finish onboarding: drop workflows that aren't theirs, add the ones they named, mark the twin as set up. */
+export async function finishOnboarding(o: { notMine: string[]; added: string[] }) {
+  const db = await getDb();
+  const personaId = await getPersonaId();
+  const { workflows: wfs, workflowSteps: ws } = await import('@/db/schema');
+  for (const id of o.notMine) await db.update(wfs).set({ ownerId: null }).where(and(eq(wfs.id, id), eq(wfs.ownerId, personaId)));
+  for (const name of o.added.slice(0, 5)) {
+    const id = 'cw-' + crypto.randomUUID().slice(0, 8);
+    await db.insert(wfs).values({ id, ownerId: personaId, name: name.slice(0, 80), description: 'Added by you. Tend will learn its steps as you work', perLabel: 'Added by you', isNew: true });
+    await db.insert(ws).values([{ workflowId: id, position: 0, name: 'Steps to work out with you', kind: 'gap', skillId: null, description: 'No skill yet', gate: false }]);
+  }
+  await db.update(twins).set({ onboarded: true }).where(eq(twins.personaId, personaId));
+  revalidatePath('/', 'layout');
+  redirect('/');
+}

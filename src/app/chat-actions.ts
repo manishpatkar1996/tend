@@ -53,8 +53,9 @@ export async function setStatusAction(chatId: string, msgId: number, check: stri
 
 export async function flagAction(chatId: string, msgId: number, check: string, reason: string) {
   const { db, personaId } = await ctx();
-  await chat.flagFinding(db, personaId, chatId, msgId, check, reason);
+  const note = await chat.flagFinding(db, personaId, chatId, msgId, check, reason);
   refresh();
+  return note;
 }
 
 export async function pinAction(chatId: string, msgId: number) {
@@ -110,5 +111,17 @@ export async function updateSkillAction(chatId: string, msgId: number, index: nu
 export async function undoSkillAction(chatId: string, msgId: number) {
   const { db, personaId } = await ctx();
   await chat.undoSkillFromChat(db, personaId, chatId, msgId);
+  refresh();
+}
+
+export async function forkAction(chatId: string, msgId: number) {
+  const { db, personaId, day } = await ctx();
+  await chat.forkCreditNote(db, personaId, day, chatId, msgId);
+  refresh();
+}
+
+export async function checkCreditNoteAction(chatId: string) {
+  const { db, personaId, day } = await ctx();
+  await chat.checkCreditNote(db, personaId, day, chatId);
   refresh();
 }
