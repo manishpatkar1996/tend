@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { addWorkflowPref, deleteWorkflowPref, confirmSkillPref, forgetSkillPref } from '@/app/actions';
+import { addWorkflowPref, deleteWorkflowPref, confirmFact, forgetFact } from '@/app/actions';
 import { Icon } from './icon';
 
 const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'] };
@@ -53,8 +53,8 @@ export function PrefsPanel({ workflowId, own, skillPrefs }: { workflowId: string
         <div className="memi" style={row} key={'s' + x.id}>
           <div>{x.text}<small>For {x.skill}. {x.source}{x.learned ? '. Waiting for your OK' : ''}</small>{x.conflict && <small style={{ color: 'var(--amber)' }}>May conflict with “{x.conflict}” in your twin. This one wins here.</small>}</div>
           {x.learned
-            ? <button className="btn pri" disabled={pending} onClick={() => start(() => confirmSkillPref(x.id))} aria-label={`Confirm “${x.text}”`}>Confirm</button>
-            : <button className="btn ghost" disabled={pending} onClick={() => start(() => forgetSkillPref(x.id))} aria-label={`Delete “${x.text}”`}>Delete</button>}
+            ? <button className="btn pri" disabled={pending} onClick={() => start(() => confirmFact(x.id))} aria-label={`Confirm “${x.text}”`}>Confirm</button>
+            : <button className="btn ghost" disabled={pending} onClick={() => start(() => forgetFact(x.id))} aria-label={`Delete “${x.text}”`}>Delete</button>}
         </div>
       ))}
       {!own.length && !skillPrefs.length && <p className="desc">None yet. When you change results the same way a few times, Tend suggests a preference.</p>}
