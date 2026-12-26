@@ -110,8 +110,18 @@
 - e2e: onboarding, Wednesday fork and credit note check, auto-run into Thursday, editing steps, creating a workflow and a skill.
 - Left: Adoption's Featured on Home and Alex's picks; the twin's Activity tab still shows the seeded week; the M6 polish list.
 
+## 2026-12-27: Core AI picks on Home; M6 mobile, loading, error and empty states (PR #16). M5 done.
+- Core AI picks: `demo_state.picks` (migration 0002, defaults from the prototype: Operations gets Match a vendor statement). Alex's selects on Adoption > People and opportunities save (`setTeamPick`, with a Saved pill) and can feature nothing. Sarah and Mike see "Featured for Operations" in Home's right rail with Try it now (when a task on Home uses the skill) or See the skill. Alex doesn't see it.
+- Decision: the prototype only had the picker, so where the pick shows on Home is ours: a small rail panel, kept even when it repeats "Next: try" at the bottom, because it is the visible result of Alex's choice.
+- Mobile pass (390 px, every page and a chat run): task buttons no longer slide off the left edge, the workflow page stacks to one column (a later CSS rule was overriding the breakpoint), long input chips wrap, tab rows scroll instead of overlapping, suggested workflow cards wrap, the chat header puts the progress stages on their own scrolling row. The top bar shows the persona and demo day; the menu closes on a tap outside, on Escape, and when you switch persona.
+- Loading: `PageLoading` placeholders (title when known, pulsing blocks) for every page's Suspense fallback.
+- Errors: `(app)/error.tsx` (This page didn't load, Try again with Next 16's `retry`, error reference), `(app)/not-found.tsx` for missing workflows, skills and chats, and a root not-found for unknown URLs.
+- Empty states: Home with no tasks ("You're all caught up"), a skill's Examples tab with no keepers.
+- Fix: the auto-run answer ("Auto-run is on...") stays on Home after the refresh hides the question (the story test was racing it).
+- e2e: `tests/e2e/m6-mobile.spec.ts` (pages fit a phone, menu, not-found pages); the story test covers picks from Alex to Mike's Home and back.
+
 ## Next
-- M6 per BACKLOG.md, and the two items left above. Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
+- M6: video script and a demo reset link. The live eval waits on the repository secret (Needs Manish). Still open from earlier: the twin's Activity tab shows the seeded week.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.

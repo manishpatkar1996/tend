@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { and, asc, eq } from 'drizzle-orm';
 import { getSession } from '@/lib/session';
@@ -35,5 +36,5 @@ async function View() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap"><h1 className="hello">Your twin</h1></div></div>}><View /></Suspense>;
+  return <Suspense fallback={<PageLoading title="Your twin" wide={false} />}><View /></Suspense>;
 }

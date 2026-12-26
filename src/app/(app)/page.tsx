@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getSession, DAYS } from '@/lib/session';
@@ -8,7 +9,7 @@ import { SrcTag } from '@/components/src-tag';
 import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
-import { chats as chatsTable } from '@/db/schema';
+import { chats as chatsTable, skills as skillsTable } from '@/db/schema';
 import { and as andOp, eq as eqOp } from 'drizzle-orm';
 import { Impact } from '@/components/impact';
 
@@ -35,6 +36,10 @@ async function HomeView() {
   const openCount = improve.filter((p) => p.status === 'open' || (p.kind === 'ask' && p.status === 'open')).length;
   const [halyard] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(andOp(eqOp(chatsTable.personaId, s.personaId), eqOp(chatsTable.documentId, 'corvane')));
   const halyardChat = halyard?.id ?? null;
+  // Core AI's pick for this person's team (set on Adoption by Alex).
+  const pickId = alex ? '' : s.picks[s.persona.team] ?? '';
+  const [pick] = pickId ? await s.db.select({ id: skillsTable.id, name: skillsTable.name, description: skillsTable.description }).from(skillsTable).where(eqOp(skillsTable.id, pickId)) : [];
+  const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs') ?? null : null;
   return (
     <div className="scrollarea"><div className="wrap wide">
       <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
@@ -43,6 +48,12 @@ async function HomeView() {
       <div className="homelay">
         <div className="homemain">
           <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
+          {tasks.length === 0 && (
+            <section className="panel" style={{ marginTop: 18 }} aria-label="Nothing to do">
+              <h2>You’re all caught up</h2>
+              <p className="desc" style={{ marginTop: 4 }}>New invoices, statements and questions show up here as they arrive, with the right workflow picked.</p>
+            </section>
+          )}
           {GROUPS.map(([g, label]) => {
             const items = tasks.filter((x) => x.grp === g);
             if (!items.length) return null;
@@ -74,7 +85,7 @@ async function HomeView() {
           })}
         </div>
         <aside className="homerail">
-          {askAuto && <AutoRunAsk />}
+          {sarah && <AutoRunAsk ask={askAuto} />}
           {!alex && (improve.length ? (
             <section className="panel">
               <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>
@@ -87,6 +98,16 @@ async function HomeView() {
               <p className="desc" style={{ fontSize: 13.5 }}>Tonight’s run looks at the day’s work across your workflows and suggests improvements here: a skill fix, a preference, an input to add. Nothing changes until you accept.</p>
             </section>
           ))}
+          {pick && (
+            <section className="panel featured" aria-label={`Featured for ${s.persona.team}`}>
+              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Featured for {s.persona.team}</h2><span className="desc">Picked by Core AI</span></div>
+              <div className="featrow">
+                <span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span>
+                <div><b>{pick.name}</b><span className="desc">{pick.description}</span></div>
+              </div>
+              <div style={{ marginTop: 10 }}>{pickTask ? <TaskButton taskId={pickTask.id} label="Try it now" /> : <Link className="btn" href={`/skills/${pick.id}`}>See the skill</Link>}</div>
+            </section>
+          )}
           {alex && (
             <section className="panel">
               <h2>Auto-run across Operations</h2>
@@ -105,5 +126,5 @@ async function HomeView() {
 }
 
 export default function Home() {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><HomeView /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><HomeView /></Suspense>;
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "demo_state" ADD COLUMN "picks" jsonb DEFAULT '{"Operations":"markup","Legal":"summarize","Compliance":"preclear"}'::jsonb NOT NULL;

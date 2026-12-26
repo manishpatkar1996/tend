@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { getSession } from '@/lib/session';
 import { skillNames, workflowsWithSteps } from '@/lib/queries';
@@ -10,5 +11,5 @@ async function View() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<div className="scrollarea" />}><View /></Suspense>;
+  return <Suspense fallback={<PageLoading wide={false} />}><View /></Suspense>;
 }

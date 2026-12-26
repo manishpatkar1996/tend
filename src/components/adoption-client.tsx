@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { setTeamPick } from '@/app/actions';
 import Link from 'next/link';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
@@ -18,10 +19,12 @@ function Bar({ v, max }: { v: number; max: number }) {
   return <span className="track"><i style={{ width: (v / max) * 100 + '%' }} /></span>;
 }
 
-export function AdoptionView({ initialTab, log, helped, skills }: { initialTab?: string; log: LogRow[]; helped: number; skills: { id: string; name: string }[] }) {
+export function AdoptionView({ initialTab, log, helped, skills, picks }: { initialTab?: string; log: LogRow[]; helped: number; skills: { id: string; name: string }[]; picks: Record<string, string> }) {
   const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab! : 'overview');
   const [skill, setSkill] = useState('nda');
-  const [feed, setFeed] = useState<Record<string, string>>({ Operations: 'markup', Legal: 'summarize', Compliance: 'preclear' });
+  const [feed, setFeed] = useState<Record<string, string>>({ Operations: '', Legal: '', Compliance: '', ...picks });
+  const [saving, startSave] = useTransition();
+  const [saved, setSaved] = useState('');
   const F = FUNNELS[skill];
   const max = F.rows[0][1];
   const undone = log.filter((l) => l.undone).length;
@@ -124,10 +127,10 @@ export function AdoptionView({ initialTab, log, helped, skills }: { initialTab?:
               <tr><td>Vendor statements (Operations)</td><td>22% coverage; skill exists but few know it</td></tr>
             </tbody></table>
           </section>
-          <section className="panel" aria-label="Core AI picks"><h2>Core AI picks</h2><p className="sub">Featured on Home for each team</p>
+          <section className="panel" aria-label="Core AI picks"><h2>Core AI picks</h2><p className="sub">Featured on Home for each team. Sarah and Mike are in Operations.</p>
             <div style={{ display: 'grid', gap: 10 }}>{Object.keys(feed).map((team) => (
-              <label style={{ display: 'grid', gap: 4 }} key={team}><span className="desc">{team}</span>
-                <select id={'feed-' + team} className="search" value={feed[team]} onChange={(e) => setFeed({ ...feed, [team]: e.target.value })}>{skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <label style={{ display: 'grid', gap: 4 }} key={team}><span className="desc">{team}{saved === team && !saving && <span className="pill" style={{ marginLeft: 8 }}>Saved</span>}</span>
+                <select id={'feed-' + team} className="search" value={feed[team]} disabled={saving} onChange={(e) => { const v = e.target.value; setFeed({ ...feed, [team]: v }); setSaved(''); startSave(async () => { await setTeamPick(team, v); setSaved(team); }); }}><option value="">Nothing featured</option>{skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             ))}</div>
           </section>

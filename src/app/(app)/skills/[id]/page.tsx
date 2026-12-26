@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -57,5 +58,5 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
 }
 
 export default function Page(props: { params: Promise<{ id: string }> }) {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><View params={props.params} /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><View params={props.params} /></Suspense>;
 }

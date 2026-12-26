@@ -21,13 +21,14 @@ export function ResetButton() {
   return <button className="linkbtn" disabled={pending} onClick={() => start(() => resetStory())}>{pending ? 'Resetting…' : 'Reset'}</button>;
 }
 
-export function SideFrame({ side, children }: { side: React.ReactNode; children: React.ReactNode }) {
+export function SideFrame({ side, label, children }: { side: React.ReactNode; label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="shell">
-      <aside className={'side' + (open ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setOpen(false); }}>{side}</aside>
+      <aside className={'side' + (open ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('a, .persona')) setOpen(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>{side}</aside>
+      {open && <button className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <main className="main">
-        <div className="top"><button className="iconbtn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><b style={{ fontFamily: 'var(--serif)', fontSize: 20 }}>Tend</b></div>
+        <div className="top"><button className="iconbtn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><b style={{ fontFamily: 'var(--serif)', fontSize: 20 }}>Tend</b><span className="demo" style={{ marginLeft: 'auto' }}>{label}</span></div>
         {children}
       </main>
     </div>

@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { SuggestionItem } from '@/components/improve-client';
@@ -143,5 +144,5 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
 }
 
 export default function Page(props: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><p className="sub">Loading…</p></div></div>}><View params={props.params} searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading />}><View params={props.params} searchParams={props.searchParams} /></Suspense>;
 }

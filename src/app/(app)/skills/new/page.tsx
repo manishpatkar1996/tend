@@ -1,3 +1,4 @@
+import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { eq } from 'drizzle-orm';
@@ -19,5 +20,5 @@ async function View() {
 }
 
 export default function Page() {
-  return <Suspense fallback={<div className="scrollarea" />}><View /></Suspense>;
+  return <Suspense fallback={<PageLoading title="New skill" wide={false} />}><View /></Suspense>;
 }
