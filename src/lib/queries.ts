@@ -69,3 +69,21 @@ export async function helpedBy(db: Db, personaId: string) {
   const [nda] = await db.select({ v: t.skills.liveVersion }).from(t.skills).where(eq(t.skills.id, 'nda'));
   return (nda?.v ?? 3) >= 4 ? 3 : 0;
 }
+
+export type RunSummary = { inputs?: [number, number, string?]; result?: string; why?: string; dur?: string; steps?: string[]; cat?: string | null };
+
+/** Everything the workflow page shows, for one workflow. */
+export async function workflowDetail(db: Db, id: string, personaId: string, day: number) {
+  const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, id));
+  if (!w) return null;
+  const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, id)).orderBy(asc(t.workflowSteps.position));
+  const skillIds = steps.map((s) => s.skillId).filter((x): x is string => !!x);
+  const skillRows = await db.select({ id: t.skills.id, name: t.skills.name, liveVersion: t.skills.liveVersion }).from(t.skills);
+  const runRows = await db.select().from(t.runs).where(eq(t.runs.workflowId, id));
+  // Newest first: this week's runs (by id, newest first), then the history from before the demo (seeded newest first).
+  const runs = [...runRows.filter((r) => (r.day ?? -1) >= 0).sort((a, b) => b.id - a.id), ...runRows.filter((r) => (r.day ?? -1) < 0).sort((a, b) => a.id - b.id)];
+  const prefs = await db.select().from(t.workflowPrefs).where(and(eq(t.workflowPrefs.workflowId, id), eq(t.workflowPrefs.personaId, personaId))).orderBy(asc(t.workflowPrefs.id));
+  const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), eq(t.twinFacts.section, 'skill'))).orderBy(asc(t.twinFacts.id))).filter((f) => f.skillId && skillIds.includes(f.skillId));
+  const props = (await db.select().from(t.proposals).where(and(eq(t.proposals.workflowId, id), eq(t.proposals.personaId, personaId), lte(t.proposals.day, day)))).filter((p) => ['add_step', 'input_change', 'workflow_change', 'skill_change'].includes(p.kind));
+  return { w, steps, skills: Object.fromEntries(skillRows.map((s) => [s.id, s])), runs, prefs, facts, props };
+}
