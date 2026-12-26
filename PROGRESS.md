@@ -130,7 +130,7 @@
 ## 2026-12-27: the twin's Activity tab is real (PR #18)
 - `src/lib/activity.ts` `buildActivity`: this week's runs for the persona (Ran <workflow> on <title>, Checked <title> automatically, with waiting/needs-input/failed endings) and each finished overnight run (how many suggestions it left for this person), newest first, nights after the day they read. The Treasury ticket row and the seeded start of the week stay below.
 - Times are shown in New York time (the made-up firm's office), so they read the same wherever the demo is presented; nights show "Night".
-- Production check for PR #17: see the report for this run.
+- Production check for PR #17: Vercel status on the merge commit was success; `/api/health` not opened this run (fetch permission timed out).
 - Tests: unit (`tests/unit/activity.test.ts`); the overnight story test checks Monday's and Tuesday's runs, Wednesday's re-run, a night and the Treasury ticket on the Activity tab.
 
 ## Next
