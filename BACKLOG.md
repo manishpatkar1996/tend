@@ -11,7 +11,7 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Home reading tasks and Things to improve from the database
 - [x] Unit tests (seed) and e2e smoke (gate, Home, persona switch, workflows list)
 - [x] GitHub Actions CI
-- [ ] First green Vercel deploy (needs Neon connected in Vercel)
+- [x] First green Vercel deploy (Neon connected; https://tend-eta-six.vercel.app)
 
 ## M1: Read-only pages from seed
 - [ ] Home: full task rows (source, workflow, skill, coach), auto-run question, This week with AI (north star, tiles, peers, next skill)

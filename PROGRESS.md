@@ -17,8 +17,7 @@
 - Preview and team URLs are behind Vercel deployment protection, so the loop can't open them; it uses GitHub commit statuses for deploy results.
 
 ## Production
-- Production URL: (not known yet; add it here). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
+- Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
-- Neon shows "Outdated Secrets" on the `tend` connection in Vercel: update the secrets, then redeploy.
-- Add the production domain (Vercel → tend → Domains) under Production above.
+- Nothing open.
