@@ -120,8 +120,15 @@
 - Fix: the auto-run answer ("Auto-run is on...") stays on Home after the refresh hides the question (the story test was racing it).
 - e2e: `tests/e2e/m6-mobile.spec.ts` (pages fit a phone, menu, not-found pages); the story test covers picks from Alex to Mike's Home and back.
 
+## 2026-12-27: demo reset link and video script (PR #17)
+- `/reset` (route handler, behind the password gate): resets the demo to Monday, sets the persona (`?as=mike|alex`, default Sarah), redirects to Home. Signed-out visitors are sent to `/login?next=/reset` and come back to it after the password (`safeNext` in `src/lib/auth.ts` keeps `next` to paths on this site).
+- `docs/VIDEO.md`: a 4-minute script in 8 scenes (Monday Brightline run, first night, Tuesday Halyard correction, overnight replay, Wednesday fix accepted and Treasury re-run, credit note fork, auto-run into Thursday, Alex's view and picks), with on-screen steps and voiceover. README points to both.
+- Decision: the reset is a GET link so it can be pasted in a calendar invite or a recording checklist. It never appears as a `<Link>` in the app, so nothing prefetches it, and link previewers hit the sign-in page.
+- Production check for PR #16: Vercel status on the merge commit was success. This run couldn't open `/api/health` (the fetch permission request timed out, as on 26 Dec).
+- e2e: the story test opens the reset link signed out, signs in, and lands on a fresh Monday; then `?as=mike`. Unit test for `safeNext`.
+
 ## Next
-- M6: video script and a demo reset link. The live eval waits on the repository secret (Needs Manish). Still open from earlier: the twin's Activity tab shows the seeded week.
+- M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Open polish: the twin's Activity tab still shows the seeded week; recording the video itself (needs Manish).
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.

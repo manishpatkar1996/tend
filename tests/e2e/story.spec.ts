@@ -243,3 +243,20 @@ test('Onboarding, then Wednesday: fork the credit note skill, edit steps, create
   await expect(page.getByText('New, not yet checked')).toBeVisible();
   await reset(page);
 });
+
+test('The demo reset link puts the story back to Monday, after signing in if needed', async ({ page }) => {
+  await signIn(page);
+  await page.locator('[data-task="in-lark"] button').click();
+  await expect(page).toHaveURL(/\/chat\/c/);
+  await expect(page.locator('.recent', { hasText: 'Brightline Consulting invoice' })).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto('/reset');
+  await expect(page).toHaveURL(/\/login\?next=%2Freset/);
+  await page.getByLabel(/password/i).fill('demo-pass');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
+  await expect(page.locator('.side').getByText('No chats yet')).toBeVisible();
+  await page.goto('/reset?as=mike');
+  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await reset(page);
+});
