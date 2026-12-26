@@ -24,6 +24,14 @@
 - Placeholder pages so links don't 404: workflow detail, skill page, create workflow, create skill.
 - Decisions: the auto-run question shows for Sarah from Wednesday until she answers (the prototype also waits for her first review; that signal arrives with the runner in M2). "Colleagues helped" is 3 once the invoice skill is at v1.4 or later. "Learned this week" counts skill versions labelled with a demo day.
 
+## 2026-12-26: M1 Workflow page and skill page (PR #3)
+- Workflow page: header (Share with team, Run workflow), health band (run strip, counts, coverage, typical time), How it works in read mode (sources with Connect for Coupa when the twin has no access, steps with who, only-when, inputs on the gather step, skill chip with version, produces, waits-for-OK gates, what you get), Needs attention (what didn't go well, suggestions for this workflow), Recent runs (expandable), How you like it done (add and delete preferences, confirm or delete learned skill preferences), Rules.
+- Skill page: summary, cleared-for and approval badges, Good at / Not for / Try saying, Share with a colleague (copies the link), tabs: Overview (what it learned, health, your preferences), Instructions (front matter, SKILL.md read-only, Changes need approval switch works), Examples (keepers).
+- Workflows page opens on a tab from `?tab=` (the skill page's All skills link goes to the library).
+- Seed: GOOD (good at / try saying) extracted from the prototype.
+- Decisions: accepting or rejecting workflow suggestions waits for M4 (shown read-only now). Edit steps waits for M5. Undo and changing a skill with the agent wait for M3. The auto-run switch on the workflow header waits for M5.
+- Production check after PR #2: Vercel status on the merge commit was success. The loop couldn't open /api/health this run (the host isn't on this session's network allowlist and the fetch approval timed out).
+
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 

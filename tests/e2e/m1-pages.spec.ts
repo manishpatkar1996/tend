@@ -89,3 +89,55 @@ test.describe('Workflows', () => {
     await expect(page.locator('[data-skill]')).toHaveCount(4);
   });
 });
+
+test.describe('Workflow page', () => {
+  test('shows health, how it works, needs attention, runs, preferences and rules', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows/nda');
+    await expect(page.getByRole('heading', { name: 'Vendor invoices', level: 1 })).toBeVisible();
+    await expect(page.getByText('14 of 25')).toBeVisible();
+    await expect(page.getByText('typical, was 24 min')).toBeVisible();
+    const flow = page.getByRole('region', { name: 'How it works' });
+    await expect(flow.locator('[data-step]')).toHaveCount(5);
+    await expect(flow.getByText('Only when something is Amber or Red')).toBeVisible();
+    await expect(flow.getByText('Waits for your OK')).toBeVisible();
+    await expect(flow.getByText('Coupa record. Required, asks you (no Coupa)')).toBeVisible();
+    await expect(flow.getByRole('link', { name: /Check a vendor invoice v1\.3/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Needs attention' }).getByText('Wrong rule')).toBeVisible();
+    const runs = page.getByRole('region', { name: 'Recent runs' });
+    await runs.getByRole('button', { name: /Kestrel invoice/ }).click();
+    await expect(runs.getByText('You changed 1 finding')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Rules' }).getByText('Invoices over $50,000 go to Rachel Kim')).toBeVisible();
+  });
+
+  test('adds and deletes a preference', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows/payq');
+    const prefs = page.getByRole('region', { name: 'How you like it done' });
+    await prefs.getByLabel('Add a preference').fill('Mention the bank reference');
+    await prefs.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(prefs.getByText('Mention the bank reference')).toBeVisible();
+    await prefs.getByRole('button', { name: 'Delete “Mention the bank reference”' }).click();
+    await expect(prefs.getByText('Mention the bank reference')).toHaveCount(0);
+  });
+});
+
+test.describe('Skill page', () => {
+  test('shows the summary, what it learned and the tabs', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows/nda');
+    await page.getByRole('link', { name: /Check a vendor invoice v1\.3/ }).click();
+    await expect(page.getByRole('heading', { name: 'Check a vendor invoice', level: 1 })).toBeVisible();
+    await expect(page.getByText('Payroll, taxes, or invoices already paid')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'What it learned' }).getByText('Added the duplicate-invoice check')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your preferences for this skill' }).getByText('Show held lines first')).toBeVisible();
+    await page.getByRole('tab', { name: 'Instructions' }).click();
+    await expect(page.getByLabel('SKILL.md')).toHaveValue(/name: /);
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await page.getByRole('tab', { name: 'Examples' }).click();
+    await expect(page.getByText('Golden invoice 07: duplicate number')).toBeVisible();
+    await expect(page.getByText('Pinned', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'All skills' }).click();
+    await expect(page.getByRole('tab', { name: 'Skills library (15)' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
