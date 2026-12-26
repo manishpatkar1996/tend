@@ -35,8 +35,19 @@
 - Alex's Home tasks link to the matching Adoption tab.
 - e2e: `tests/e2e/m1-personas.spec.ts` walks each page for Sarah, Mike and Alex. Mutating tests use Mike's twin so they don't race the Sarah tests running in parallel.
 
+## 2026-12-26: M2 runner (PR #5)
+- `src/lib/runner`: `startRun`, `advance` (exactly one step per call, saved to `run_steps`), `advanceUntilStopped`, `resume` (review decisions, OK on a draft, inputs given when asked). Ported from the spike.
+- Gather checks the workflow's inputs: a missing required one stops the run (`needs_input`), a missing optional one is listed in `state.missingOptional` for the executor to mark as couldn't check.
+- "Only when": known conditions in code (something not fine, bank details changed, amount over N); anything else goes to `deps.evaluateCondition` (Haiku in M3) and is logged; with none wired in, the step runs.
+- Gates: `you` steps always pause; skill steps with `gate` pause for an OK after running. A `you` step that happens outside Tend (in Coupa, in the payment system) is handed off, not waited on.
+- A step with no skill, or naming a skill that doesn't exist yet (the credit note before the fork), stops with `needs: { kind: 'skill' }`.
+- Idempotent: if a step already finished (a retried request), advance returns the saved result without running it again.
+- Review writes findings edits and flags, signals (edit, flag, accept, draft_edit), and a keeper on accept. Events for every step.
+- The runner takes its skill executor, input lookup and condition model as dependencies (`RunnerDeps`), so the executor (next item) plugs in without changes here.
+- 10 unit tests on PGlite against the seeded invoice workflow.
+
 ## Next
-- M2 per BACKLOG.md: the runner (`src/lib/runner`, port `docs/spike/spike.mjs`), then the skill executor and the mock model.
+- M2 per BACKLOG.md: skill executor and the mock model, then chat.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
