@@ -140,6 +140,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     }
     case 'review': return <Review m={m} ctx={ctx} />;
     case 'offer': return <Offer m={m} ctx={ctx} />;
+    case 'esc': return <div className="esccard"><b>Routed to Treasury</b><span>Halyard&rsquo;s invoice asks us to pay a new bank account. Treasury will confirm the change by phone, using the number already on file, before anything is paid. Nothing was paid or sent; this is a handoff card.</span></div>;
     case 'wrap': return <Wrap m={m} ctx={ctx} />;
     case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft email to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
       <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}>{p.body}</div>

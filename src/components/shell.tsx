@@ -3,6 +3,7 @@ import { getSession, DAYS } from '@/lib/session';
 import { recentChats } from '@/lib/queries';
 import { Icon } from './icon';
 import { PersonaSwitch, ResetButton, SideFrame } from './shell-client';
+import { RunOvernight } from './improve-client';
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const s = await getSession();
@@ -21,7 +22,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <PersonaSwitch current={s.personaId} personas={s.personas.map((p) => ({ id: p.id, first: p.first, initials: p.initials }))} />
         <div className="story">
           <div className="row"><span>Demo day: <b>{DAYS[s.day]}</b></span><ResetButton /></div>
-          <p className="demo" style={{ marginTop: 6 }}>Run overnight arrives in M4.</p>
+          <RunOvernight day={s.day} />
         </div>
       </div>
     </>

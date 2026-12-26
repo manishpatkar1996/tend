@@ -105,3 +105,27 @@ export async function updateSkill(db: Db, o: { skillId: string; rule: string; so
   await db.insert(t.events).values({ type: 'skill_update', data: { skillId: o.skillId, version: v.version, rule: o.rule, applied, pass: r.pass, total: r.total, pinnedFail: r.pinnedFail } });
   return { version: v.version, replay: r, applied };
 }
+
+/** Several rules as consecutive candidate versions (each builds on the one before), status proposed. */
+export async function proposeChain(db: Db, o: { skillId: string; rules: string[]; source: string; createdBy: string; whenLabel: string; status?: string }) {
+  const [skill] = await db.select().from(t.skills).where(eq(t.skills.id, o.skillId));
+  const [top] = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, o.skillId)).orderBy(desc(t.skillVersions.version)).limit(1);
+  const [live] = await db.select().from(t.skillVersions).where(and(eq(t.skillVersions.skillId, o.skillId), eq(t.skillVersions.version, skill.liveVersion)));
+  let body = live?.body ?? (await liveBody(db, o.skillId)) ?? '';
+  let version = Math.max(top?.version ?? 0, skill.liveVersion);
+  const versions: number[] = [];
+  for (const rule of o.rules) {
+    version += 1;
+    body = withRule(body, rule, version);
+    await db.insert(t.skillVersions).values({ skillId: o.skillId, version, body, change: rule, source: o.source, status: o.status ?? 'proposed', whenLabel: o.whenLabel, createdBy: o.createdBy });
+    versions.push(version);
+  }
+  return versions;
+}
+
+/** Make the last version of a chain live; the earlier ones in it count as superseded. */
+export async function applyChain(db: Db, skillId: string, versions: number[], check: string) {
+  await db.update(t.skillVersions).set({ status: 'superseded' }).where(and(eq(t.skillVersions.skillId, skillId), eq(t.skillVersions.status, 'live')));
+  for (const v of versions) await db.update(t.skillVersions).set({ status: v === versions[versions.length - 1] ? 'live' : 'superseded', check }).where(and(eq(t.skillVersions.skillId, skillId), eq(t.skillVersions.version, v)));
+  await db.update(t.skills).set({ liveVersion: versions[versions.length - 1] }).where(eq(t.skills.id, skillId));
+}

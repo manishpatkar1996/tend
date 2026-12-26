@@ -42,11 +42,11 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Read-only tools for chat replies (PO, vendor, payment, recent runs, skill)
 
 ## M4: Things to improve, overnight job, demo clock
-- [ ] `/api/night` (cron, `CRON_SECRET`) and Run overnight button with the overlay
-- [ ] Night job: scrub, sort into buckets, draft skill changes, replay, write proposals; learned preferences; tips for others
-- [ ] Accept and reject proposals on Home and the workflow page; v1.5 accept re-runs Halyard and routes to Treasury
-- [ ] Day advance changes Home; Mike's updates
-- [ ] e2e: Monday to Wednesday
+- [x] `/api/night` (cron, `CRON_SECRET`) and Run overnight button with the overlay
+- [x] Night job: scrub, sort into buckets, draft skill changes, replay, write proposals; learned preferences; tips for others
+- [x] Accept and reject proposals on Home and the workflow page; v1.5 accept re-runs Halyard and routes to Treasury
+- [x] Day advance changes Home; Mike's updates
+- [x] e2e: Monday to Wednesday
 
 ## M5: Onboarding, create workflow, step form, fork, auto-run
 - [ ] Onboarding (connect, your work, skills for each step, how it works)

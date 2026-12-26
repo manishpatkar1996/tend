@@ -103,3 +103,46 @@ test('@ runs a workflow and a single skill answers with a next step', async ({ p
   await expect(page.locator('.pill', { hasText: 'Accepted' }).last()).toBeVisible();
   await reset(page);
 });
+
+test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halyard goes to Treasury', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await reset(page);
+  // Monday
+  await page.locator('[data-task="in-lark"] button').click();
+  await btn(page, 'Check the invoice').click();
+  await page.locator('.review').filter({ visible: true }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByText('Nothing needed changing. Saved as a keeper.')).toBeVisible();
+  await btn(page, 'Run overnight').click();
+  const night = page.getByRole('dialog', { name: 'Overnight run' });
+  await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible();
+  await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ })).toBeVisible();
+  await expect(page.getByText('Your Brightline check is now a keeper.')).toBeVisible();
+  // Tuesday
+  await page.locator('[data-task="in-corv"] button').filter({ visible: true }).click();
+  await btn(page, 'Check the invoice').click();
+  await expect(page.getByRole('heading', { name: 'Halyard Facilities invoice', level: 2 })).toBeVisible();
+  const review = page.locator('.review').filter({ visible: true });
+  await review.locator('[data-check="rate"] .st').click();
+  await page.locator('.menu').filter({ visible: true }).getByRole('button', { name: 'Red' }).click();
+  await expect(review.locator('[data-check="rate"] .edited')).toBeVisible();
+  await review.locator('[data-check="bank"] .flagbtn').click();
+  await page.locator('.menu').filter({ visible: true }).getByRole('button', { name: 'Should have escalated' }).click();
+  await expect(review.locator('[data-check="bank"] .flagbtn.on')).toBeVisible();
+  await review.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.locator('.wrapcard').filter({ visible: true }).getByRole('button', { name: 'Just this once' }).click();
+  await expect(page.getByText('Kept for this answer only.')).toBeVisible();
+  await btn(page, 'Run overnight').click();
+  await expect(night.getByText('Removed names and numbers')).toBeVisible({ timeout: 15000 });
+  await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
+  // Wednesday
+  const fix = page.locator('.ritem', { hasText: 'Two fixes for Check a vendor invoice' });
+  await expect(fix).toContainText('Updates skill: Check a vendor invoice, to v1.5');
+  await fix.getByRole('button', { name: 'Accept' }).click();
+  await expect(fix).toContainText('Applied as v1.5. The Halyard invoice was re-run and the bank change went to Treasury.');
+  await fix.getByRole('link', { name: 'See it' }).click();
+  await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
+  await expect(page.getByText('Re-run with Check a vendor invoice v1.5, after you accepted the fix.')).toBeVisible();
+  await reset(page);
+});

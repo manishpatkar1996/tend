@@ -91,8 +91,17 @@
 - Missing context: "Make it required in Vendor invoices" on the wrap-up; the next run then stops and says the log is needed. The form only answers the PO question.
 - Live eval: `scripts/live-eval.ts` + manual GitHub Action "Live eval". Needs Manish to add `ANTHROPIC_API_KEY` as a repository secret to run it.
 
+## 2026-12-26: M4 overnight run (PR #14, built with Manish). M4 done.
+- `src/lib/night/index.ts` `runNight`: reads the day's runs and unprocessed signals; scrubs names, amounts, accounts and invoice numbers (`scrub`); sorts into skill gap / preference / missing context / one-off / keeper (rules in mock, Haiku live); drafts invoice-skill rules from the gaps (after-hours from a rate edit, Treasury from a bank flag), saved as consecutive proposed versions (`proposeChain`), replayed against keepers; writes suggestions for the morning (skill fix, the 120-word preference, the travel question, a tip for Mike, the keeper note); archives yesterday's notes; moves the demo day. Never applies anything.
+- `src/lib/night/proposals.ts`: accept (Coupa access, preferences, skill fix via `applyChain` + Halyard re-run in Sarah's chat with the Treasury card + a note for Mike, workflow suggestions: timesheet required, Treasury step, auto-run statements), reject, answer a question, undo a skill fix.
+- UI: Run overnight in the sidebar with the overlay (scrolls when long); Things to improve on Home and suggestions on the workflow page are actionable (Accept, Not now, See it, Undo, two answers for questions).
+- Keepers leave out checks that were flagged without an edit (the flag says it's wrong, not what's right).
+- `/api/night` needs `Authorization: Bearer CRON_SECRET`; it moves the demo day only with `?advance=1`. Decision: no Vercel cron is scheduled, so the story never changes under someone presenting it.
+- e2e: Monday to Wednesday through the UI (Brightline, night, Halyard edit and flag, night, accept the fix, see the Treasury re-run).
+- Left for later: the twin's Activity tab still shows the seeded week.
+
 ## Next
-- M4: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
+- M5: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.

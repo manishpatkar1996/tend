@@ -116,3 +116,37 @@ export async function changeSkill(skillId: string, text: string) {
   refresh();
   return { rule, version: r.version, applied: r.applied, pass: r.replay.pass, total: r.replay.total, pinnedFail: r.replay.pinnedFail };
 }
+
+/** Run the overnight job for the current demo day and move to the next morning. Returns the steps for the overlay. */
+export async function runOvernight() {
+  const { runNight } = await import('@/lib/night');
+  const db = await getDb();
+  const r = await runNight(db);
+  revalidatePath('/', 'layout');
+  return { steps: r.steps, day: r.day, next: r.next };
+}
+
+export async function acceptSuggestion(id: string) {
+  const { acceptProposal } = await import('@/lib/night/proposals');
+  const r = await acceptProposal(await getDb(), await getPersonaId(), id);
+  refresh();
+  return r;
+}
+
+export async function rejectSuggestion(id: string) {
+  const { rejectProposal } = await import('@/lib/night/proposals');
+  await rejectProposal(await getDb(), await getPersonaId(), id);
+  refresh();
+}
+
+export async function answerQuestion(id: string, answer: string) {
+  const { answerAsk } = await import('@/lib/night/proposals');
+  await answerAsk(await getDb(), await getPersonaId(), id, answer);
+  refresh();
+}
+
+export async function undoSuggestion(id: string) {
+  const { undoProposal } = await import('@/lib/night/proposals');
+  await undoProposal(await getDb(), await getPersonaId(), id);
+  refresh();
+}

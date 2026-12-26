@@ -350,3 +350,24 @@ export async function undoSkillFromChat(db: Db, personaId: string, chatId: strin
   const back = await undoVersion(db, p.skillId, p.version);
   await setPayload(db, m.id, { ...p, state: 'undone', back });
 }
+
+/** After a skill change is accepted: re-run the person's chat for this document with the live version. */
+export async function rerunWithLiveSkill(db: Db, personaId: string, documentId: string) {
+  const [c] = await db.select().from(t.chats).where(and(eq(t.chats.personaId, personaId), eq(t.chats.documentId, documentId)));
+  if (!c) return null;
+  const [state] = await db.select().from(t.demoState).where(eq(t.demoState.id, 1));
+  const d = await doc(db, documentId);
+  const run = await startRun(db, { workflowId: 'nda', personaId, title: `${docTitle(d)}, re-run`, documentId, day: state?.day ?? 0 });
+  await advanceUntilStopped(db, run.id, runnerDeps(), 1);
+  const [r0] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  if (r0.status === 'needs_input') await resume(db, run.id, { inputs: Object.fromEntries(((r0.state as RunState).missingRequired ?? []).map((n) => [n, true])) });
+  await advanceUntilStopped(db, run.id, runnerDeps());
+  const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
+  const st = after.state as RunState;
+  if (!st.findings) return c.id;
+  await db.update(t.chats).set({ runId: run.id, fresh: true }).where(eq(t.chats.id, c.id));
+  await add(db, c.id, personaId, 'note', { text: `Re-run with Check a vendor invoice v1.${st.findingsBy?.version}, after you accepted the fix.` });
+  await add(db, c.id, personaId, 'review', { runId: run.id, docId: documentId, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false, rerun: true } satisfies ReviewPayload);
+  if (st.findings.some((f) => f.check === 'bank' && f.status === 'escalate')) await add(db, c.id, personaId, 'esc', {});
+  return c.id;
+}
