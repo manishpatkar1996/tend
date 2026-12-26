@@ -1,0 +1,86 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { asc, eq } from 'drizzle-orm';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import * as schema from '@/db/schema';
+import { seed } from '@/db/seed';
+import type { Db } from '@/db/client';
+import * as chat from '@/lib/chat/service';
+
+let db: Db;
+beforeAll(async () => {
+  const pdb = drizzle(new PGlite(), { schema });
+  await migrate(pdb, { migrationsFolder: 'drizzle' });
+  db = pdb as unknown as Db;
+  await seed(db);
+});
+const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
+const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
+
+describe('chat', () => {
+  it('Brightline from Home: inputs, form, review, accept as a keeper, vendor email, done', async () => {
+    const id = (await chat.openTask(db, 'sarah', 0, 'in-lark'))!;
+    expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'inputs', 'form']);
+    const inputs = (await last(id, 'inputs')).payload as { rows: [string, string, boolean, string][] };
+    expect(inputs.rows[1]).toEqual(['Purchase order', 'Coupa record', false, 'Coupa isn\u2019t connected, so I\u2019ll ask you']);
+    expect(await db.select().from(schema.startedTasks).where(eq(schema.startedTasks.taskId, 'in-lark'))).toHaveLength(1);
+
+    await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
+    const rv = await last(id, 'review');
+    const p = rv.payload as unknown as chat.ReviewPayload;
+    expect(p.findings).toHaveLength(15);
+    expect(p.findings.filter((f) => f.status === 'amber')).toHaveLength(2);
+    const facts = await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.personaId, 'sarah'));
+    expect(facts.some((f) => f.text === 'Invoices are billed to Ashby Lane Capital US LLC')).toBe(true);
+
+    await chat.acceptReview(db, 'sarah', id, rv.id);
+    const wrap = (await last(id, 'wrap')).payload as { items: chat.WrapItem[]; next: string };
+    expect(wrap.items).toEqual([expect.objectContaining({ k: 'keeper' })]);
+    expect(wrap.next).toBe('Email the vendor');
+    expect((await db.select().from(schema.keepers).where(eq(schema.keepers.runId, p.runId)))).toHaveLength(1);
+
+    await chat.emailVendor(db, 'sarah', id);
+    const draft = (await last(id, 'draft')).payload as { body: string };
+    expect(draft.body).toMatch(/^Hi Dana/);
+    const [run] = await db.select().from(schema.runs).where(eq(schema.runs.id, p.runId));
+    expect(run.status).toBe('done');
+  });
+
+  it('Halyard: an edit becomes a skill gap, the missing log is context, a flag goes to tonight', async () => {
+    const id = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
+    const rv = await last(id, 'review');
+    await chat.setFindingStatus(db, 'sarah', id, rv.id, 'rate', 'red');
+    await chat.flagFinding(db, 'sarah', id, rv.id, 'bank', 'Should have escalated');
+    await chat.acceptReview(db, 'sarah', id, rv.id);
+    const w = await last(id, 'wrap');
+    const items = (w.payload as { items: chat.WrapItem[] }).items;
+    expect(items.map((i) => i.k)).toEqual(['gap', 'context', 'tonight']);
+    expect(items[0].t).toMatch(/after-hours line Red/);
+    const sig = await db.select().from(schema.signals).where(eq(schema.signals.runId, (rv.payload as unknown as chat.ReviewPayload).runId));
+    expect(sig.map((s) => s.type).sort()).toEqual(['edit', 'flag']);
+    await chat.wrapChoice(db, 'sarah', id, w.id, 1, 'context');
+    expect((await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.text, 'Ask for the timesheet or delivery note before checking')))).toHaveLength(1);
+  });
+
+  it('runs the workflow from @: picks an invoice from the AP inbox', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { workflowId: 'nda' });
+    const start = await last(id, 'wfstart');
+    await chat.pickInvoice(db, 'mike', 0, id, start.id, 'larkspur');
+    expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'wfstart', 'user', 'steps', 'inputs', 'form']);
+  });
+
+  it('single-skill tasks get a canned answer with a next step', async () => {
+    const id = (await chat.openTask(db, 'sarah', 0, 'in-bw'))!;
+    const c = await last(id, 'canned');
+    expect(c.payload).toMatchObject({ key: 'markup', skillId: 'markup' });
+    await chat.cannedNext(db, 'sarah', id, 'reply');
+    expect((await last(id, 'canned')).payload).toMatchObject({ key: 'reply' });
+  });
+
+  it('the credit note says it is the wrong skill', async () => {
+    const id = await chat.startChat(db, 'sarah', 2, { documentId: 'license' });
+    expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'wrongskill']);
+  });
+});

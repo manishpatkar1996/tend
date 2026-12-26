@@ -53,8 +53,18 @@
 - Runner saves `tokens_in` / `tokens_out` on skill steps.
 - Decision: the short vendor email is used when preferences mention "120 words" (the Wednesday preference), as in the prototype.
 
+## 2026-12-26: M2 chat (PR #7, built in chat with Manish). M2 done.
+- `src/lib/chat/service.ts`: open a Home task, start a chat from the composer, send in a chat, pick an invoice from the AP inbox, the two-question form, review edits and flags, Keep this right, Accept, wrap-up rules, Email the vendor, wrap choices, single-skill answers and their next step. Workflow runs go through the runner and executor, so every step is saved and traced; the chat stores cards as `chat_messages` rows.
+- Sarah (Coupa off) is asked for the PO: the form's answer resumes the run's `needs_input`. The form saves "Invoices are billed to ..." to her twin, so the next invoice shows it as known.
+- Wrap-up: "Update the skill" is left out until M3 (only "Just this once" shows on a skill gap). "Always ask for timesheets first" saves a twin fact for the invoice skill.
+- Credit note: shows the wrong-skill message; the fork arrives in M5.
+- `src/components/composer.tsx` (+ and @, workflows first) is used on Home, New chat and in chats. Home task buttons call a server action instead of linking, so prefetching never creates chats.
+- e2e: `tests/e2e/story.spec.ts` (Brightline from Home to the draft; Halyard from + with an edit, a flag and missing context; @ workflow and a single skill). It runs as a second Playwright project after the page tests and resets the demo around itself.
+- Gotcha: Next keeps the previous page mounted but hidden, so e2e locators for shared controls (composer) need `.filter({ visible: true })`.
+- Fix: the row with an open status menu is lifted above the next row (the row entrance animation gave each row its own layer).
+
 ## Next
-- M2: chat (empty state, + and @, task opens a chat), workflow run in chat, wrap-up and draft, canned skill chats, Brightline e2e.
+- M3: Anthropic provider and cost per step, Update the skill with replay, save missing context, live eval script, Halyard e2e.
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.

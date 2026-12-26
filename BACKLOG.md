@@ -26,11 +26,11 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)
 - [x] Skill executor: SKILL.md + workflow prefs + twin facts as instructions; findings schema; quote check
 - [x] Model provider switch (`LLM_MODE`), mock fixtures per document
-- [ ] Chat: empty state, + and @ menus (workflows first, then skills), task opens a chat with the workflow
-- [ ] Workflow run in chat: inputs check card, two-question form, review table (status menu, flag, quotes open the document panel), progress header
-- [ ] Accept → wrap-up card (rules: skill gap, missing context, tonight, keeper) → Email the vendor draft
-- [ ] Canned single-skill chats (statement match, payment lookup, nudge) via mock fixtures
-- [ ] e2e: Brightline run end to end
+- [x] Chat: empty state, + and @ menus (workflows first, then skills), task opens a chat with the workflow
+- [x] Workflow run in chat: inputs check card, two-question form, review table (status menu, flag, quotes open the document panel), progress header
+- [x] Accept → wrap-up card (rules: skill gap, missing context, tonight, keeper) → Email the vendor draft
+- [x] Canned single-skill chats (statement match, payment lookup, nudge) via mock fixtures
+- [x] e2e: Brightline run end to end
 
 ## M3: Real model, quote check, update skill with replay
 - [ ] Anthropic provider (`claude-sonnet-5-5`, `claude-haiku-5-5`), token and cost logging per step

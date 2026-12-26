@@ -1,3 +1,47 @@
-export default function Page() {
-  return <div className="scrollarea"><div className="wrap"><h1 className="hello">Chat</h1><p className="sub">Arrives in M2.</p></div></div>;
+import { Suspense } from 'react';
+import { notFound } from 'next/navigation';
+import { and, asc, eq } from 'drizzle-orm';
+import { getSession } from '@/lib/session';
+import { composerData } from '@/lib/queries';
+import * as t from '@/db/schema';
+import { ChatView, type ChatMsg, type DocInfo, type SkillInfo } from '@/components/chat-client';
+
+/** Messages from the last few seconds animate in. */
+const isFresh = (d: Date) => Date.now() - d.getTime() < 6000;
+
+/** Where a workflow run on an invoice is: Inputs, Check, Your review, Email the vendor, Done. */
+function stageOf(msgs: { kind: string; payload: Record<string, unknown> }[]) {
+  if (msgs.some((m) => m.kind === 'draft')) return 4;
+  const r = msgs.filter((m) => m.kind === 'review').pop();
+  if (r?.payload.accepted) return msgs.some((m) => m.kind === 'note') ? 4 : 3;
+  if (r) return 2;
+  if (msgs.some((m) => m.kind === 'form' && m.payload.done)) return 1;
+  return 0;
+}
+
+async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = await getSession();
+  const [chat] = await s.db.select().from(t.chats).where(and(eq(t.chats.id, id), eq(t.chats.personaId, s.personaId)));
+  if (!chat) notFound();
+  const [rows, skills, docs, wfs, chats, data] = await Promise.all([
+    s.db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, id)).orderBy(asc(t.chatMessages.id)),
+    s.db.select().from(t.skills),
+    s.db.select().from(t.documents),
+    s.db.select().from(t.workflows),
+    s.db.select().from(t.chats).where(eq(t.chats.personaId, s.personaId)),
+    composerData(s.db, s.personaId, s.toolkit),
+  ]);
+  const msgs: ChatMsg[] = rows.map((m) => ({ id: m.id, kind: m.kind, payload: m.payload, fresh: isFresh(m.createdAt) }));
+  const skillMap: Record<string, SkillInfo> = Object.fromEntries(skills.map((k) => [k.id, { name: k.name, version: k.liveVersion, cleared: k.clearedFor }]));
+  const docMap: Record<string, DocInfo> = Object.fromEntries(docs.map((d) => [d.id, { id: d.id, fileName: d.fileName, who: d.who, title: d.title, lines: d.lines, couldnt: d.couldnt }]));
+  const used = new Set(chats.map((c) => c.documentId));
+  const pickable = ['larkspur', 'corvane'].filter((k) => !used.has(k) && (k === 'larkspur' || s.day >= 1));
+  const wf = chat.workflowId ? wfs.find((w) => w.id === chat.workflowId) : null;
+  const invoiceRun = chat.workflowId === 'nda' && chat.documentId !== 'license' && msgs.some((m) => m.kind === 'inputs');
+  return <ChatView chat={{ id: chat.id, title: chat.title }} wf={wf ? { id: wf.id, name: wf.name } : null} skillId={chat.skillId} msgs={msgs} stage={invoiceRun ? stageOf(msgs) : -1} skills={skillMap} docs={docMap} pickable={pickable} composer={data} />;
+}
+
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
+  return <Suspense fallback={<div className="scrollarea" />}><ChatPage params={params} /></Suspense>;
 }

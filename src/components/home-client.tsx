@@ -1,24 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { answerAutoRun } from '@/app/actions';
-import { Icon } from './icon';
-
-/** The Home composer. Sends the question to a new chat (the chat itself arrives in M2). */
-export function HomeComposer({ placeholder }: { placeholder: string }) {
-  const [t, setT] = useState('');
-  const router = useRouter();
-  const go = () => { if (t.trim()) router.push('/chat?q=' + encodeURIComponent(t.trim())); };
-  return (
-    <div className="composer opendown" style={{ position: 'relative' }}>
-      <textarea id="composer-input" rows={1} placeholder={placeholder} value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } }} aria-label="Message" />
-      <div className="comprow">
-        <span className="demo">Sample documents are made up</span>
-        <button className="send" aria-label="Send" disabled={!t.trim()} onClick={go}><Icon name="send" /></button>
-      </div>
-    </div>
-  );
-}
 
 export function AutoRunAsk() {
   const [pending, start] = useTransition();

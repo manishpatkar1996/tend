@@ -28,7 +28,8 @@ Tend is a demo: workflows that get better every night. An operations analyst (Sa
 ## Before you push
 - `npm run typecheck && npm run lint && npm test`
 - `npm run build && npm run e2e` (in the Claude build workspace set `PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, because the preinstalled browser is older than this Playwright).
-- The e2e story test is the main signal. Extend it with every user-facing change.
+- The e2e story test (`tests/e2e/story.spec.ts`) is the main signal. Extend it with every user-facing change. It runs after the page tests and resets the demo; page tests must not change shared demo state (use Mike's data if they must).
+- Next keeps the previous page mounted but hidden: in e2e, filter shared controls with `.filter({ visible: true })` and wait for the new page's heading before using them.
 
 ## Branches and PRs
 - One backlog item (or a small group) per branch: `m<milestone>-<short-name>`. Open a PR to `main` with what changed, how it was tested, and screenshots for UI.
