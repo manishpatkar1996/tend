@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
+import { llmMode, MODEL_IDS } from '@/lib/ai/models';
 
 // Public check: which database the app is using and whether the seed loaded.
 export async function GET() {
@@ -15,6 +16,10 @@ export async function GET() {
     return Response.json({
       ok: true,
       database: process.env.DATABASE_URL ? 'neon' : 'pglite',
+      // Which models answer: live only when LLM_MODE=live and a key is set. Never shows the key.
+      llm: llmMode(),
+      models: llmMode() === 'live' ? MODEL_IDS : null,
+      keySet: !!process.env.ANTHROPIC_API_KEY,
       personas: await count('personas'),
       workflows: await count('workflows'),
       tasks: await count('tasks'),
