@@ -172,6 +172,15 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halyar
   await fix.getByRole('link', { name: 'See it' }).click();
   await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
   await expect(page.getByText('Re-run with Check a vendor invoice v1.5, after you accepted the fix.')).toBeVisible();
+  // The twin's Activity tab shows the week's real runs and nights.
+  await page.goto('/twin');
+  await page.getByRole('tab', { name: 'Activity' }).click();
+  const activity = page.locator('.lrow');
+  await expect(activity.filter({ hasText: 'Ran Vendor invoices on Halyard Facilities invoice, re-run' })).toContainText('Wed');
+  await expect(activity.filter({ hasText: 'Tue' }).filter({ hasText: 'Ran Vendor invoices on Halyard Facilities invoice' })).toHaveCount(1);
+  await expect(activity.filter({ hasText: 'Ran Vendor invoices on Brightline Consulting invoice' })).toContainText('Mon');
+  await expect(activity.filter({ hasText: /Overnight run: \d suggestions? for you/ }).first()).toBeVisible();
+  await expect(activity.filter({ hasText: 'Opened a ticket for Treasury' })).toBeVisible();
   await reset(page);
 });
 

@@ -127,8 +127,14 @@
 - Production check for PR #16: Vercel status on the merge commit was success. This run couldn't open `/api/health` (the fetch permission request timed out, as on 26 Dec).
 - e2e: the story test opens the reset link signed out, signs in, and lands on a fresh Monday; then `?as=mike`. Unit test for `safeNext`.
 
+## 2026-12-27: the twin's Activity tab is real (PR #18)
+- `src/lib/activity.ts` `buildActivity`: this week's runs for the persona (Ran <workflow> on <title>, Checked <title> automatically, with waiting/needs-input/failed endings) and each finished overnight run (how many suggestions it left for this person), newest first, nights after the day they read. The Treasury ticket row and the seeded start of the week stay below.
+- Times are shown in New York time (the made-up firm's office), so they read the same wherever the demo is presented; nights show "Night".
+- Production check for PR #17: Vercel status on the merge commit was success; `/api/health` not opened this run (fetch permission timed out).
+- Tests: unit (`tests/unit/activity.test.ts`); the overnight story test checks Monday's and Tuesday's runs, Wednesday's re-run, a night and the Treasury ticket on the Activity tab.
+
 ## Next
-- M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Open polish: the twin's Activity tab still shows the seeded week; recording the video itself (needs Manish).
+- M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Recording the video itself is for Manish (script in `docs/VIDEO.md`).
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
