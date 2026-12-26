@@ -24,8 +24,8 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 
 ## M2: Runner and chat with the mock model
 - [x] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)
-- [ ] Skill executor: SKILL.md + workflow prefs + twin facts as instructions; findings schema; quote check
-- [ ] Model provider switch (`LLM_MODE`), mock fixtures per document
+- [x] Skill executor: SKILL.md + workflow prefs + twin facts as instructions; findings schema; quote check
+- [x] Model provider switch (`LLM_MODE`), mock fixtures per document
 - [ ] Chat: empty state, + and @ menus (workflows first, then skills), task opens a chat with the workflow
 - [ ] Workflow run in chat: inputs check card, two-question form, review table (status menu, flag, quotes open the document panel), progress header
 - [ ] Accept → wrap-up card (rules: skill gap, missing context, tonight, keeper) → Email the vendor draft

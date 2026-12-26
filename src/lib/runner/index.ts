@@ -93,12 +93,13 @@ async function execute(ctx: RunContext, step: Step, deps: RunnerDeps): Promise<O
     } else if (out.kind === 'draft') state.draft = out.draft;
     else state.answer = out.text;
     await emit(db, run.id, 'skill_result', { position: pos, skillId: step.skillId, version: out.version, kind: out.kind, findings: out.kind === 'findings' ? out.findings.length : undefined, quoteFailures: out.kind === 'findings' ? out.findings.filter((f) => f.quoteOk === false).length : undefined });
+    const usage = (out as { usage?: { inputTokens?: number; outputTokens?: number } }).usage;
     if (step.gate) {
       state.waitingFor = { position: pos, kind: 'ok', step: step.name };
       await emit(db, run.id, 'gate', { position: pos, reason: 'ok', step: step.name });
-      return { state, status: 'waiting', stepIndex: pos, stepStatus: 'done', output: { kind: out.kind } };
+      return { state, status: 'waiting', stepIndex: pos, stepStatus: 'done', output: { kind: out.kind, usage } };
     }
-    return next({ output: { kind: out.kind } });
+    return next({ output: { kind: out.kind, usage } });
   }
 
   // you
@@ -148,8 +149,10 @@ export async function advance(db: Db, runId: number, deps: RunnerDeps): Promise<
   }
   const after = { state: out.state, status: out.status, stepIndex: out.stepIndex };
   const finished = out.stepStatus === 'waiting' || out.stepStatus === 'needs_input' ? null : new Date();
-  await db.insert(t.runSteps).values({ runId, position: pos, kind: step.kind, status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished })
-    .onConflictDoUpdate({ target: [t.runSteps.runId, t.runSteps.position], set: { status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished } });
+  const u = out.output.usage as { inputTokens?: number; outputTokens?: number } | undefined;
+  const tokens = { tokensIn: u?.inputTokens ?? null, tokensOut: u?.outputTokens ?? null };
+  await db.insert(t.runSteps).values({ runId, position: pos, kind: step.kind, status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished, ...tokens })
+    .onConflictDoUpdate({ target: [t.runSteps.runId, t.runSteps.position], set: { status: out.stepStatus, output: { ...out.output, after }, finishedAt: finished, ...tokens } });
   await db.update(t.runs).set(after).where(eq(t.runs.id, runId));
   return { status: out.status, position: out.stepIndex, step: step.name };
 }
