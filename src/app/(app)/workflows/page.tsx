@@ -11,7 +11,8 @@ import { WorkflowsView, type WfCardData, type SkillRowData, type SuggestedWfData
 const SRC_NAME: Record<string, string> = { outlook: 'Outlook', teams: 'Teams', servicenow: 'ServiceNow', coupa: 'Coupa', cal: 'Calendar', tend: 'Tend', sharepoint: 'SharePoint', erp: 'ERP payments' };
 const RECO: Record<string, string> = (seedData as any).reco;
 
-async function View() {
+async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   const s = await getSession();
   const [wfs, skills, week, sugg] = await Promise.all([
     workflowsWithSteps(s.db, 'sarah'),
@@ -59,9 +60,9 @@ async function View() {
   const recs = ['markup', 'clause', 'quotes'].filter((id) => !mine.includes(id) && byId[id]).map((id) => ({ id, name: byId[id].name, note: `${RECO[id]}. ${byId[id].description}` }));
   const suggested: SuggestedWfData[] = sugg.map((p) => ({ id: p.id, name: p.title, ev: p.detail ?? '', steps: ((p.diff as any)?.steps ?? []).map((x: any[]) => x[0]) }));
 
-  return <WorkflowsView persona={s.personaId} cards={cards} skills={rows} mine={mine} recs={recs} hasCreditSkill={!!byId.license} suggested={suggested} />;
+  return <WorkflowsView initialTab={tab} persona={s.personaId} cards={cards} skills={rows} mine={mine} recs={recs} hasCreditSkill={!!byId.license} suggested={suggested} />;
 }
 
-export default function Page() {
-  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><h1 className="hello">Workflows</h1></div></div>}><View /></Suspense>;
+export default function Page(props: { searchParams: Promise<{ tab?: string }> }) {
+  return <Suspense fallback={<div className="scrollarea"><div className="wrap wide"><h1 className="hello">Workflows</h1></div></div>}><View searchParams={props.searchParams} /></Suspense>;
 }

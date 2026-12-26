@@ -21,7 +21,7 @@ export async function getSession() {
   const all = await db.select().from(personas);
   const persona = all.find((p) => p.id === personaId)!;
   const [twin] = await db.select().from(twins).where(eq(twins.personaId, personaId));
-  return { db, personaId, persona, personas: all, day: state?.day ?? 0, autoRun: state?.autoRun ?? false, autoRunAsked: state?.autoRunAsked ?? false, toolkit: twin?.toolkit ?? [] };
+  return { db, personaId, persona, personas: all, day: state?.day ?? 0, autoRun: state?.autoRun ?? false, autoRunAsked: state?.autoRunAsked ?? false, toolkit: twin?.toolkit ?? [], access: twin?.access ?? {} };
 }
 
 /** Database for request-time rendering. Marks the caller as dynamic so Next never prerenders a DB read. */

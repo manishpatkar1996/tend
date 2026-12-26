@@ -116,9 +116,9 @@ function SkillTable({ skills, mine }: { skills: SkillRowData[]; mine: boolean })
   );
 }
 
-export function WorkflowsView({ persona, cards, skills, mine, recs, hasCreditSkill, suggested }: { persona: string; cards: WfCardData[]; skills: SkillRowData[]; mine: string[]; recs: { id: string; name: string; note: string }[]; hasCreditSkill: boolean; suggested: SuggestedWfData[] }) {
+export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, hasCreditSkill, suggested }: { initialTab?: string; persona: string; cards: WfCardData[]; skills: SkillRowData[]; mine: string[]; recs: { id: string; name: string; note: string }[]; hasCreditSkill: boolean; suggested: SuggestedWfData[] }) {
   const isS = persona === 'sarah';
-  const [tab, setTab] = useState(isS ? 'wf' : 'mine');
+  const [tab, setTab] = useState(initialTab && ['wf', 'mine', 'all', 'sugg'].includes(initialTab) && (initialTab !== 'wf' || isS) && (initialTab !== 'mine' || !isS) ? initialTab : isS ? 'wf' : 'mine');
   const [newWf, setNewWf] = useState('');
   const router = useRouter();
   const addWf = () => { if (newWf.trim()) router.push('/workflows/new?name=' + encodeURIComponent(newWf.trim())); };

@@ -1804,6 +1804,28 @@
   "quotes": "Used in Operations for vendor renewals",
   "notes": "Used by 58 people this week"
  },
+ "good": {
+  "nda": [
+   "Invoices from consultancies, facilities and data vendors, checked against the contract, PO, timesheet and vendor record",
+   "“Check this invoice from Brightline” with the PDF attached"
+  ],
+  "reply": [
+   "Turning a checked invoice or statement into a short, specific email to the vendor",
+   "“Email Brightline about the two Amber lines” after accepting a check"
+  ],
+  "markup": [
+   "Matching a vendor’s monthly statement against what we paid, and listing what doesn’t match",
+   "“Match Northwind’s November statement” with the statement attached"
+  ],
+  "clause": [
+   "Answering “has this been paid?” with the payment run and bank reference",
+   "“Has Kestrel been paid for October?”"
+  ],
+  "license": [
+   "Credit notes: original-invoice match, amount and how the money comes back, plus the invoice checks that apply",
+   "“Check this credit note” with the PDF attached"
+  ]
+ },
  "chats": [
   {
    "id": "m1",

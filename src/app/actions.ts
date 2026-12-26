@@ -4,9 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath, refresh } from 'next/cache';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, proposals } from '@/db/schema';
+import { demoState, proposals, workflowPrefs, twinFacts, skills } from '@/db/schema';
 import { resetDemo } from '@/db/seed';
-import { PERSONAS } from '@/lib/session';
+import { PERSONAS, getPersonaId } from '@/lib/session';
 import { AUTH_COOKIE, passwordToken } from '@/lib/auth';
 
 export async function setPersona(id: string) {
@@ -41,5 +41,39 @@ export async function answerAutoRun(yes: boolean) {
 export async function dismissSuggestedWorkflow(id: string) {
   const db = await getDb();
   await db.update(proposals).set({ status: 'rejected', result: 'Not mine' }).where(and(eq(proposals.id, id), eq(proposals.kind, 'new_workflow')));
+  refresh();
+}
+
+// Preferences on the workflow page. Always scoped to the current persona.
+export async function addWorkflowPref(workflowId: string, text: string) {
+  const t = text.trim().slice(0, 300);
+  if (!t) return;
+  const db = await getDb();
+  await db.insert(workflowPrefs).values({ workflowId, personaId: await getPersonaId(), text: t, source: 'You said it', whenLabel: 'Just now' });
+  refresh();
+}
+
+export async function deleteWorkflowPref(id: number) {
+  const db = await getDb();
+  await db.delete(workflowPrefs).where(and(eq(workflowPrefs.id, id), eq(workflowPrefs.personaId, await getPersonaId())));
+  refresh();
+}
+
+export async function confirmSkillPref(id: number) {
+  const db = await getDb();
+  await db.update(twinFacts).set({ status: 'ok', source: 'Confirmed by you' }).where(and(eq(twinFacts.id, id), eq(twinFacts.personaId, await getPersonaId())));
+  refresh();
+}
+
+export async function forgetSkillPref(id: number) {
+  const db = await getDb();
+  await db.delete(twinFacts).where(and(eq(twinFacts.id, id), eq(twinFacts.personaId, await getPersonaId())));
+  refresh();
+}
+
+/** "Changes need approval" on a skill's Instructions tab. */
+export async function setSkillApproval(id: string, on: boolean) {
+  const db = await getDb();
+  await db.update(skills).set({ approvalRequired: on }).where(eq(skills.id, id));
   refresh();
 }

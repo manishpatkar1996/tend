@@ -16,8 +16,8 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 ## M1: Read-only pages from seed
 - [x] Home: full task rows (source, workflow, skill, coach), auto-run question, This week with AI (north star, tiles, peers, next skill)
 - [x] Workflows list: suggested workflows box, workflow cards with health badge and step chain, Skills library tab, Suggested skills tab
-- [ ] Workflow detail: health band, How it works flow (read mode), Needs attention, recent runs (expandable), preferences, rules
-- [ ] Skill page: summary, good at / not for / try saying, what it learned timeline, health, preferences, instructions tab (SKILL.md), examples tab
+- [x] Workflow detail: health band, How it works flow (read mode), Needs attention, recent runs (expandable), preferences, rules
+- [x] Skill page: summary, good at / not for / try saying, what it learned timeline, health, preferences, instructions tab (SKILL.md), examples tab
 - [ ] Your twin: what it knows, access, activity
 - [ ] Adoption dashboard for Alex (overview, funnel, quality, people)
 - [ ] e2e: each page renders its key content for Sarah, Mike and Alex
