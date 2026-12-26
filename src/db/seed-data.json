@@ -1,0 +1,2661 @@
+{
+ "users": {
+  "sarah": {
+   "name": "Sarah Chen",
+   "first": "Sarah",
+   "role": "Operations analyst",
+   "ini": "SC"
+  },
+  "mike": {
+   "name": "Mike Russo",
+   "first": "Mike",
+   "role": "Senior operations analyst",
+   "ini": "MR"
+  },
+  "alex": {
+   "name": "Alex Morgan",
+   "first": "Alex",
+   "role": "Core AI PM",
+   "ini": "AM"
+  }
+ },
+ "days": [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday"
+ ],
+ "documents": {
+  "larkspur": {
+   "file": "Brightline_Invoice_BL-4471.pdf",
+   "who": "Brightline Consulting",
+   "kind": "Consultancy",
+   "doc": "invoice",
+   "po": "PO-22817, data engineering (SOW 4)",
+   "title": "Invoice BL-4471 from Brightline Consulting LLC",
+   "clauses": [
+    [
+     1,
+     "Vendor",
+     "Brightline Consulting LLC, 410 Market Street, Boston, MA 02110"
+    ],
+    [
+     2,
+     "Bill to",
+     "Ashby Lane Capital US LLC, Accounts Payable"
+    ],
+    [
+     3,
+     "Invoice",
+     "Invoice number BL-4471. Invoice date 1 December 2026. Service period November 2026."
+    ],
+    [
+     4,
+     "Purchase order",
+     "PO-22817"
+    ],
+    [
+     5,
+     "Services",
+     "Data engineering, November 2026: 180 hours at $240/hour = $43,200.00"
+    ],
+    [
+     6,
+     "Expenses",
+     "Travel expenses: $1,850.00"
+    ],
+    [
+     7,
+     "Tax",
+     "Sales tax 0% (professional services)"
+    ],
+    [
+     8,
+     "Total",
+     "Total due: $45,050.00 USD"
+    ],
+    [
+     9,
+     "Payment terms",
+     "Net 15"
+    ],
+    [
+     10,
+     "Remit to",
+     "Bank of America, account ending 2290"
+    ],
+    [
+     11,
+     "Contract",
+     "Under master services agreement MSA-2025-031, statement of work 4"
+    ]
+   ],
+   "rows": [
+    [
+     "vendor",
+     "Approved vendor",
+     "fine",
+     1,
+     "Brightline Consulting LLC is in the vendor list",
+     "Brightline Consulting LLC"
+    ],
+    [
+     "entity",
+     "Billed to the right entity",
+     "fine",
+     2,
+     "Ashby Lane Capital US LLC",
+     "Ashby Lane Capital US LLC"
+    ],
+    [
+     "dup",
+     "Not a duplicate",
+     "fine",
+     3,
+     "BL-4471 hasn’t been seen before",
+     "Invoice number BL-4471"
+    ],
+    [
+     "po",
+     "Matches a purchase order",
+     "fine",
+     4,
+     "PO-22817, $60,000 left on it",
+     "PO-22817"
+    ],
+    [
+     "rate",
+     "Rates match the contract",
+     "fine",
+     5,
+     "$240 an hour, as in SOW 4",
+     "180 hours at $240/hour"
+    ],
+    [
+     "qty",
+     "Hours match the timesheet",
+     "fine",
+     5,
+     "180 hours, matches the approved November timesheet",
+     "180 hours"
+    ],
+    [
+     "math",
+     "Totals add up",
+     "fine",
+     8,
+     "Lines add up to $45,050",
+     "$45,050.00"
+    ],
+    [
+     "tax",
+     "Tax is right",
+     "fine",
+     7,
+     "No tax on professional services",
+     "Sales tax 0%"
+    ],
+    [
+     "terms",
+     "Payment terms",
+     "amber",
+     9,
+     "Net 15, but the contract says Net 30. Pay on day 30",
+     "Net 15"
+    ],
+    [
+     "bank",
+     "Bank details unchanged",
+     "fine",
+     10,
+     "Same account as the vendor record",
+     "account ending 2290"
+    ],
+    [
+     "extra",
+     "Extra charges",
+     "amber",
+     6,
+     "Travel isn’t on the PO. SOW 4 allows it with receipts: ask for them",
+     "Travel expenses: $1,850.00"
+    ],
+    [
+     "period",
+     "Within the contract period",
+     "fine",
+     3,
+     "November 2026; SOW 4 runs to June 2027",
+     "Service period November 2026"
+    ],
+    [
+     "curr",
+     "Currency",
+     "fine",
+     8,
+     "USD, as contracted",
+     "USD"
+    ],
+    [
+     "approve",
+     "Who approves",
+     "fine",
+     null,
+     "Under $50,000: your approval is enough",
+     null
+    ],
+    [
+     "code",
+     "Cost center",
+     "fine",
+     null,
+     "Technology, cost center 4120, from the PO",
+     null
+    ]
+   ]
+  },
+  "corvane": {
+   "file": "Halyard_Invoice_HF-0917.pdf",
+   "who": "Halyard Facilities",
+   "kind": "Facilities services",
+   "doc": "invoice",
+   "po": "PO-22904, office cleaning and maintenance",
+   "title": "Invoice HF-0917 from Halyard Facilities Services, Inc.",
+   "clauses": [
+    [
+     1,
+     "Vendor",
+     "Halyard Facilities Services, Inc., 88 Pier Road, Jersey City, NJ 07302"
+    ],
+    [
+     2,
+     "Bill to",
+     "Ashby Lane Capital US LLC, Accounts Payable"
+    ],
+    [
+     3,
+     "Invoice",
+     "Invoice number HF-0917. Invoice date 30 November 2026. Service period November 2026."
+    ],
+    [
+     4,
+     "Purchase order",
+     "PO-22904"
+    ],
+    [
+     5,
+     "Monthly fee",
+     "Cleaning and maintenance, November: fixed monthly fee $12,000.00"
+    ],
+    [
+     6,
+     "After-hours work",
+     "After-hours callouts: 14 hours at $180/hour (1.5 × standard rate) = $2,520.00"
+    ],
+    [
+     7,
+     "Supplies",
+     "Cleaning supplies: $1,900.00. Sales tax on supplies: $168.63"
+    ],
+    [
+     8,
+     "Total",
+     "Total due: $16,588.63 USD"
+    ],
+    [
+     9,
+     "Payment terms",
+     "Net 30"
+    ],
+    [
+     10,
+     "Remit to",
+     "Please note our new bank details: First Harbor Bank, account ending 7714"
+    ],
+    [
+     11,
+     "Support",
+     "Hours as per the attached November callout log"
+    ]
+   ],
+   "rows": [
+    [
+     "vendor",
+     "Approved vendor",
+     "fine",
+     1,
+     "Halyard Facilities Services is in the vendor list",
+     "Halyard Facilities Services, Inc."
+    ],
+    [
+     "entity",
+     "Billed to the right entity",
+     "fine",
+     2,
+     "Ashby Lane Capital US LLC",
+     "Ashby Lane Capital US LLC"
+    ],
+    [
+     "dup",
+     "Not a duplicate",
+     "fine",
+     3,
+     "HF-0917 hasn’t been seen before",
+     "Invoice number HF-0917"
+    ],
+    [
+     "po",
+     "Matches a purchase order",
+     "fine",
+     4,
+     "PO-22904, monthly fee $12,000",
+     "PO-22904"
+    ],
+    [
+     "rate",
+     "Rates match the contract",
+     "fine",
+     6,
+     "$180 an hour after hours, 1.5 × the $120 contract rate",
+     "14 hours at $180/hour"
+    ],
+    [
+     "qty",
+     "Hours match the callout log",
+     "amber",
+     11,
+     "Couldn’t confirm: the callout log wasn’t attached",
+     "as per the attached November callout log"
+    ],
+    [
+     "math",
+     "Totals add up",
+     "fine",
+     8,
+     "Lines add up to $16,588.63",
+     "$16,588.63"
+    ],
+    [
+     "tax",
+     "Tax is right",
+     "fine",
+     7,
+     "Tax on supplies only, at 8.875%",
+     "Sales tax on supplies: $168.63"
+    ],
+    [
+     "terms",
+     "Payment terms",
+     "fine",
+     9,
+     "Net 30, as contracted",
+     "Net 30"
+    ],
+    [
+     "bank",
+     "Bank details unchanged",
+     "amber",
+     10,
+     "New bank account. Confirm with the vendor before paying",
+     "Please note our new bank details"
+    ],
+    [
+     "extra",
+     "Extra charges",
+     "fine",
+     7,
+     "Supplies are within the PO",
+     "Cleaning supplies: $1,900.00"
+    ],
+    [
+     "period",
+     "Within the contract period",
+     "fine",
+     3,
+     "November 2026; contract runs to March 2027",
+     "Service period November 2026"
+    ],
+    [
+     "curr",
+     "Currency",
+     "fine",
+     8,
+     "USD, as contracted",
+     "USD"
+    ],
+    [
+     "approve",
+     "Who approves",
+     "fine",
+     null,
+     "Under $50,000: your approval is enough",
+     null
+    ],
+    [
+     "code",
+     "Cost center",
+     "fine",
+     null,
+     "Facilities, cost center 2300, from the PO",
+     null
+    ]
+   ],
+   "couldnt": [
+    "The November callout log is mentioned on the invoice but wasn’t attached, so the 14 after-hours hours couldn’t be checked."
+   ]
+  },
+  "license": {
+   "file": "Brightline_Credit_Note_CN-118.pdf",
+   "who": "Brightline",
+   "kind": "Credit note",
+   "doc": "credit note",
+   "title": "Credit note CN-118 from Brightline Consulting LLC",
+   "clauses": [
+    [
+     1,
+     "Vendor",
+     "Brightline Consulting LLC"
+    ],
+    [
+     2,
+     "Credit note",
+     "Credit note CN-118, dated 9 December 2026"
+    ],
+    [
+     3,
+     "Against invoice",
+     "Credits invoice BL-4398 (October 2026)"
+    ],
+    [
+     4,
+     "Amount",
+     "Credit of $1,200.00 for 5 hours billed twice"
+    ],
+    [
+     5,
+     "Refund method",
+     "To be offset against your next payment"
+    ],
+    [
+     6,
+     "Contract",
+     "MSA-2025-031, statement of work 4"
+    ]
+   ],
+   "rows": []
+  }
+ },
+ "skillBody": "---\nname: check-vendor-invoice\ndescription: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.\nnot_for: payroll, taxes, or invoices already paid\ninputs_required: [the invoice, purchase order, timesheet or delivery note]\nallowed_tools: [read_document, search_vendor_record, search_purchase_orders, ask_user, route, cite_check]\ncleared_for: Vendor invoices and contracts. Confidential data, not MNPI.\noutcome_metric: days from invoice received to approved\nversion: 1.3\n---\n# Check a vendor invoice\n\n1. Read the invoice and run the 15 checks.\n2. For each check, quote the invoice line and mark it fine, Amber or Red.\n3. For every Amber and Red, say what to do: pay, hold the line, or ask the vendor.\n4. List anything you couldn't check.\n\n## Rules\n- Rates: must match the contract or statement of work.\n- Payment terms: pay on the contract's terms, not the invoice's.\n- After-hours or overtime: needs written pre-approval.   <- added in v1.4\n- Changed bank details: never pay until verified.\n...",
+ "skills": [
+  {
+   "id": "nda",
+   "name": "Check a vendor invoice",
+   "desc": "Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.",
+   "team": "Operations",
+   "cleared": "Vendor invoices and contracts. Confidential data, not MNPI.",
+   "approval": false,
+   "v": 3,
+   "uses": 64,
+   "accept": 81,
+   "keepers": 20,
+   "expert": 20,
+   "pick": 94,
+   "outcome": "Days from invoice received to approved",
+   "notFor": "Payroll, taxes, or invoices already paid",
+   "inputs": "the invoice, purchase order, timesheet or delivery note",
+   "body": "---\nname: check-vendor-invoice\ndescription: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.\nnot_for: payroll, taxes, or invoices already paid\ninputs_required: [the invoice, purchase order, timesheet or delivery note]\nallowed_tools: [read_document, search_vendor_record, search_purchase_orders, ask_user, route, cite_check]\ncleared_for: Vendor invoices and contracts. Confidential data, not MNPI.\noutcome_metric: days from invoice received to approved\nversion: 1.3\n---\n# Check a vendor invoice\n\n1. Read the invoice and run the 15 checks.\n2. For each check, quote the invoice line and mark it fine, Amber or Red.\n3. For every Amber and Red, say what to do: pay, hold the line, or ask the vendor.\n4. List anything you couldn't check.\n\n## Rules\n- Rates: must match the contract or statement of work.\n- Payment terms: pay on the contract's terms, not the invoice's.\n- After-hours or overtime: needs written pre-approval.   <- added in v1.4\n- Changed bank details: never pay until verified.\n...",
+   "timeline": [
+    {
+     "v": 3,
+     "when": "Last Thursday",
+     "src": "Manual edit by Alex",
+     "change": "Added the duplicate-invoice check",
+     "check": "Checked against 20 expert invoices: all still right"
+    },
+    {
+     "v": 2,
+     "when": "2 weeks ago",
+     "src": "Overnight, from 3 people’s edits",
+     "change": "Delivery charges under $50 count as fine",
+     "check": "Checked against 18 past answers: all still right"
+    },
+    {
+     "v": 1,
+     "when": "3 weeks ago",
+     "src": "Created by Alex from the accounts payable checklist",
+     "change": "First version with 13 checks",
+     "check": "Checked against 20 expert invoices"
+    }
+   ]
+  },
+  {
+   "id": "reply",
+   "name": "Email the vendor",
+   "desc": "Turn a checked invoice or statement into a short email to the vendor. Drafts only; never sends.",
+   "team": "Operations",
+   "cleared": "Emails to vendors. Drafts only.",
+   "approval": false,
+   "v": 2,
+   "uses": 41,
+   "accept": 74,
+   "keepers": 14,
+   "pick": 91,
+   "outcome": "Edits per draft",
+   "notFor": "Anything that commits the firm to pay",
+   "inputs": "a checked invoice or statement, recipient",
+   "timeline": [
+    {
+     "v": 2,
+     "when": "Last week",
+     "src": "Overnight, from 2 people’s edits",
+     "change": "Lists each ask with the invoice line",
+     "check": "Checked against 12 past answers: all still right"
+    },
+    {
+     "v": 1,
+     "when": "3 weeks ago",
+     "src": "Created by Alex",
+     "change": "First version",
+     "check": "Not yet checked"
+    }
+   ]
+  },
+  {
+   "id": "markup",
+   "name": "Match a vendor statement",
+   "desc": "Compare a vendor's monthly statement with what we've paid and list what doesn't match.",
+   "team": "Operations",
+   "cleared": "Vendor statements and payment records.",
+   "approval": false,
+   "v": 1,
+   "uses": 9,
+   "accept": 78,
+   "keepers": 6,
+   "pick": 88,
+   "outcome": "Minutes per statement",
+   "notFor": "Bank statements",
+   "inputs": "the vendor statement",
+   "timeline": [
+    {
+     "v": 1,
+     "when": "10 days ago",
+     "src": "Forked from Check a vendor invoice by Priya",
+     "change": "First version",
+     "check": "Checked against 6 past answers"
+    }
+   ]
+  },
+  {
+   "id": "clause",
+   "name": "Look up a payment",
+   "desc": "Find whether and when a vendor invoice was paid, with the payment run and bank reference.",
+   "team": "Operations",
+   "cleared": "Payment runs and bank confirmations.",
+   "approval": false,
+   "v": 2,
+   "uses": 27,
+   "accept": 80,
+   "keepers": 15,
+   "pick": 89,
+   "outcome": "Minutes to answer a payment question",
+   "notFor": "Changing or stopping a payment",
+   "inputs": "vendor, invoice number or month",
+   "timeline": [
+    {
+     "v": 2,
+     "when": "Last week",
+     "src": "Overnight, from 2 people’s edits",
+     "change": "Shows the bank reference next to each payment",
+     "check": "Checked against 15 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "accrual",
+   "name": "Draft month-end accruals",
+   "desc": "List services received but not yet billed, and draft the accrual entries for review.",
+   "team": "Operations",
+   "cleared": "Purchase orders and receipts.",
+   "approval": false,
+   "v": 1,
+   "uses": 11,
+   "accept": 72,
+   "keepers": 5,
+   "pick": 85,
+   "outcome": "Hours to close accruals",
+   "notFor": "Posting entries to the ledger",
+   "inputs": "month, cost centers",
+   "timeline": [
+    {
+     "v": 1,
+     "when": "Last month",
+     "src": "Created by Tom by describing it",
+     "change": "First version",
+     "check": "Checked against 5 past answers"
+    }
+   ]
+  },
+  {
+   "id": "summarize",
+   "name": "Summarize a document",
+   "desc": "Short summary of any document with the key points and open questions.",
+   "team": "Everyone",
+   "cleared": "Internal documents. Not MNPI.",
+   "approval": false,
+   "v": 4,
+   "uses": 64,
+   "accept": 69,
+   "keepers": 20,
+   "pick": 71,
+   "outcome": "Time to first draft",
+   "notFor": "",
+   "inputs": "a document",
+   "timeline": [
+    {
+     "v": 4,
+     "when": "Last week",
+     "src": "Manual edit by Alex",
+     "change": "Shorter default length",
+     "check": "Checked against 20 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "email",
+   "name": "Draft an email",
+   "desc": "Draft an email in your style from a few notes.",
+   "team": "Everyone",
+   "cleared": "Internal and external email drafts.",
+   "approval": false,
+   "v": 2,
+   "uses": 47,
+   "accept": 72,
+   "keepers": 20,
+   "pick": 90,
+   "outcome": "Edits per draft",
+   "notFor": "Messages that commit the firm",
+   "inputs": "notes, recipient",
+   "timeline": [
+    {
+     "v": 2,
+     "when": "2 weeks ago",
+     "src": "Overnight",
+     "change": "Uses your references for tone",
+     "check": "Checked against 20 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "preclear",
+   "name": "Pre-clear a personal trade",
+   "desc": "Check a personal trade request against the restricted list and holding period, citing the rule.",
+   "team": "Compliance",
+   "cleared": "Your own trade requests.",
+   "approval": true,
+   "v": 3,
+   "uses": 30,
+   "accept": 85,
+   "keepers": 20,
+   "pick": 97,
+   "outcome": "Minutes to pre-clearance answer",
+   "notFor": "Firm trading",
+   "inputs": "ticker, side, size",
+   "timeline": [
+    {
+     "v": 3,
+     "when": "Last week",
+     "src": "Approved change, from Compliance",
+     "change": "Holding period stated in days",
+     "check": "Checked against 20 expert cases: all still right"
+    }
+   ]
+  },
+  {
+   "id": "cashbreak",
+   "name": "Explain a cash break",
+   "desc": "Explain why a cash or settlement break happened and propose the likely fix.",
+   "team": "Operations",
+   "cleared": "Ledger and statement data.",
+   "approval": false,
+   "v": 5,
+   "uses": 52,
+   "accept": 77,
+   "keepers": 20,
+   "pick": 93,
+   "outcome": "Hours to resolve a break",
+   "notFor": "Breaks over $1M (escalate)",
+   "inputs": "break record, ledger lines, statement",
+   "timeline": [
+    {
+     "v": 5,
+     "when": "4 days ago",
+     "src": "Overnight, from 4 people’s edits",
+     "change": "FX tolerance 5 bps",
+     "check": "Checked against 20 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "weekly",
+   "name": "Draft a weekly team update",
+   "desc": "Turn rough notes into wins, risks and asks under 200 words.",
+   "team": "Everyone",
+   "cleared": "Internal notes.",
+   "approval": false,
+   "v": 1,
+   "uses": 6,
+   "accept": 83,
+   "keepers": 2,
+   "pick": 86,
+   "outcome": "Minutes to send",
+   "notFor": "",
+   "inputs": "your notes",
+   "isNew": true,
+   "timeline": [
+    {
+     "v": 1,
+     "when": "Yesterday",
+     "src": "Created by Alex by describing it",
+     "change": "First version",
+     "check": "Not yet checked: needs 3 keepers"
+    }
+   ]
+  },
+  {
+   "id": "notes",
+   "name": "Summarize meeting notes",
+   "desc": "Turn rough notes or a transcript into decisions, owners and next steps.",
+   "team": "Everyone",
+   "cleared": "Internal meetings. Not MNPI.",
+   "approval": false,
+   "v": 3,
+   "uses": 58,
+   "accept": 76,
+   "keepers": 20,
+   "pick": 92,
+   "outcome": "Minutes to send notes",
+   "notFor": "Board or investment committee minutes",
+   "inputs": "notes or transcript",
+   "timeline": [
+    {
+     "v": 3,
+     "when": "5 days ago",
+     "src": "Manual edit by Alex",
+     "change": "Owners listed first",
+     "check": "Checked against 20 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "policy",
+   "name": "Answer an HR policy question",
+   "desc": "Answer questions about leave, travel and expenses from the current HR policies, citing the section.",
+   "team": "HR",
+   "cleared": "Published HR policies.",
+   "approval": true,
+   "v": 4,
+   "uses": 44,
+   "accept": 82,
+   "keepers": 20,
+   "pick": 95,
+   "outcome": "Tickets to HR avoided",
+   "notFor": "Individual cases or complaints",
+   "inputs": "your question",
+   "timeline": [
+    {
+     "v": 4,
+     "when": "Last week",
+     "src": "Approved change, from HR",
+     "change": "Travel policy updated for 2027",
+     "check": "Checked against 20 expert cases: all still right"
+    }
+   ]
+  },
+  {
+   "id": "ddq",
+   "name": "Draft a due diligence answer",
+   "desc": "Draft answers to investor due diligence questions from approved past responses.",
+   "team": "Compliance",
+   "cleared": "Approved DDQ library. Not MNPI.",
+   "approval": true,
+   "v": 2,
+   "uses": 12,
+   "accept": 71,
+   "keepers": 10,
+   "pick": 87,
+   "outcome": "Hours per questionnaire",
+   "notFor": "Questions about live positions",
+   "inputs": "the question, fund",
+   "timeline": [
+    {
+     "v": 2,
+     "when": "2 weeks ago",
+     "src": "Approved change, from Compliance",
+     "change": "Cites the source answer",
+     "check": "Checked against 10 expert cases: all still right"
+    }
+   ]
+  },
+  {
+   "id": "margin",
+   "name": "Explain a margin call",
+   "desc": "Explain why a margin call came in and what changed since yesterday.",
+   "team": "Operations",
+   "cleared": "Margin and collateral data.",
+   "approval": false,
+   "v": 2,
+   "uses": 26,
+   "accept": 79,
+   "keepers": 18,
+   "pick": 90,
+   "outcome": "Minutes to explain a call",
+   "notFor": "Disputes with counterparties",
+   "inputs": "call notice, positions",
+   "timeline": [
+    {
+     "v": 2,
+     "when": "6 days ago",
+     "src": "Overnight, from 3 people’s edits",
+     "change": "Shows FX moves separately",
+     "check": "Checked against 18 past answers: all still right"
+    }
+   ]
+  },
+  {
+   "id": "quotes",
+   "name": "Compare vendor quotes",
+   "desc": "Lay two or more vendor quotes side by side: price, terms, renewal and gaps.",
+   "team": "Operations",
+   "cleared": "Vendor quotes. Confidential data, not MNPI.",
+   "approval": false,
+   "v": 1,
+   "uses": 8,
+   "accept": 75,
+   "keepers": 6,
+   "pick": 84,
+   "outcome": "Hours per vendor decision",
+   "notFor": "Signed contracts",
+   "inputs": "the quotes",
+   "timeline": [
+    {
+     "v": 1,
+     "when": "2 weeks ago",
+     "src": "Created by Tom by describing it",
+     "change": "First version",
+     "check": "Checked against 6 past answers"
+    }
+   ]
+  }
+ ],
+ "memory": {
+  "sarah": {
+   "work": [
+    {
+     "t": "Operations analyst; checks and approves vendor invoices",
+     "src": "From your role",
+     "when": "Setup",
+     "st": "ok",
+     "used": 41
+    },
+    {
+     "t": "Reports to Rachel Kim, Head of Operations",
+     "src": "You said it",
+     "when": "3 weeks ago",
+     "st": "ok",
+     "used": 6
+    },
+    {
+     "t": "Main vendors: consultancies, facilities and data providers",
+     "src": "Learned from 23 runs",
+     "when": "2 weeks ago",
+     "st": "ok",
+     "used": 19
+    },
+    {
+     "t": "Approves invoices up to $50,000; larger ones go to Rachel",
+     "src": "You said it",
+     "when": "Last week",
+     "st": "ok",
+     "used": 12
+    },
+    {
+     "t": "Invoices arrive in the AP inbox and against purchase orders",
+     "src": "From your role",
+     "when": "Setup",
+     "st": "ok",
+     "used": 14
+    }
+   ],
+   "all": [
+    {
+     "t": "Plain English in summaries, no accounting jargon",
+     "src": "You said it",
+     "when": "Last week",
+     "st": "ok",
+     "used": 34,
+     "conflict": "Formal tone with vendors"
+    },
+    {
+     "t": "Lead with the decision, then the reasons",
+     "src": "Learned from 6 edits",
+     "when": "2 weeks ago",
+     "st": "ok",
+     "used": 28
+    },
+    {
+     "t": "Use a table for anything with more than three items",
+     "src": "You said it",
+     "when": "3 weeks ago",
+     "st": "ok",
+     "used": 19
+    },
+    {
+     "t": "Show the invoice line whenever quoting",
+     "src": "Learned from 9 edits",
+     "when": "2 weeks ago",
+     "st": "ok",
+     "used": 40
+    },
+    {
+     "t": "Never approve a payment on my behalf",
+     "src": "You said it",
+     "when": "Last month",
+     "st": "ok",
+     "used": 12
+    }
+   ],
+   "skill": [
+    {
+     "skill": "reply",
+     "t": "Sign off with “Thanks, Sarah”",
+     "src": "Learned from 5 drafts",
+     "when": "2 weeks ago",
+     "st": "ok",
+     "used": 11
+    },
+    {
+     "skill": "reply",
+     "t": "Formal tone with vendors",
+     "src": "You said it",
+     "when": "Last week",
+     "st": "ok",
+     "used": 9,
+     "conflict": "Plain English in summaries, no accounting jargon"
+    },
+    {
+     "skill": "nda",
+     "t": "Show held lines first",
+     "src": "Learned from 4 runs",
+     "when": "Last week",
+     "st": "ok",
+     "used": 8
+    },
+    {
+     "skill": "nda",
+     "t": "Collapse checks that pass unless I open them",
+     "src": "Learned from 6 runs",
+     "when": "Last week",
+     "st": "learned",
+     "used": 0
+    },
+    {
+     "skill": "markup",
+     "t": "List differences by invoice number",
+     "src": "You said it",
+     "when": "2 weeks ago",
+     "st": "ok",
+     "used": 5
+    },
+    {
+     "skill": "summarize",
+     "t": "Keep summaries under 150 words",
+     "src": "Learned from 4 edits",
+     "when": "3 weeks ago",
+     "st": "ok",
+     "used": 16
+    },
+    {
+     "skill": "email",
+     "t": "No exclamation marks",
+     "src": "Learned from 3 edits",
+     "when": "Last month",
+     "st": "ok",
+     "used": 7
+    }
+   ],
+   "recent": [
+    {
+     "t": "Working on the Brightline year-end true-up",
+     "src": "From your chats",
+     "when": "3 days ago",
+     "st": "ok",
+     "used": 5,
+     "exp": "Clears after 30 days"
+    },
+    {
+     "t": "Brightline credit note expected this week",
+     "src": "You said it",
+     "when": "Last week",
+     "st": "ok",
+     "used": 1,
+     "exp": "Clears after 30 days"
+    },
+    {
+     "t": "Priya is out until 5 January; her vendor statements come to you",
+     "src": "You said it",
+     "when": "Last week",
+     "st": "ok",
+     "used": 3,
+     "exp": "Clears after 30 days"
+    }
+   ]
+  },
+  "mike": {
+   "work": [
+    {
+     "t": "Invoices are billed to Ashby Lane Capital US LLC",
+     "src": "You said “remember this”",
+     "when": "Last week",
+     "st": "ok"
+    }
+   ],
+   "all": [],
+   "skill": [
+    {
+     "skill": "reply",
+     "t": "Sign off with “Best, Mike”",
+     "src": "Learned from 4 edited drafts",
+     "when": "Last week",
+     "st": "ok"
+    }
+   ],
+   "recent": []
+  },
+  "alex": {
+   "work": [
+    {
+     "t": "Core AI PM; owns adoption for Operations, Legal and Compliance",
+     "src": "From your role",
+     "when": "Setup",
+     "st": "ok"
+    }
+   ],
+   "all": [
+    {
+     "t": "Lead with the number, then the reason",
+     "src": "You said “remember this”",
+     "when": "2 weeks ago",
+     "st": "ok"
+    }
+   ],
+   "skill": [],
+   "recent": []
+  }
+ },
+ "wfPrefs": {
+  "nda": [
+   {
+    "t": "Pay on the contract’s terms, not the invoice’s",
+    "src": "You said it",
+    "when": "2 weeks ago"
+   }
+  ],
+  "payq": [
+   {
+    "t": "Reply in the same Teams thread",
+    "src": "Learned from 4 answers",
+    "when": "Last week"
+   }
+  ]
+ },
+ "access": {
+  "outlook": true,
+  "teams": true,
+  "sharepoint": true,
+  "coupa": false,
+  "erp": true,
+  "cal": true
+ },
+ "updates": {
+  "sarah": [
+   {
+    "k": "prop",
+    "id": "p-coupa",
+    "wf": "nda",
+    "state": "open",
+    "t": "Let your twin look up purchase orders in Coupa",
+    "d": "Your invoices all need a PO. Without access, Tend asks you for it each time.",
+    "tag": "Twin access: Coupa, read only",
+    "apply": "coupa"
+   },
+   {
+    "k": "prop",
+    "id": "p-copy",
+    "wf": "nda",
+    "state": "open",
+    "t": "Copy the budget owner when a line is held",
+    "d": "You did this by hand in 4 of your last 5 vendor emails.",
+    "tag": "Adds a preference: Vendor invoices",
+    "apply": "copy"
+   }
+  ],
+  "mike": [],
+  "alex": []
+ },
+ "workflows": [
+  {
+   "id": "nda",
+   "name": "Vendor invoices",
+   "per": 25,
+   "ev": "25 a week, from the AP inbox and purchase orders",
+   "steps": [
+    [
+     "Check the invoice",
+     "nda"
+    ],
+    [
+     "Email the vendor",
+     "reply"
+    ]
+   ],
+   "cov": null
+  },
+  {
+   "id": "stmt",
+   "name": "Vendor statements",
+   "per": 4,
+   "ev": "4 a week, monthly statements by email",
+   "steps": [
+    [
+     "Match it to our payments",
+     "markup"
+    ],
+    [
+     "Email the vendor",
+     "reply"
+    ]
+   ],
+   "cov": [
+    0,
+    4
+   ]
+  },
+  {
+   "id": "payq",
+   "name": "Payment questions from colleagues",
+   "per": 6,
+   "ev": "6 a week, in Teams chats",
+   "steps": [
+    [
+     "Look up the payment",
+     "clause"
+    ]
+   ],
+   "cov": [
+    1,
+    6
+   ]
+  },
+  {
+   "id": "accr",
+   "name": "Month-end accruals",
+   "per": 0,
+   "perLabel": "Monthly",
+   "ev": "Once a month, from your calendar and the close checklist",
+   "steps": [
+    [
+     "List unbilled services",
+     "accrual"
+    ],
+    [
+     "Summarize for Rachel",
+     "summarize"
+    ]
+   ],
+   "cov": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "lic",
+   "name": "Credit notes",
+   "per": 1,
+   "ev": "1 last month, 2 so far this month",
+   "steps": [
+    [
+     "Check the credit note",
+     "license"
+    ]
+   ],
+   "cov": [
+    0,
+    1
+   ],
+   "isNew": true
+  },
+  {
+   "id": "notes",
+   "name": "Meeting notes",
+   "per": 2,
+   "ev": "2 a week, from your calendar",
+   "steps": [
+    [
+     "Summarize meeting notes",
+     "notes"
+    ]
+   ],
+   "cov": [
+    2,
+    2
+   ]
+  }
+ ],
+ "recoWho": {
+  "nda": "Used by 14 operations analysts",
+  "reply": "Used by 11 operations analysts",
+  "clause": "Used by 9 people in Operations",
+  "markup": "Used by 6 operations analysts",
+  "accrual": "Used by 5 people at month end",
+  "summarize": "Used by 63 people",
+  "notes": "Used by 58 people",
+  "email": "Used by 47 people",
+  "quotes": "Used by 8 people in Operations",
+  "license": ""
+ },
+ "wfDetail": {
+  "nda": {
+   "sources": [
+    [
+     "outlook",
+     "AP inbox",
+     "Emails with an invoice attached"
+    ],
+    [
+     "coupa",
+     "Coupa",
+     "Invoices submitted against a purchase order"
+    ]
+   ],
+   "inputs": [
+    [
+     "The invoice",
+     "PDF",
+     "The email or Coupa",
+     "Required"
+    ],
+    [
+     "Purchase order",
+     "Coupa record",
+     "Looked up in Coupa",
+     "Required"
+    ],
+    [
+     "Timesheet or delivery note",
+     "PDF or Excel",
+     "Attached by the vendor, or Tend asks",
+     "For hourly work"
+    ],
+    [
+     "Vendor record",
+     "Vendor list record",
+     "Looked up automatically",
+     "Required"
+    ]
+   ],
+   "steps": [
+    [
+     "Gather the inputs",
+     "tend",
+     null,
+     "Finds the PO and vendor record in Coupa, and checks nothing required is missing."
+    ],
+    [
+     "Check the invoice",
+     "skill",
+     "nda",
+     "Runs 15 checks against the contract, PO and vendor record, quoting the invoice line behind each finding.",
+     {
+      "out": "15 findings, each fine, Amber or Red"
+     }
+    ],
+    [
+     "Review and accept",
+     "you",
+     null,
+     "Change any finding that’s wrong, or flag it. Tend learns from what you change.",
+     {
+      "gate": true,
+      "out": "Accepted findings"
+     }
+    ],
+    [
+     "Email the vendor about any issues",
+     "skill",
+     "reply",
+     "Writes a short email that lists each issue with its invoice line, in your style.",
+     {
+      "when": "Only when something is Amber or Red",
+      "out": "A draft email. Tend never sends it",
+      "gate": true
+     }
+    ],
+    [
+     "Approve in the payment system",
+     "you",
+     null,
+     "You approve the invoice in Coupa. Tend never approves or pays."
+    ]
+   ],
+   "rules": [
+    "Never approves or pays: you approve in Coupa",
+    "Invoices over $50,000 go to Rachel Kim",
+    "Pays on the contract’s terms, not the invoice’s"
+   ],
+   "output": "A checked invoice with every finding quoted, and a draft email when the vendor needs to fix something.",
+   "time": [
+    "9 min",
+    "24 min"
+   ]
+  },
+  "stmt": {
+   "sources": [
+    [
+     "outlook",
+     "Vendor accounts teams",
+     "Monthly statements by email"
+    ]
+   ],
+   "inputs": [
+    [
+     "The statement",
+     "PDF or Excel",
+     "The email",
+     "Required"
+    ],
+    [
+     "Payments made",
+     "ERP records",
+     "Payment runs, read only",
+     "Required"
+    ]
+   ],
+   "rules": [
+    "Never changes or stops a payment"
+   ],
+   "output": "What matches and what doesn’t, and a draft email to the vendor.",
+   "time": [
+    "12 min",
+    "40 min"
+   ]
+  },
+  "payq": {
+   "sources": [
+    [
+     "teams",
+     "Teams",
+     "Questions that name a vendor and ask about payment"
+    ]
+   ],
+   "inputs": [
+    [
+     "Vendor and invoice or month",
+     "Text",
+     "From the question",
+     "Required"
+    ],
+    [
+     "Payment runs and bank confirmations",
+     "ERP records",
+     "Read only",
+     "Required"
+    ]
+   ],
+   "rules": [
+    "Answers only people who can see that vendor"
+   ],
+   "output": "A one-line answer with the bank reference.",
+   "time": [
+    "2 min",
+    "15 min"
+   ]
+  },
+  "accr": {
+   "sources": [
+    [
+     "cal",
+     "Month-end close",
+     "Close checklist, last 3 working days"
+    ]
+   ],
+   "inputs": [
+    [
+     "Open purchase orders",
+     "Coupa records",
+     "Coupa",
+     "Required"
+    ],
+    [
+     "Goods and services received",
+     "Coupa receipts",
+     "Coupa",
+     "Required"
+    ]
+   ],
+   "rules": [
+    "Drafts entries only. Never posts to the ledger"
+   ],
+   "output": "Draft accrual entries and a summary for Rachel.",
+   "time": [
+    "1 h",
+    "3 h"
+   ]
+  },
+  "lic": {
+   "sources": [
+    [
+     "outlook",
+     "AP inbox",
+     "Emails with a credit note attached"
+    ]
+   ],
+   "inputs": [
+    [
+     "The credit note",
+     "PDF",
+     "The email",
+     "Required"
+    ],
+    [
+     "The original invoice",
+     "Coupa record",
+     "Looked up in Coupa",
+     "Required"
+    ]
+   ],
+   "rules": [
+    "Never applies a credit: you do it in Coupa"
+   ],
+   "output": "A checked credit note.",
+   "time": [
+    "—",
+    "20 min"
+   ]
+  },
+  "notes": {
+   "sources": [
+    [
+     "cal",
+     "Calendar",
+     "Recurring meetings"
+    ]
+   ],
+   "inputs": [
+    [
+     "Notes or transcript",
+     "Text",
+     "From the meeting",
+     "Required"
+    ]
+   ],
+   "rules": [],
+   "output": "Decisions, owners and next steps.",
+   "time": [
+    "3 min",
+    "15 min"
+   ]
+  }
+ },
+ "pastRuns": {
+  "nda": [
+   {
+    "t": "Northwind Data invoice",
+    "when": "Last Fri 10:12",
+    "inputs": [
+     4,
+     4
+    ],
+    "result": "14 fine, 1 Amber",
+    "outcome": "good",
+    "why": "Accepted with no changes.",
+    "dur": "3 min",
+    "steps": [
+     "Inputs: all 4 found",
+     "Checked: 14 fine, 1 Amber",
+     "You accepted with no changes",
+     "No email needed"
+    ]
+   },
+   {
+    "t": "Kestrel invoice",
+    "when": "Last Thu 15:40",
+    "inputs": [
+     4,
+     4
+    ],
+    "result": "13 fine, 2 Amber",
+    "outcome": "fixed",
+    "cat": "Wrong rule",
+    "why": "You changed payment terms from Amber to fine: Kestrel’s contract is Net 15. The skill learned it in v1.3.",
+    "dur": "7 min",
+    "steps": [
+     "Inputs: all 4 found",
+     "Checked: 13 fine, 2 Amber",
+     "You changed 1 finding",
+     "Email drafted and sent by you"
+    ]
+   },
+   {
+    "t": "Pellucid Research invoice",
+    "when": "Last Wed 14:30",
+    "inputs": [
+     3,
+     4,
+     "The PO number on the invoice doesn’t exist"
+    ],
+    "result": "Sent back to the vendor",
+    "outcome": "fixed",
+    "cat": "Input problem",
+    "why": "The invoice quoted a PO that doesn’t exist, so Tend stopped and asked you. You asked Pellucid for a corrected invoice.",
+    "dur": "9 min",
+    "steps": [
+     "Inputs: PO not found, run paused",
+     "You asked the vendor",
+     "Waiting on a corrected invoice"
+    ]
+   },
+   {
+    "t": "Orion Data invoice",
+    "when": "Last Tue 11:05",
+    "inputs": [
+     4,
+     4
+    ],
+    "result": "15 fine",
+    "outcome": "good",
+    "why": "Accepted with no changes.",
+    "dur": "2 min",
+    "steps": [
+     "Inputs: all 4 found",
+     "Checked: 15 fine",
+     "You accepted",
+     "No email needed"
+    ]
+   },
+   {
+    "t": "Sable Office Supplies invoice",
+    "when": "Last Mon 09:20",
+    "inputs": [
+     4,
+     4
+    ],
+    "result": "14 fine, 1 Amber",
+    "outcome": "good",
+    "why": "Accepted with no changes.",
+    "dur": "3 min",
+    "steps": [
+     "Inputs: all 4 found",
+     "Checked: 14 fine, 1 Amber",
+     "You accepted",
+     "No email needed"
+    ]
+   }
+  ],
+  "stmt": [
+   {
+    "t": "Quantis statement, October",
+    "when": "Last month",
+    "inputs": [
+     2,
+     2
+    ],
+    "result": "1 difference",
+    "outcome": "good",
+    "why": "Accepted.",
+    "dur": "12 min",
+    "steps": [
+     "Inputs: both found",
+     "Matched 8 invoices, 1 difference",
+     "You accepted",
+     "Email drafted"
+    ]
+   }
+  ],
+  "payq": [
+   {
+    "t": "Orion Data, November",
+    "when": "Last week",
+    "inputs": [
+     2,
+     2
+    ],
+    "result": "Paid on 14 Nov",
+    "outcome": "good",
+    "why": "Accepted.",
+    "dur": "1 min",
+    "steps": [
+     "Found the payment run",
+     "Answered in the Teams thread"
+    ]
+   }
+  ],
+  "accr": [
+   {
+    "t": "November accruals",
+    "when": "Last month",
+    "inputs": [
+     2,
+     2
+    ],
+    "result": "4 entries",
+    "outcome": "fixed",
+    "cat": "Missing context",
+    "why": "One receipt was logged late, so you added an entry by hand.",
+    "dur": "55 min",
+    "steps": [
+     "Inputs: both found",
+     "Drafted 4 entries",
+     "You added 1 by hand",
+     "Summary sent to Rachel"
+    ]
+   }
+  ]
+ },
+ "suggestedWorkflows": [
+  {
+   "id": "vsetup",
+   "name": "Vendor setup and bank changes",
+   "from": 0,
+   "ev": "Seen 3 times this month in your email: new-vendor forms, W-9s and bank letters",
+   "steps": [
+    [
+     "Gather the vendor documents",
+     "tend",
+     null,
+     "New-vendor form, W-9 and bank letter"
+    ],
+    [
+     "Check the vendor documents",
+     "gap",
+     null,
+     "No skill yet: create one, or fork Check a vendor invoice"
+    ],
+    [
+     "Treasury verifies the bank details",
+     "tend",
+     null,
+     "Tend opens a ServiceNow ticket"
+    ],
+    [
+     "Ask the vendor for what’s missing",
+     "skill",
+     "reply",
+     "Drafts only"
+    ],
+    [
+     "Add the vendor in Coupa",
+     "you",
+     null,
+     "Outside Tend"
+    ]
+   ],
+   "src": {
+    "outlook": true,
+    "servicenow": true
+   },
+   "inputs": [
+    [
+     "New-vendor form",
+     "PDF",
+     "The email",
+     "Required"
+    ],
+    [
+     "W-9",
+     "PDF",
+     "The email",
+     "Required"
+    ],
+    [
+     "Bank letter",
+     "PDF on letterhead",
+     "The email",
+     "Required"
+    ]
+   ]
+  },
+  {
+   "id": "trueup",
+   "name": "Year-end vendor true-ups",
+   "from": 2,
+   "ev": "2 threads this week with Brightline and Halyard about year-end balances",
+   "steps": [
+    [
+     "Gather the statements",
+     "tend",
+     null,
+     ""
+    ],
+    [
+     "Match them to our payments",
+     "skill",
+     "markup",
+     ""
+    ],
+    [
+     "Summarize for Rachel",
+     "skill",
+     "summarize",
+     ""
+    ],
+    [
+     "Agree the balance with the vendor",
+     "you",
+     null,
+     ""
+    ]
+   ],
+   "src": {
+    "outlook": true
+   },
+   "inputs": [
+    [
+     "Vendor statement",
+     "PDF or Excel",
+     "The email",
+     "Required"
+    ],
+    [
+     "Payments this year",
+     "ERP records",
+     "Read only",
+     "Required"
+    ]
+   ]
+  }
+ ],
+ "workflowProposals": {
+  "nda": [
+   {
+    "id": "w-ts",
+    "from": 2,
+    "t": "Make the timesheet required for hourly invoices",
+    "d": "1 of the last 7 runs couldn’t check the hours because it was missing. Tend will ask for it before running.",
+    "tag": "Changes the inputs"
+   },
+   {
+    "id": "w-tre",
+    "from": 2,
+    "t": "Add a step: Treasury verifies changed bank details",
+    "d": "So a bank change never waits on your review. Tend opens the ServiceNow ticket right after the check.",
+    "tag": "Adds a step"
+   }
+  ],
+  "stmt": [
+   {
+    "id": "w-stmt",
+    "from": 0,
+    "t": "Start the match as soon as a statement arrives",
+    "d": "Statements wait a day on average before you open them.",
+    "tag": "Runs it automatically"
+   }
+  ]
+ },
+ "trend": {
+  "accrual": "steady",
+  "nda": "up 3",
+  "reply": "up 2",
+  "summarize": "down 2",
+  "cashbreak": "up 3",
+  "preclear": "steady",
+  "email": "steady",
+  "markup": "up 1",
+  "weekly": "new",
+  "license": "new",
+  "clause": "up 1",
+  "notes": "steady",
+  "policy": "up 2",
+  "ddq": "down 1",
+  "margin": "steady",
+  "quotes": "new"
+ },
+ "chats": [
+  {
+   "id": "m1",
+   "user": "mike",
+   "title": "Northwind Data invoice",
+   "nda": null,
+   "day": -1,
+   "msgs": [
+    {
+     "id": 1,
+     "k": "u",
+     "text": "Can you check this invoice from Northwind?"
+    },
+    {
+     "id": 2,
+     "k": "a",
+     "text": "Checked with Check a vendor invoice v1.3: 14 fine, 1 Amber. Accepted."
+    }
+   ]
+  },
+  {
+   "id": "x1",
+   "user": "alex",
+   "title": "Weekly update for Core AI",
+   "nda": null,
+   "day": -1,
+   "msgs": [
+    {
+     "id": 1,
+     "k": "u",
+     "text": "Turn these notes into my weekly update."
+    },
+    {
+     "id": 2,
+     "k": "a",
+     "text": "Drafted with Draft a weekly team update v1.1. You edited one line and accepted."
+    }
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "persona": "sarah",
+   "day": 0,
+   "id": "in-lark",
+   "g": "needs",
+   "type": "nda",
+   "title": "Brightline Consulting invoice",
+   "meta": "07:42. $45,050 against PO-22817",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "file": "larkspur",
+   "act": "Run workflow",
+   "coach": "A first check against the contract and PO takes about a minute.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 0,
+   "id": "in-bw",
+   "g": "needs",
+   "type": "markup",
+   "title": "Northwind Data sent their November statement",
+   "meta": "09:02",
+   "src": [
+    "outlook",
+    "Northwind accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 0,
+   "id": "msg-priya",
+   "g": "needs",
+   "type": "message",
+   "title": "Priya: “Has Kestrel been paid for October?”",
+   "meta": "08:31",
+   "src": [
+    "teams",
+    "Priya Nair"
+   ],
+   "wf": "payq",
+   "skill": "clause",
+   "act": "Look it up",
+   "coach": "Look up a payment checks the payment run and the bank confirmation.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 0,
+   "id": "w-nw",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "You asked for a corrected invoice on Friday. No reply for 3 days",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 0,
+   "id": "w-orb",
+   "g": "waiting",
+   "type": "compliance",
+   "title": "Orbis Print invoice",
+   "meta": "Over $50,000, so it’s with Rachel for approval",
+   "src": [
+    "coupa",
+    "approvals"
+   ],
+   "act": null,
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 1,
+   "id": "in-corv",
+   "g": "needs",
+   "type": "nda",
+   "title": "Halyard Facilities invoice",
+   "meta": "07:15. $16,589 against PO-22904",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "file": "corvane",
+   "act": "Run workflow",
+   "coach": "Facilities invoices often include after-hours work.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 1,
+   "id": "in-bw",
+   "g": "needs",
+   "type": "markup",
+   "title": "Northwind statement, follow-up 1",
+   "meta": "09:02",
+   "src": [
+    "outlook",
+    "Northwind accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 1,
+   "id": "fu-lark",
+   "g": "needs",
+   "type": "followup",
+   "title": "Brightline: “Could you pay this one on Net 15?”",
+   "meta": "Reply to your email, 08:05",
+   "src": [
+    "outlook",
+    "Dana at Brightline"
+   ],
+   "wf": "nda",
+   "skill": "reply",
+   "canned": "replyNet",
+   "act": "Draft a response",
+   "coach": "The contract says Net 30. You agreed early payment once this year.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 1,
+   "id": "w-nw",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "You asked for a corrected invoice on Friday. No reply for 4 days",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 1,
+   "id": "w-orb",
+   "g": "waiting",
+   "type": "compliance",
+   "title": "Orbis Print invoice",
+   "meta": "Over $50,000, so it’s with Rachel for approval",
+   "src": [
+    "coupa",
+    "approvals"
+   ],
+   "act": null,
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "in-lic",
+   "g": "needs",
+   "type": "license",
+   "title": "Brightline credit note",
+   "meta": "08:45. A new kind of work: no skill yet",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "lic",
+   "file": "license",
+   "act": "Start",
+   "coach": "People in Operations asked for a credit-note skill 6 times this week.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "in-bw",
+   "g": "needs",
+   "type": "markup",
+   "title": "Northwind statement, follow-up 2",
+   "meta": "09:02",
+   "src": [
+    "outlook",
+    "Northwind accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "fu-lark",
+   "g": "needs",
+   "type": "followup",
+   "title": "Brightline: “Could you pay this one on Net 15?”",
+   "meta": "Reply to your email, yesterday",
+   "src": [
+    "outlook",
+    "Dana at Brightline"
+   ],
+   "wf": "nda",
+   "skill": "reply",
+   "canned": "replyNet",
+   "act": "Draft a response",
+   "coach": "The contract says Net 30. You agreed early payment once this year.",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "in-kes",
+   "g": "needs",
+   "type": "nda",
+   "title": "Sable Office Supplies invoice",
+   "meta": "07:58. $2,310 against PO-22950",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "cond": "not_auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "w-nw",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "You asked for a corrected invoice on Friday. No reply for 5 days",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "rd-kes",
+   "g": "ready",
+   "type": "ready",
+   "title": "Sable Office Supplies invoice",
+   "meta": "Checked at 07:59 with Check a vendor invoice v1.5",
+   "result": "14 fine, 1 Amber",
+   "src": [
+    "tend",
+    "auto-run"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Review the check",
+   "cond": "auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 2,
+   "id": "w-corv",
+   "g": "waiting",
+   "type": "compliance",
+   "title": "Halyard Facilities invoice",
+   "meta": "With Treasury since this morning. Verifying the new bank details",
+   "src": [
+    "servicenow",
+    "Treasury ticket"
+   ],
+   "wf": "nda",
+   "act": "Open chat",
+   "chat": "corvane",
+   "cond": "skill_v5"
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
+   "id": "w-nw",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "You asked for a corrected invoice on Friday. No reply for 6 days",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
+   "id": "rd-kes",
+   "g": "ready",
+   "type": "ready",
+   "title": "Sable Office Supplies invoice",
+   "meta": "Checked at 07:59 with Check a vendor invoice v1.5",
+   "result": "14 fine, 1 Amber",
+   "src": [
+    "tend",
+    "auto-run"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Review the check",
+   "cond": "auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
+   "id": "rd-sab",
+   "g": "ready",
+   "type": "ready",
+   "title": "Orion Data invoice",
+   "meta": "Checked at 08:12. Passed every check",
+   "result": "Ready to approve",
+   "src": [
+    "tend",
+    "auto-run"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaClean",
+   "act": "Review the check",
+   "cond": "auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
+   "id": "cmp-corv",
+   "g": "needs",
+   "type": "compliance",
+   "title": "Treasury verified Halyard’s new bank account",
+   "meta": "09:40",
+   "src": [
+    "servicenow",
+    "Treasury ticket"
+   ],
+   "wf": "nda",
+   "skill": "reply",
+   "canned": "replyHalyard",
+   "act": "Email the vendor",
+   "cond": "skill_v5"
+  },
+  {
+   "persona": "mike",
+   "day": 0,
+   "id": "m-hal",
+   "g": "needs",
+   "type": "nda",
+   "title": "Quarry Systems invoice",
+   "meta": "08:10",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "coach": null,
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 0,
+   "id": "m-mk",
+   "g": "needs",
+   "type": "markup",
+   "title": "Quantis sent their monthly statement",
+   "meta": "09:15",
+   "src": [
+    "outlook",
+    "Quantis accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 0,
+   "id": "m-w",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 1,
+   "id": "m-hal",
+   "g": "needs",
+   "type": "nda",
+   "title": "Halden Systems invoice",
+   "meta": "08:10",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "coach": null,
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 1,
+   "id": "m-mk",
+   "g": "needs",
+   "type": "markup",
+   "title": "Quantis sent their monthly statement",
+   "meta": "09:15",
+   "src": [
+    "outlook",
+    "Quantis accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 1,
+   "id": "m-w",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 2,
+   "id": "m-hal",
+   "g": "needs",
+   "type": "nda",
+   "title": "Halden Systems invoice",
+   "meta": "08:10",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "coach": "Attach the timesheet: yesterday’s check couldn’t confirm the hours without it.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 2,
+   "id": "m-mk",
+   "g": "needs",
+   "type": "markup",
+   "title": "Quantis sent their monthly statement",
+   "meta": "09:15",
+   "src": [
+    "outlook",
+    "Quantis accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 2,
+   "id": "m-w",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 3,
+   "id": "m-hal",
+   "g": "needs",
+   "type": "nda",
+   "title": "Halden Systems invoice",
+   "meta": "08:10",
+   "src": [
+    "outlook",
+    "AP inbox"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "coach": "Attach the timesheet: yesterday’s check couldn’t confirm the hours without it.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 3,
+   "id": "m-mk",
+   "g": "needs",
+   "type": "markup",
+   "title": "Quantis sent their monthly statement",
+   "meta": "09:15",
+   "src": [
+    "outlook",
+    "Quantis accounts"
+   ],
+   "wf": "stmt",
+   "skill": "markup",
+   "act": "Match the statement",
+   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "cond": null
+  },
+  {
+   "persona": "mike",
+   "day": 3,
+   "id": "m-w",
+   "g": "waiting",
+   "type": "followup",
+   "title": "Pellucid Research invoice",
+   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "src": [
+    "outlook",
+    "sent to Ravi"
+   ],
+   "skill": "email",
+   "act": "Draft a nudge",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 0,
+   "id": "a-sum",
+   "g": "needs",
+   "type": "insight",
+   "title": "Summarize a document is being used for invoices",
+   "meta": "7 runs this week marked “wrong skill”",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "summarize-edit",
+   "act": "Sharpen its description",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 0,
+   "id": "a-lic",
+   "g": "needs",
+   "type": "insight",
+   "title": "Credit notes: 6 asks, no skill",
+   "meta": "4 people in Operations",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "newskill",
+   "act": "Fork a skill",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 0,
+   "id": "a-mk",
+   "g": "needs",
+   "type": "insight",
+   "title": "Vendor statements: 22% done with a skill in Operations",
+   "meta": "The skill exists; few people know it",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "picks",
+   "act": "Feature it for Operations",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 0,
+   "id": "a-stk",
+   "g": "waiting",
+   "type": "insight",
+   "title": "3 people tried once and didn’t return",
+   "meta": "Jordan, Ana, Ben",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "people",
+   "act": "See why",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 1,
+   "id": "a-sum",
+   "g": "needs",
+   "type": "insight",
+   "title": "Summarize a document is being used for invoices",
+   "meta": "7 runs this week marked “wrong skill”",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "summarize-edit",
+   "act": "Sharpen its description",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 1,
+   "id": "a-lic",
+   "g": "needs",
+   "type": "insight",
+   "title": "Credit notes: 6 asks, no skill",
+   "meta": "4 people in Operations",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "newskill",
+   "act": "Fork a skill",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 1,
+   "id": "a-mk",
+   "g": "needs",
+   "type": "insight",
+   "title": "Vendor statements: 22% done with a skill in Operations",
+   "meta": "The skill exists; few people know it",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "picks",
+   "act": "Feature it for Operations",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 1,
+   "id": "a-stk",
+   "g": "waiting",
+   "type": "insight",
+   "title": "3 people tried once and didn’t return",
+   "meta": "Jordan, Ana, Ben",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "people",
+   "act": "See why",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 2,
+   "id": "a-sum",
+   "g": "needs",
+   "type": "insight",
+   "title": "Summarize a document is being used for invoices",
+   "meta": "7 runs this week marked “wrong skill”",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "summarize-edit",
+   "act": "Sharpen its description",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 2,
+   "id": "a-lic",
+   "g": "needs",
+   "type": "insight",
+   "title": "Credit notes: 6 asks, no skill",
+   "meta": "4 people in Operations",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "newskill",
+   "act": "Fork a skill",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 2,
+   "id": "a-mk",
+   "g": "needs",
+   "type": "insight",
+   "title": "Vendor statements: 22% done with a skill in Operations",
+   "meta": "The skill exists; few people know it",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "picks",
+   "act": "Feature it for Operations",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 2,
+   "id": "a-stk",
+   "g": "waiting",
+   "type": "insight",
+   "title": "3 people tried once and didn’t return",
+   "meta": "Jordan, Ana, Ben",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "people",
+   "act": "See why",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 3,
+   "id": "a-sum",
+   "g": "needs",
+   "type": "insight",
+   "title": "Summarize a document is being used for invoices",
+   "meta": "7 runs this week marked “wrong skill”",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "summarize-edit",
+   "act": "Sharpen its description",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 3,
+   "id": "a-lic",
+   "g": "needs",
+   "type": "insight",
+   "title": "Credit notes: 6 asks, no skill",
+   "meta": "4 people in Operations",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "newskill",
+   "act": "Fork a skill",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 3,
+   "id": "a-mk",
+   "g": "needs",
+   "type": "insight",
+   "title": "Vendor statements: 22% done with a skill in Operations",
+   "meta": "The skill exists; few people know it",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "picks",
+   "act": "Feature it for Operations",
+   "cond": null
+  },
+  {
+   "persona": "alex",
+   "day": 3,
+   "id": "a-stk",
+   "g": "waiting",
+   "type": "insight",
+   "title": "3 people tried once and didn’t return",
+   "meta": "Jordan, Ana, Ben",
+   "src": [
+    "tend",
+    "adoption data"
+   ],
+   "go": "people",
+   "act": "See why",
+   "cond": null
+  }
+ ]
+}

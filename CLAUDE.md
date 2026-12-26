@@ -1,0 +1,40 @@
+# Tend: rules for building this repo
+
+Tend is a demo: workflows that get better every night. An operations analyst (Sarah) runs vendor-invoice workflows; skills do the steps; an overnight run proposes fixes that are replayed against accepted answers before they go live. All data is made up.
+
+## Read first, every session
+1. `docs/SPEC.md`: the build spec (stack, data model, runner, learning loops, milestones).
+2. `BACKLOG.md`: the ordered work list. Take the top unchecked item.
+3. `PROGRESS.md`: what the last session did and anything left open.
+4. `reference/prototype/`: the clickable prototype (`app.js`, `styles.css`). It is the visual and behavioural reference. Match its copy, layout and story.
+
+## Next.js 16 is not the Next.js you know
+- Read the guide in `node_modules/next/dist/docs/` before using an API you are unsure of.
+- `cacheComponents` is on. Data reads are request-time and must sit inside `<Suspense>`.
+- Before any database read in a server component, call `getSession()` or `requestDb()` from `src/lib/session.ts`. Both call `connection()` first, so Next never tries to prerender a DB read. Never call `getDb()` directly in a page.
+- Middleware is `src/proxy.ts` (the old `middleware` name is deprecated).
+- After a server action that changes what the page shows, call `refresh()` (from `next/cache`) or `revalidatePath`.
+
+## Database
+- Drizzle schema in `src/db/schema.ts`. After changing it: `npm run db:generate`, commit the new file in `drizzle/`.
+- Local and CI use PGlite (in-process Postgres, set up and seeded on first request). Production uses Neon (`DATABASE_URL`); `scripts/db-setup.ts` migrates and seeds during `npm run build`.
+- Seed data comes from `src/db/seed-data.json`, extracted from the prototype by `npm run seed:extract`. Change story data in the prototype first, then re-extract, so the two never drift.
+- Reset (sidebar) truncates and reseeds.
+
+## Models
+- `LLM_MODE=mock` (tests, CI, local default) uses `MockLanguageModelV4` fixtures. `LLM_MODE=live` uses Anthropic: `claude-sonnet-5-5` for skill steps, `claude-haiku-5-5` for sorting, scrubbing and judging.
+- Never call a live model from tests. Never put keys in the repo.
+
+## Before you push
+- `npm run typecheck && npm run lint && npm test`
+- `npm run build && npm run e2e` (in the Claude build workspace set `PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, because the preinstalled browser is older than this Playwright).
+- The e2e story test is the main signal. Extend it with every user-facing change.
+
+## Branches and PRs
+- One backlog item (or a small group) per branch: `m<milestone>-<short-name>`. Open a PR to `main` with what changed, how it was tested, and screenshots for UI.
+- Vercel builds a preview for every PR. Live-model checks happen there.
+- Update `PROGRESS.md` and tick `BACKLOG.md` in the same PR.
+- Stop and ask (write it in PROGRESS.md under "Needs Manish") when an item needs a product decision, an account or a secret.
+
+## Writing in the UI
+Plain, specific, sentence case. Name things by what the user sees. Buttons say exactly what happens. No exclamation marks.

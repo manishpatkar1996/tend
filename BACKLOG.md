@@ -1,0 +1,60 @@
+# Backlog
+
+Work top to bottom. Each milestone ends with its "done when" passing. See `docs/SPEC.md` section 13.
+
+## M0: Scaffold, CI, database, seed, design tokens
+- [x] Next.js 16 app, prototype stylesheet and icons, fonts
+- [x] Drizzle schema, first migration, PGlite locally, Neon in production (build-time migrate and seed)
+- [x] Seed extracted from the prototype (personas, skills, workflows, documents, tasks, past runs, proposals)
+- [x] App shell: sidebar, persona switcher, demo day, Reset
+- [x] Demo password gate (`DEMO_PASSWORD`)
+- [x] Home reading tasks and Things to improve from the database
+- [x] Unit tests (seed) and e2e smoke (gate, Home, persona switch, workflows list)
+- [x] GitHub Actions CI
+- [ ] First green Vercel deploy (needs Neon connected in Vercel)
+
+## M1: Read-only pages from seed
+- [ ] Home: full task rows (source, workflow, skill, coach), auto-run question, This week with AI (north star, tiles, peers, next skill)
+- [ ] Workflows list: suggested workflows box, workflow cards with health badge and step chain, Skills library tab, Suggested skills tab
+- [ ] Workflow detail: health band, How it works flow (read mode), Needs attention, recent runs (expandable), preferences, rules
+- [ ] Skill page: summary, good at / not for / try saying, what it learned timeline, health, preferences, instructions tab (SKILL.md), examples tab
+- [ ] Your twin: what it knows, access, activity
+- [ ] Adoption dashboard for Alex (overview, funnel, quality, people)
+- [ ] e2e: each page renders its key content for Sarah, Mike and Alex
+
+## M2: Runner and chat with the mock model
+- [ ] `src/lib/runner`: advance one step per call, gates, needs_input, idempotent run_steps, events (port from `docs/spike/spike.mjs`)
+- [ ] Skill executor: SKILL.md + workflow prefs + twin facts as instructions; findings schema; quote check
+- [ ] Model provider switch (`LLM_MODE`), mock fixtures per document
+- [ ] Chat: empty state, + and @ menus (workflows first, then skills), task opens a chat with the workflow
+- [ ] Workflow run in chat: inputs check card, two-question form, review table (status menu, flag, quotes open the document panel), progress header
+- [ ] Accept → wrap-up card (rules: skill gap, missing context, tonight, keeper) → Email the vendor draft
+- [ ] Canned single-skill chats (statement match, payment lookup, nudge) via mock fixtures
+- [ ] e2e: Brightline run end to end
+
+## M3: Real model, quote check, update skill with replay
+- [ ] Anthropic provider (`claude-sonnet-5-5`, `claude-haiku-5-5`), token and cost logging per step
+- [ ] Update the skill: Haiku drafts the rule, replay keepers, apply as new version, undo
+- [ ] Save missing context to the twin or workflow inputs
+- [ ] Live eval script: 5 invoices with expected findings; results written to events; run on a preview
+- [ ] e2e (mock): Halyard run with edit, flag, update skill, missing input
+
+## M4: Things to improve, overnight job, demo clock
+- [ ] `/api/night` (cron, `CRON_SECRET`) and Run overnight button with the overlay
+- [ ] Night job: scrub, sort into buckets, draft skill changes, replay, write proposals; learned preferences; tips for others
+- [ ] Accept and reject proposals on Home and the workflow page; v1.5 accept re-runs Halyard and routes to Treasury
+- [ ] Day advance changes Home; Mike's updates
+- [ ] e2e: Monday to Wednesday
+
+## M5: Onboarding, create workflow, step form, fork, auto-run
+- [ ] Onboarding (connect, your work, skills for each step, how it works)
+- [ ] Workflow editing: flow edit mode, step form (add, edit, move, remove), preferences, workflow proposals
+- [ ] Create workflow (blank and from a suggested workflow)
+- [ ] Credit note: wrong skill, fork into Check a credit note
+- [ ] Auto-run offer and Ready for you items
+- [ ] e2e: full Monday to Thursday story (port `docs/spike` and the prototype walkthrough)
+
+## M6: Polish, live eval, video
+- [ ] Mobile pass, empty and error states, loading states
+- [ ] Live eval recorded on production; findings quality notes in PROGRESS.md
+- [ ] Video script and a demo reset link

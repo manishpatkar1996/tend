@@ -1,0 +1,30 @@
+import Link from 'next/link';
+import { getSession, DAYS } from '@/lib/session';
+import { recentChats } from '@/lib/queries';
+import { Icon } from './icon';
+import { PersonaSwitch, ResetButton, SideFrame } from './shell-client';
+
+export async function AppShell({ children }: { children: React.ReactNode }) {
+  const s = await getSession();
+  const chats = await recentChats(s.db, s.personaId);
+  const side = (
+    <>
+      <div className="brand"><Icon name="leaf" /> Tend</div>
+      <Link className="newchat" href="/chat"><Icon name="plus" /> New chat</Link>
+      <Link className="nav" href="/"><Icon name="home" /> Home</Link>
+      <Link className="nav" href="/workflows"><Icon name="flow" /> Workflows</Link>
+      <Link className="nav" href="/twin"><Icon name="mem" /> Your twin</Link>
+      {s.personaId === 'alex' && <Link className="nav" href="/adoption"><Icon name="chart" /> Adoption</Link>}
+      <div className="sideh">Recent chats</div>
+      {chats.length ? chats.map((c) => <Link key={c.id} className="recent" href={`/chat/${c.id}`}>{c.title}</Link>) : <p className="demo" style={{ padding: '4px 10px' }}>No chats yet</p>}
+      <div className="sidefoot">
+        <PersonaSwitch current={s.personaId} personas={s.personas.map((p) => ({ id: p.id, first: p.first, initials: p.initials }))} />
+        <div className="story">
+          <div className="row"><span>Demo day: <b>{DAYS[s.day]}</b></span><ResetButton /></div>
+          <p className="demo" style={{ marginTop: 6 }}>Run overnight arrives in M4.</p>
+        </div>
+      </div>
+    </>
+  );
+  return <SideFrame side={side}>{children}</SideFrame>;
+}

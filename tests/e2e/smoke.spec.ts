@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+
+test('password gate, then Sarah sees Monday on Home', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Password').fill('wrong');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByText('That password isn’t right.')).toBeVisible();
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
+  await expect(page.getByText('Brightline Consulting invoice')).toBeVisible();
+  await expect(page.locator('[data-task="in-lark"]').getByText('Vendor invoices')).toBeVisible();
+  await expect(page.getByText('Things to improve')).toBeVisible();
+});
+
+test('switching persona shows Mike\u2019s work', async ({ page, context }) => {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await page.getByRole('button', { name: /Mike/ }).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await expect(page.getByText('Quarry Systems invoice')).toBeVisible();
+  await page.getByRole('button', { name: /Sarah/ }).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
+  void context;
+});
+
+test('workflows page lists the seeded workflows', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await page.getByRole('link', { name: 'Workflows' }).first().click();
+  await expect(page.getByText('Gather the inputs → Check the invoice')).toBeVisible();
+});
