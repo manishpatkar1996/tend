@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath, refresh } from 'next/cache';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, proposals, workflowPrefs, twinFacts, skills } from '@/db/schema';
+import { demoState, proposals, workflowPrefs, twinFacts, skills, twins } from '@/db/schema';
 import { resetDemo } from '@/db/seed';
 import { PERSONAS, getPersonaId } from '@/lib/session';
 import { AUTH_COOKIE, passwordToken } from '@/lib/auth';
@@ -59,13 +59,13 @@ export async function deleteWorkflowPref(id: number) {
   refresh();
 }
 
-export async function confirmSkillPref(id: number) {
+export async function confirmFact(id: number) {
   const db = await getDb();
   await db.update(twinFacts).set({ status: 'ok', source: 'Confirmed by you' }).where(and(eq(twinFacts.id, id), eq(twinFacts.personaId, await getPersonaId())));
   refresh();
 }
 
-export async function forgetSkillPref(id: number) {
+export async function forgetFact(id: number) {
   const db = await getDb();
   await db.delete(twinFacts).where(and(eq(twinFacts.id, id), eq(twinFacts.personaId, await getPersonaId())));
   refresh();
@@ -75,5 +75,23 @@ export async function forgetSkillPref(id: number) {
 export async function setSkillApproval(id: string, on: boolean) {
   const db = await getDb();
   await db.update(skills).set({ approvalRequired: on }).where(eq(skills.id, id));
+  refresh();
+}
+
+export async function clearRightNow() {
+  const db = await getDb();
+  await db.delete(twinFacts).where(and(eq(twinFacts.personaId, await getPersonaId()), eq(twinFacts.section, 'right_now')));
+  refresh();
+}
+
+const ACCESS_KEYS = ['outlook', 'teams', 'sharepoint', 'coupa', 'erp', 'cal'];
+/** Turn one of the twin's read-only connections on or off. */
+export async function setAccess(key: string, on: boolean) {
+  if (!ACCESS_KEYS.includes(key)) return;
+  const db = await getDb();
+  const personaId = await getPersonaId();
+  const [tw] = await db.select().from(twins).where(eq(twins.personaId, personaId));
+  if (!tw) return;
+  await db.update(twins).set({ access: { ...tw.access, [key]: on } }).where(eq(twins.personaId, personaId));
   refresh();
 }

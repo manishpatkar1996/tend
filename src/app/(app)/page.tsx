@@ -12,7 +12,7 @@ const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license
 // Made-up team figures for Alex: [skill, people with auto-run on, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Check a vendor invoice', 9, 14], ['Email the vendor', 3, 11], ['Match a vendor statement', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
-const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption', people: '/adoption?tab=people' };
+const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
 const taskHref = (it: { id: string; go: string | null }) => (it.go && GO[it.go]) || `/chat?task=${it.id}`;
 const GROUPS: [string, string][] = [['needs', 'Needs you'], ['ready', 'Ready for you'], ['waiting', 'Waiting on others']];
 
