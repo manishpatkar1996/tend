@@ -12,5 +12,13 @@
 ## Next
 - M1 per BACKLOG.md.
 
+## 2026-12-26: health check
+- `GET /api/health` (public, outside the password gate) reports `database: neon|pglite` and seeded counts. PR #1.
+- Preview and team URLs are behind Vercel deployment protection, so the loop can't open them; it uses GitHub commit statuses for deploy results.
+
+## Production
+- Production URL: (not known yet; add it here). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
+
 ## Needs Manish
-- Connect Neon in the Vercel project (Storage → Neon) so production has `DATABASE_URL`.
+- Neon shows "Outdated Secrets" on the `tend` connection in Vercel: update the secrets, then redeploy.
+- Add the production domain (Vercel → tend → Domains) under Production above.
