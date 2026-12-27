@@ -30,14 +30,14 @@ Browser (Next.js pages, React)
 
 | Call | Tools | What the code puts in the prompt | Output |
 |---|---|---|---|
-| Check a vendor invoice (skill step) | None | Invoice lines (numbered), the purchase order record, the vendor record, which inputs are missing, the 15 check ids; for an uploaded PDF, the PDF itself too | Structured: findings `{check, name, status, note, line, quote}` |
-| Email the vendor (skill step) | None | The findings that aren't Fine (with the person's edits), the vendor | Structured: `{to, subject, body}` |
-| Chat reply (free text) | `src/lib/ai/tools.ts`. Read-only lookups: `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`. Memory: `remember`, `recall`, `forget` (Mem0). Web, live only: Anthropic `webSearch` (max 3) and `webFetch` (max 3, only links already in the chat). Up to 6 steps | The chat turned into text, plus the document lines (and the PDF, for an upload) | Plain text, plus web sources and memory changes shown under it |
-| Read an upload (live only) | None | The first 60 lines of an uploaded PDF | `{kind, vendor, po, vendorKind}` from Haiku; heuristics in mock mode |
+| Match and explain cash breaks (skill step) | None | Statement lines (numbered), the ledger account record, the counterparty with its settlement instructions, which inputs are missing, the 12 check ids; for an uploaded PDF, the PDF itself too | Structured: findings `{check, name, status, note, line, quote}` |
+| Draft a custodian query (skill step) | None | The lines that aren't matched (with the person's edits), the custodian | Structured: `{to, subject, body}` |
+| Chat reply (free text) | `src/lib/ai/tools.ts`. Read-only lookups: `lookupLedgerAccount`, `lookupCounterparty`, `lookupSettlement`, `recentRuns`, `readSkill`. Memory: `remember`, `recall`, `forget` (Mem0). Web, live only: Anthropic `webSearch` (max 3) and `webFetch` (max 3, only links already in the chat). Up to 6 steps | The chat turned into text, plus the document lines (and the PDF, for an upload) | Plain text, plus web sources and memory changes shown under it |
+| Read an upload (live only) | None | The first 60 lines of an uploaded PDF | `{kind, vendor (the issuer), po (the account), vendorKind}` from Haiku; heuristics in mock mode |
 | Unknown "Only when" (live only) | None | The condition and the run state | `{run, why}` from Haiku, logged as `condition_model` |
 | Update the skill: draft the rule | None | The correction and a suggested wording | `{rule}` from Haiku |
 
-Skill steps get their records in the prompt (one call per step, comparable answers for replay), so they have no web access. Chat gets tools because its questions are open-ended ("has Kestrel been paid?", "is this vendor real?"). The only tools that change anything are `remember` and `forget`, which change the person's own memories; nothing can send, approve or pay. See `docs/TOOLS.md`.
+Skill steps get their records in the prompt (one call per step, comparable answers for replay), so they have no web access. Chat gets tools because its questions are open-ended ("did the Halden FX trade settle?", "is this bank real?"). The only tools that change anything are `remember` and `forget`, which change the person's own memories; nothing can send, approve or pay. See `docs/TOOLS.md`.
 
 **Uploaded PDFs** (`src/lib/documents/upload.ts`): + > Upload a PDF (up to 4 MB, 20 pages, selectable text). The text is extracted with `unpdf` into numbered lines (`Page n`), so checks quote lines and the quote check still works; the file is kept (`documents.file_data`, base64) and sent to Claude with the text. Uploads belong to the person who uploaded them (`documents.persona_id`) and are offered in their composer only. Mock mode reads the PDF but returns placeholder findings.
 
@@ -46,11 +46,11 @@ Skill steps get their records in the prompt (one call per step, comparable answe
 ### Skill steps (`src/lib/skills/executor.ts`)
 `instructionsFor(skillContext(...))` builds the system prompt from four parts, in order:
 1. **The skill's live SKILL.md** (`skill_versions.body` at `skills.live_version`). This is the part that improves: a new version is a new row, tested against keepers before it goes live.
-2. **This person's preferences for this workflow** (`workflow_prefs`), e.g. "Pay on the contract's terms, not the invoice's".
+2. **This person's preferences for this workflow** (`workflow_prefs`), e.g. "Call a break timing only if it clears within 2 business days".
 3. **Twin facts** (`twin_facts`: sections `work`, `everywhere`, and `skill` rows for this skill), e.g. "Never approve a payment on my behalf".
 4. **Limits**: read-only; quote exactly or set quote to null.
 
-The user message carries the document, the PO and vendor records and the missing inputs. After the call, a **quote check** compares every quote with the line it cites; a miss is shown as "not found on that line".
+The user message carries the statement, the ledger account and counterparty records and the missing inputs. After the call, a **quote check** compares every quote with the line it cites; a miss is shown as "not found on that line".
 
 ### Chat replies (`src/lib/chat/reply.ts`, prompt in `src/lib/ai/prompts.ts`)
 - **System prompt**: who the person is, their twin facts (all sections except per-skill ones), their workflows and skills, today's demo day, what Tend does and never does, how to write.
@@ -71,7 +71,7 @@ The user message carries the document, the PO and vendor records and the missing
 - `advance()` runs exactly one step and saves its result and the run state to `run_steps` (unique per run and position). Calling it again for a finished step returns the saved result, so retries are safe.
 - **Gather the inputs** checks the workflow's inputs. A missing required one stops the run (`needs_input`); Sarah has Coupa off, so the PO is asked for and the form's answer resumes the run. A missing optional one (the Halyard callout log) is noted and the run carries on.
 - **Only when** conditions: known ones are decided in code (something not Fine, bank details changed, amount over N); anything else would go to a Haiku yes/no (not wired yet: those steps run).
-- **Gates**: `you` steps pause for review; skill steps with a gate pause for an OK on their output (the vendor email). Steps done outside Tend (approve in Coupa) are handed off, not waited on.
+- **Gates**: `you` steps pause for review; skill steps with a gate pause for an OK on their output (the custodian query). Steps done outside Tend (clear the breaks in the ledger) are handed off, not waited on.
 - `resume()` takes the decision: edits and flags become `signals`, Accept saves a **keeper** (the accepted findings) for replay later.
 
 ## Tracing and cost
@@ -87,11 +87,11 @@ The user message carries the document, the PO and vendor records and the missing
 | "Always ask for timesheets first" saves a twin fact | Built |
 | Update the skill: Haiku drafts the rule, replay keepers (pinned all, others 95%), apply or hold, undo | Built (`src/lib/skills/update.ts`) |
 | Missing context to the workflow: make the callout log a required input | Built |
-| Live eval: 6 invoices with known answers, match rate, quote failures, latency, cost | Built (`scripts/live-eval.ts`, manual GitHub Action "Live eval") |
+| Live eval: 6 statements with known answers, match rate, quote failures, latency, cost | Built (`scripts/live-eval.ts`, manual GitHub Action "Live eval") |
 | Overnight: scrub signals, sort, draft changes, replay, proposals on Home | Built (`src/lib/night`): Run overnight button; `/api/night` with CRON_SECRET |
 
 ## Data model (main tables, `src/db/schema.ts`)
-personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers · workflows, workflow_steps, workflow_prefs · documents, purchase_orders, vendors · tasks, started_tasks · runs, run_steps, findings, events · chats, chat_messages · signals, proposals, nights · demo_state (day, auto-run).
+personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers · workflows, workflow_steps, workflow_prefs · documents, purchase_orders (holds the fund ledger's cash accounts since v2), vendors (counterparties and their settlement instructions) · tasks, started_tasks · runs, run_steps, findings, events · chats, chat_messages · signals, proposals, nights · demo_state (day, auto-run).
 
 ## Environments
 | | Database | Models | Where |

@@ -16,7 +16,7 @@ async function ctx() {
 export async function openTaskAction(taskId: string) {
   const { db, personaId, day } = await ctx();
   const id = await chat.openTask(db, personaId, day, taskId);
-  if (!id) return 'Not part of the sample story. The Brightline invoice, Halyard invoice and credit note run end to end.';
+  if (!id) return 'Not part of the sample story. The Northbridge and Halden statements and the corporate action run end to end.';
   revalidatePath('/', 'layout'); // the sidebar's recent chats
   redirect(`/chat/${id}`);
 }

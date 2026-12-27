@@ -15,7 +15,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     .filter((v) => DAYS.includes(v.whenLabel ?? ''))
     .sort((a, b) => b.version - a.version)
     .map((v) => ({ skill: name[v.skillId], sid: v.skillId, v: v.version, change: v.change, source: v.source, undone: v.status === 'undone' }))
-    .concat([{ skill: 'Explain a cash break', sid: 'cashbreak', v: 5, change: 'FX tolerance 5 bps', source: 'Overnight, from 4 people\u2019s edits', undone: false }]);
+    .concat([{ skill: 'Review aged breaks', sid: 'cashbreak', v: 5, change: 'Groups breaks by custodian', source: 'Learned from 4 people\u2019s edits', undone: false }]);
   return <AdoptionView initialTab={tab} log={log} helped={helped} skills={skillRows} picks={state?.picks ?? {}} />;
 }
 

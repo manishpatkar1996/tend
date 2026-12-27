@@ -5,8 +5,8 @@ import { Icon } from './icon';
 
 type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; steps: { name: string; kind: string; skill: string | null }[] };
 const STEPS = ['Connect', 'Your work', 'Skills for each step', 'How it works'];
-const SOURCES: [string, string, string][] = [['mail', 'Email', 'Outlook and the AP inbox. Senders, subjects and attachments'], ['chat', 'Chats', 'Teams. Questions colleagues ask you'], ['file', 'Documents', 'SharePoint. Invoices, contracts and statements you opened'], ['cal', 'Calendar', 'Recurring meetings and month-end close']];
-const SCAN: [string, string][] = [['286 emails', 'from 52 senders, 104 with invoices attached'], ['41 chat threads', 'in Teams'], ['118 documents', 'invoices, contracts and statements'], ['6 workflows found', 'work you do again and again']];
+const SOURCES: [string, string, string][] = [['mail', 'Email', 'Outlook and the custodian statements inbox. Senders, subjects and attachments'], ['chat', 'Chats', 'Teams. Questions colleagues ask you'], ['file', 'Documents', 'SharePoint. Statements, procedures and break reports you opened'], ['cal', 'Calendar', 'Recurring meetings and month-end close']];
+const SCAN: [string, string][] = [['286 emails', 'from 38 senders, 96 with statements attached'], ['41 chat threads', 'in Teams'], ['118 documents', 'statements, procedures and break reports'], ['6 workflows found', 'work you do again and again']];
 
 /** First run: connect, see the work Tend found, the skills for each step, and three habits. */
 export function Onboarding({ first, workflows }: { first: string; workflows: Wf[] }) {
@@ -45,7 +45,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
           {workflows.map((w) => <label className="lrow" key={w.id} style={{ cursor: 'pointer' }}><input type="checkbox" checked={keep[w.id] !== false} onChange={() => setKeep({ ...keep, [w.id]: keep[w.id] === false })} /><span className="t"><b>{w.name}</b>{w.isNew && <> <span className="pill">New this month</span></>}<br /><small>{w.evidence}</small></span><span className="desc">{w.per}</span></label>)}
           {added.map((a) => <div className="lrow" key={a}><input type="checkbox" checked readOnly /><span className="t"><b>{a}</b><br /><small>Added by you. Tend will learn its steps as you work</small></span><span className="desc">Added by you</span></div>)}
         </div>
-        <div className="agentedit"><input placeholder="Something missing? e.g. vendor setup and bank detail changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" onClick={() => { if (extra.trim()) { setAdded([...added, extra.trim()]); setExtra(''); } }}>Add</button></div>
+        <div className="agentedit"><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" onClick={() => { if (extra.trim()) { setAdded([...added, extra.trim()]); setExtra(''); } }}>Add</button></div>
         <div style={{ marginTop: 18 }}><button className="btn pri" onClick={() => setStep(3)}>That&rsquo;s my work</button></div>
       </div>}
       {step === 3 && <div>
@@ -59,7 +59,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
         <h1 className="hello">How to work with it</h1>
         <p className="sub">Three habits. That&rsquo;s all.</p>
         <div className="cards" style={{ marginTop: 20 }}>
-          {([['file', 'Start from your work', 'New invoices and questions show up on Home with the right workflow picked. In any chat, press + or type @ to run a workflow or use one skill.'], ['flag', 'Correct it in place', 'Change a status or flag a finding. When you accept, Tend suggests the fix: update the skill, or note what was missing.'], ['moon', 'Let it learn overnight', 'Each night Tend reads the day\u2019s corrections and suggests fixes in Things to improve. Nothing changes until you accept.']] as const).map(([ic, t, d]) => <div className="panel" key={t}><Icon name={ic} /><h3 style={{ margin: '6px 0' }}>{t}</h3><p className="desc">{d}</p></div>)}
+          {([['file', 'Start from your work', 'New statements and questions show up on Home with the right workflow picked. In any chat, press + or type @ to run a workflow or use one skill.'], ['flag', 'Correct it in place', 'Change a status or flag a line. When you accept, Tend suggests the fix: update the skill, or note what was missing.'], ['moon', 'Let it learn overnight', 'Each night Tend reads the day\u2019s corrections and suggests fixes in Things to improve. Nothing changes until you accept.']] as const).map(([ic, t, d]) => <div className="panel" key={t}><Icon name={ic} /><h3 style={{ margin: '6px 0' }}>{t}</h3><p className="desc">{d}</p></div>)}
         </div>
         <div style={{ marginTop: 18 }}><button className="btn pri" disabled={pending} onClick={() => start(() => finishOnboarding({ notMine: workflows.filter((w) => keep[w.id] === false).map((w) => w.id), added }))}>{pending ? 'Setting up\u2026' : 'Go to Home'}</button></div>
       </div>}

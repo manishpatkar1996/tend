@@ -1,6 +1,6 @@
 // The skill executor: runs one skill step of a workflow run with the AI SDK.
 // Instructions = the skill's live SKILL.md + the workflow's preferences + the person's twin facts.
-// Findings skills get a quote check: every quote must appear on the invoice line it cites.
+// Findings skills get a quote check: every quote must appear on the statement line it cites.
 import { and, eq, inArray } from 'drizzle-orm';
 import { generateText, Output, type LanguageModel } from 'ai';
 import { z } from 'zod';
@@ -13,11 +13,11 @@ import { memory, safely } from '@/lib/ai/memory';
 
 export const FindingsSchema = z.object({
   findings: z.array(z.object({
-    check: z.string().describe('Short id of the check, e.g. terms'),
-    name: z.string().describe('The check as the person reads it, e.g. Payment terms'),
+    check: z.string().describe('Short id of the check, e.g. fx'),
+    name: z.string().describe('The check as the person reads it, e.g. FX settlements'),
     status: z.enum(['fine', 'amber', 'red', 'escalate', 'couldnt']),
     note: z.string().describe('One plain sentence: what you found and what to do'),
-    line: z.number().nullable().describe('The invoice line number the quote comes from'),
+    line: z.number().nullable().describe('The statement line number the quote comes from'),
     quote: z.string().nullable().describe('Exact words from that line, copied character for character'),
   })),
 });
@@ -86,8 +86,8 @@ export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; cont
     o.skillId === 'nda' ? `Check ids: ${NDA_CHECKS.map(([id]) => id).join(', ')}.` : '',
     `# ${doc.title} (${doc.fileName})`,
     ...doc.lines.map(([n, h, text]) => `Line ${n}. ${h}: ${text}`),
-    po ? `# Purchase order\n${JSON.stringify(po)}` : '# Purchase order\nNot available: mark checks that need it as couldnt.',
-    vendor ? `# Vendor record\n${JSON.stringify(vendor)}` : '',
+    po ? `# Cash ledger account\n${JSON.stringify(po)}` : '# Cash ledger account\nNot available: mark checks that need the ledger as couldnt.',
+    vendor ? `# Counterparty and settlement instructions on file\n${JSON.stringify(vendor)}` : '',
     missing.length ? `# Not attached\n${missing.join(', ')}. Mark the checks that need these as couldnt or amber, and say so.` : '',
   ].filter(Boolean).join('\n');
   const live = o.live ?? (llmMode() === 'live' && !o.model);
@@ -109,7 +109,7 @@ export function uploadFixture(doc: Doc): Finding[] {
   const [n, , first] = doc.lines[0] ?? [1, '', ''];
   return [
     { check: 'read', name: 'Read the PDF', status: 'fine', note: `Read ${doc.lines.length} lines across ${pages} page${pages === 1 ? '' : 's'}`, line: n, quote: first.slice(0, 60) || null },
-    { check: 'po', name: 'Purchase order', status: doc.po ? 'fine' : 'amber', note: doc.po ? `The invoice quotes ${doc.po}` : 'No purchase order number on the invoice', line: null, quote: null },
+    { check: 'account', name: 'Ledger account', status: doc.po ? 'fine' : 'amber', note: doc.po ? `The statement is for ${doc.po}` : 'No account named on the statement', line: null, quote: null },
     { check: 'live', name: 'The other checks', status: 'couldnt', note: 'This demo is in mock mode, which reads uploaded PDFs but doesn\u2019t check them. With the live model, every check runs on them', line: null, quote: null },
   ];
 }
@@ -132,11 +132,11 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
     return { kind: 'findings', findings: r.findings, version: c.version, usage: r.usage };
   }
 
-  // Draft skills (Email the vendor): write from the findings that aren't fine.
+  // Draft skills (Draft a custodian query): write from the findings that aren't fine.
   const issues = (ctx.state.findings ?? []).filter((f) => (f.editedTo ?? f.status) !== 'fine');
   const prompt = [
-    `Write an email to ${doc?.who ?? 'the vendor'} about ${doc ? doc.title : 'this document'}. Draft only: it will not be sent.`,
-    issues.length ? `# Issues to raise\n${issues.map((f) => `- ${f.name ?? f.check} (${f.editedTo ?? f.status}): ${f.note}${f.quote ? ` [line ${f.line}: "${f.quote}"]` : ''}`).join('\n')}` : '# No issues: write a short confirmation.',
+    `Write a query to ${doc?.who ?? 'the custodian'} about ${doc ? doc.title : 'this statement'}. Draft only: it will not be sent.`,
+    issues.length ? `# Breaks to raise\n${issues.map((f) => `- ${f.name ?? f.check} (${f.editedTo ?? f.status}): ${f.note}${f.quote ? ` [line ${f.line}: "${f.quote}"]` : ''}`).join('\n')}` : '# No open breaks: write a short confirmation.',
   ].join('\n');
   const fixture: Draft = draftFixture({ id: doc?.id ?? 'larkspur', who: doc?.who ?? '' }, wantsShort(c));
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify(fixture)));
@@ -144,7 +144,7 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
   return { kind: 'draft', draft: res.output, version: c.version, usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
 }
 
-/** Which of the workflow's inputs are present. The demo's connectors are fixtures: Coupa only if the twin has access. */
+/** Which of the workflow's inputs are present. The demo's connectors are fixtures: the fund ledger only if the person gave access. */
 export async function gatherInputs(ctx: RunContext): Promise<Record<string, boolean>> {
   const { db, run, workflow } = ctx;
   const [twin] = await db.select().from(t.twins).where(eq(t.twins.personaId, run.personaId));
@@ -152,9 +152,9 @@ export async function gatherInputs(ctx: RunContext): Promise<Record<string, bool
   const found: Record<string, boolean> = {};
   for (const i of workflow.inputs) {
     const n = i.name.toLowerCase();
-    if (/invoice|credit note|statement/.test(n) && !/original/.test(n)) found[i.name] = !!doc;
-    else if (/purchase order/.test(n)) found[i.name] = !!twin?.access?.coupa;
-    else if (/timesheet|callout|delivery note/.test(n)) found[i.name] = !!doc && doc.couldnt.length === 0;
+    if (/eur statement/.test(n)) found[i.name] = !!doc && doc.couldnt.length === 0;
+    else if (/statement|notice|position file/.test(n)) found[i.name] = !!doc;
+    else if (/ledger/.test(n)) found[i.name] = !!twin?.access?.coupa;
     else found[i.name] = true;
   }
   return found;

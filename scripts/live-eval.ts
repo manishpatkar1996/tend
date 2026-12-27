@@ -1,4 +1,4 @@
-// Live eval: run Check a vendor invoice with the real model on invoices whose answers are known, and report how
+// Live eval: run Match and explain cash breaks with the real model on statements whose answers are known, and report how
 // many checks match, quote failures, latency and cost. Needs ANTHROPIC_API_KEY. Run: npx tsx scripts/live-eval.ts
 // In CI: the "Live eval" GitHub Action (manual), with the key as a repository secret.
 import fs from 'node:fs';
@@ -40,9 +40,9 @@ async function main() {
   const total = rows.reduce((n, r) => n + r.checks, 0);
   const match = rows.reduce((n, r) => n + r.match, 0);
   const md = [
-    `# Live eval: Check a vendor invoice v1.3 on ${MODEL_IDS.skill}`, '',
+    `# Live eval: Match and explain cash breaks v1.3 on ${MODEL_IDS.skill}`, '',
     `${match} of ${total} checks match (${Math.round((match / total) * 100)}%). Quote failures: ${rows.reduce((n, r) => n + r.quoteFail, 0)}. Total cost ${money(rows.reduce((n, r) => n + r.cost, 0))}. Median latency ${rows.map((r) => r.ms).sort((a, b) => a - b)[Math.floor(rows.length / 2)]} ms.`, '',
-    '| Invoice | Checks matching | Quote failures | Latency | Cost | Misses |', '|---|---|---|---|---|---|',
+    '| Statement | Checks matching | Quote failures | Latency | Cost | Misses |', '|---|---|---|---|---|---|',
     ...rows.map((r) => `| ${r.doc} | ${r.match}/${r.checks} | ${r.quoteFail} | ${r.ms} ms | ${money(r.cost)} | ${r.misses.join('; ') || 'none'} |`),
   ].join('\n');
   const dir = path.join(process.cwd(), 'eval-results');

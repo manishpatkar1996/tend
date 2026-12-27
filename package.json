@@ -10,8 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "db:generate": "drizzle-kit generate",
-    "seed:extract": "node scripts/extract-seed.mjs reference/prototype/app.js src/db/seed-data.json"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.128",

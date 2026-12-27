@@ -9,7 +9,7 @@ import { proposals } from '@/db/schema';
 import seedData from '@/db/seed-data.json';
 import { WorkflowsView, type WfCardData, type SkillRowData, type SuggestedWfData } from '@/components/workflows-client';
 
-const SRC_NAME: Record<string, string> = { outlook: 'Outlook', teams: 'Teams', servicenow: 'ServiceNow', coupa: 'Coupa', cal: 'Calendar', tend: 'Tend', sharepoint: 'SharePoint', erp: 'ERP payments' };
+const SRC_NAME: Record<string, string> = { outlook: 'Outlook', teams: 'Teams', servicenow: 'ServiceNow', coupa: 'Fund ledger', cal: 'Calendar', tend: 'Tend', sharepoint: 'SharePoint', erp: 'Settlements' };
 const RECO: Record<string, string> = (seedData as any).reco;
 
 async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -57,7 +57,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     accept: k.stats.accept,
     trend: k.stats.trend ?? '',
     learned: k.learnedThisWeek,
-    myRuns: k.id === 'nda' ? 2 + week.invoiceRuns : 3,
+    myRuns: k.id === 'nda' ? 2 + week.statementRuns : 3,
   }));
 
   const recs = ['markup', 'clause', 'quotes'].filter((id) => !mine.includes(id) && byId[id]).map((id) => ({ id, name: byId[id].name, note: `${RECO[id]}. ${byId[id].description}` }));

@@ -119,7 +119,7 @@ export const workflowPrefs = pgTable('workflow_prefs', {
 // Work items
 export const documents = pgTable('documents', {
   id: text('id').primaryKey(),
-  kind: text('kind').notNull(), // invoice | credit_note | statement
+  kind: text('kind').notNull(), // statement | corporate_action
   fileName: text('file_name').notNull(),
   who: text('who').notNull(),
   vendorKind: text('vendor_kind'),

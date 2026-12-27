@@ -5,8 +5,8 @@ export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu'];
 
 /** What a person did this week, from the runs table. */
 export type Week = {
-  /** Invoice workflow runs this week (not the credit note). */
-  invoiceRuns: number;
+  /** Daily cash breaks runs this week (not the corporate action). */
+  statementRuns: number;
   /** Single-skill runs this week, by skill id. */
   skillRuns: Record<string, number>;
 };
@@ -17,16 +17,16 @@ export type SkillStatusKind = 'auto' | 'out' | 'new' | 'used';
 const BASE_RUNS: Record<string, number> = { reply: 3, summarize: 4, email: 5, notes: 2, clause: 0, markup: 0, accrual: 0, license: 0 };
 
 export function skillStatus(id: string, o: { toolkit: string[]; autoRun: boolean; week: Week }): [string, SkillStatusKind] {
-  if (id === 'nda' && o.autoRun) return ['Auto-run on', 'auto'];
+  if (id === 'nda' && o.autoRun) return ['On its own', 'auto'];
   if (!o.toolkit.includes(id) && id !== 'license') return ['Not in your toolkit yet', 'out'];
-  const runs = id === 'nda' ? 2 + o.week.invoiceRuns : (BASE_RUNS[id] || 0) + (o.week.skillRuns[id] || 0);
+  const runs = id === 'nda' ? 2 + o.week.statementRuns : (BASE_RUNS[id] || 0) + (o.week.skillRuns[id] || 0);
   if (!runs) return ['Not tried yet', 'new'];
   return [`Used ${runs} time${runs > 1 ? 's' : ''} this week`, 'used'];
 }
 
 /** How much of a workflow's work was done with Tend: [done, total]. */
 export function coverage(w: { id: string; perWeek: number; coverage: [number, number] | null; firstSkill: string | null }, week: Week): [number, number] {
-  if (w.id === 'nda') return [Math.min(25, 14 + week.invoiceRuns), 25];
+  if (w.id === 'nda') return [Math.min(10, 6 + week.statementRuns), 10];
   const c0 = w.coverage || [0, w.perWeek || 1];
   const extra = w.firstSkill ? week.skillRuns[w.firstSkill] || 0 : 0;
   return [Math.min(c0[1], c0[0] + extra), c0[1]];
@@ -72,7 +72,7 @@ export function impact(o: {
 }): Impact {
   const sarah = o.persona === 'sarah';
   const others = Object.values(o.week.skillRuns).reduce((a, b) => a + b, 0);
-  const runs = o.week.invoiceRuns;
+  const runs = o.week.statementRuns;
   const hours = sarah ? +(2.9 + 0.5 * runs + 0.3 * others + 0.3 * o.day).toFixed(1) : 4.8;
   const status = (id: string) => skillStatus(id, { toolkit: o.toolkit, autoRun: o.autoRun, week: o.week })[1];
   const used = sarah ? o.toolkit.filter((id) => ['used', 'auto'].includes(status(id))).length : 4;
@@ -85,7 +85,7 @@ export function impact(o: {
         const c = coverage(w, o.week);
         return [w.name, c[0], c[1], (w.id === 'nda' ? 0.18 * c[0] : 0.4 * c[0]).toFixed(1)];
       })
-    : [['Vendor invoices', 15, 18, '3.1'], ['Vendor statements', 2, 4, '0.9']];
+    : [['Daily cash breaks', 15, 18, '3.1'], ['Position breaks', 2, 4, '0.9']];
   return {
     hours,
     lastWeek: sarah ? 2.6 : 3.9,

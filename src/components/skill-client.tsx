@@ -81,8 +81,8 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
 
       {tab === 'examples' && (
         <div className="fm">
-          <div className="callout"><b>{s.stats.keepers} keepers{s.stats.expert ? `, including ${s.stats.expert} expert-checked` : ''}</b><span>Every accepted answer becomes a keeper. Before any change applies, the keepers are re-run and compared. Pinned ones are never dropped.</span></div>
-          {keepers.length === 0 && <p className="desc" style={{ marginTop: 4 }}>No keepers yet. When you accept an answer from this skill, it’s saved here and used to check every future change.</p>}
+          <div className="callout"><b>{s.stats.keepers} saved answers{s.stats.expert ? `, including ${s.stats.expert} the team agreed on` : ''}</b><span>Every accepted answer is saved. Before any change applies, the saved answers are re-run and compared. Pinned ones are never dropped.</span></div>
+          {keepers.length === 0 && <p className="desc" style={{ marginTop: 4 }}>No saved answers yet. When you accept an answer from this skill, it’s saved here and used to check every future change.</p>}
           {keepers.length > 0 && (
             <div className="list">
               {keepers.map((x) => <div className="lrow" key={x.id}><span className="t">{x.label}<br /><small>{x.note}</small></span>{x.pinned && <span className="pill">Pinned</span>}</div>)}

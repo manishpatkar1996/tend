@@ -15,8 +15,8 @@ import { and as andOp, eq as eqOp } from 'drizzle-orm';
 import { Impact } from '@/components/impact';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
-// Made-up team figures for Alex: [skill, people with auto-run on, people who use it].
-const AUTO_RUN_TEAM: [string, number, number][] = [['Check a vendor invoice', 9, 14], ['Email the vendor', 3, 11], ['Match a vendor statement', 1, 6]];
+// Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
+const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
 const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
 const GROUPS: [string, string][] = [['needs', 'Needs you'], ['ready', 'Ready for you'], ['waiting', 'Waiting on others']];
@@ -54,7 +54,7 @@ async function HomeView() {
           {tasks.length === 0 && (
             <section className="panel" style={{ marginTop: 18 }} aria-label="Nothing to do">
               <h2>You’re all caught up</h2>
-              <p className="desc" style={{ marginTop: 4 }}>New invoices, statements and questions show up here as they arrive, with the right workflow picked.</p>
+              <p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p>
             </section>
           )}
           {GROUPS.map(([g, label]) => {
@@ -73,7 +73,7 @@ async function HomeView() {
                         {(it.workflowId || it.skillId) && (
                           <div className="qx">
                             {it.workflowId && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}
-                            {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', auto-run on' : ''}</span>}
+                            {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}</span>}
                             {!it.skillId && it.workflowId === 'lic' && <span className="mini gapmini">No skill yet</span>}
                           </div>
                         )}
@@ -113,8 +113,8 @@ async function HomeView() {
           )}
           {alex && (
             <section className="panel">
-              <h2>Auto-run across Operations</h2>
-              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>People who use a skill and have turned on auto-run</p>
+              <h2>Running on its own across Operations</h2>
+              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>People who use a skill and let it run on its own</p>
               {AUTO_RUN_TEAM.map(([n, a, b]) => (
                 <div className="frow" key={n} style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 56px', marginBottom: 8 }}><span>{n}</span><span className="track"><i style={{ width: (a / b) * 100 + '%' }} /></span><span className="n">{a} of {b}</span></div>
               ))}
@@ -123,7 +123,7 @@ async function HomeView() {
         </aside>
       </div>
       {imp && <Impact imp={imp} day={s.day} nextSkill={imp.nextSkill ? { id: imp.nextSkill, name: sk[imp.nextSkill] } : null} nextTask={nextTask ? { id: nextTask.id, title: nextTask.title } : null} />}
-      {!alex && <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, Coupa and ServiceNow. Sample data: the Brightline invoice (Monday), Halyard invoice (Tuesday) and Brightline credit note (Wednesday) run end to end.</p>}
+      {!alex && <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, the fund ledger and ServiceNow. Sample data: the Northbridge statement (Monday), Halden statement (Tuesday) and Larch Mining corporate action (Wednesday) run end to end.</p>}
     </div></div>
   );
 }

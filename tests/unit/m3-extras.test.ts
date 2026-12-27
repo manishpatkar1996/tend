@@ -46,40 +46,40 @@ describe('cost', () => {
 
 describe('Only when conditions the code doesn\u2019t know', () => {
   it('asks the condition model and skips the step when it says no', async () => {
-    await db.update(schema.workflowSteps).set({ whenText: 'Only when the vendor is new to us' }).where(eq(schema.workflowSteps.skillId, 'reply'));
-    const run = await startRun(db, { workflowId: 'nda', personaId: 'mike', title: 'Brightline Consulting invoice', documentId: 'larkspur' });
-    const no = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: JSON.stringify({ run: false, why: 'Brightline is an existing vendor' }) }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
+    await db.update(schema.workflowSteps).set({ whenText: 'Only when the custodian is new to us' }).where(eq(schema.workflowSteps.skillId, 'reply'));
+    const run = await startRun(db, { workflowId: 'nda', personaId: 'mike', title: 'Northbridge Custody statement', documentId: 'larkspur' });
+    const no = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: JSON.stringify({ run: false, why: 'Northbridge is an existing custodian' }) }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
     const deps = runnerDeps({ conditionModel: no as never });
     await advanceUntilStopped(db, run.id, deps);
-    await resume(db, run.id, { inputs: { 'Purchase order': true } });
+    await resume(db, run.id, { inputs: { 'Cash ledger': true } });
     await advanceUntilStopped(db, run.id, deps);
     await resume(db, run.id, { accept: true });
     const r = await advanceUntilStopped(db, run.id, deps);
     expect(r.status).toBe('done');
     const ev = await db.select().from(schema.events).where(eq(schema.events.runId, run.id));
-    expect(ev.find((e) => e.type === 'condition_model')?.data).toMatchObject({ run: false, why: 'Brightline is an existing vendor' });
-    await db.update(schema.workflowSteps).set({ whenText: 'Only when something is Amber or Red' }).where(eq(schema.workflowSteps.skillId, 'reply'));
+    expect(ev.find((e) => e.type === 'condition_model')?.data).toMatchObject({ run: false, why: 'Northbridge is an existing custodian' });
+    await db.update(schema.workflowSteps).set({ whenText: 'Only when a break is open or needs confirming' }).where(eq(schema.workflowSteps.skillId, 'reply'));
   });
 });
 
 describe('read-only tools in chat', () => {
-  it('looks up a payment and answers from it', async () => {
-    const id = await chat.startChat(db, 'sarah', 0, { text: 'Has Kestrel been paid for October?' });
+  it('looks up a settlement and answers from it', async () => {
+    const id = await chat.startChat(db, 'sarah', 0, { text: 'Did the Halden FX trade settle?' });
     const model = new MockLanguageModelV4({ doGenerate: [
-      { content: [{ type: 'tool-call', toolCallId: 't1', toolName: 'lookupPayment', input: JSON.stringify({ invoiceOrVendor: 'Kestrel' }) }], finishReason: { unified: 'tool-calls', raw: undefined }, usage, warnings: [] },
-      { content: [{ type: 'text', text: 'Yes. In the ERP, KS-1022 ($7,480) was paid on 28 October, reference PAY-87644.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] },
+      { content: [{ type: 'tool-call', toolCallId: 't1', toolName: 'lookupSettlement', input: JSON.stringify({ referenceOrCounterparty: 'FX-55102' }) }], finishReason: { unified: 'tool-calls', raw: undefined }, usage, warnings: [] },
+      { content: [{ type: 'text', text: 'Yes. In the ledger, FX-55102 settled on 8 December, reference HP-88120.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] },
     ] });
     const m = await replyToChat(db, 'sarah', id, { model: model as never });
-    expect((m!.payload as { text: string }).text).toMatch(/PAY-87644/);
+    expect((m!.payload as { text: string }).text).toMatch(/HP-88120/);
     const toolResult = JSON.stringify(model.doGenerateCalls[1].prompt);
-    expect(toolResult).toContain('PAY-87644'); // the tool's answer went back to the model
+    expect(toolResult).toContain('HP-88120'); // the tool's answer went back to the model
     const [ev] = (await db.select().from(schema.events).where(eq(schema.events.type, 'chat_reply'))).slice(-1);
-    expect(ev.data).toMatchObject({ tools: ['lookupPayment'] });
+    expect(ev.data).toMatchObject({ tools: ['lookupSettlement'] });
   });
 });
 
 describe('missing context to the workflow', () => {
-  it('makes the callout log a required input of Vendor invoices', async () => {
+  it('makes the EUR statement a required input of Daily cash breaks', async () => {
     const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
     await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
@@ -87,13 +87,13 @@ describe('missing context to the workflow', () => {
     const idx = (w.payload as { items: { k: string }[] }).items.findIndex((i) => i.k === 'context');
     await chat.wrapChoice(db, 'mike', id, w.id, idx, 'required');
     const [wf] = await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'nda'));
-    expect(wf.inputs.find((i) => /Timesheet/.test(i.name))?.required).toBe('Required');
-    // The next Halyard run stops and asks for it.
+    expect(wf.inputs.find((i) => /EUR statement/.test(i.name))?.required).toBe('Required');
+    // The next Halden run stops and asks for it.
     const id2 = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
     const [c] = await db.select().from(schema.chats).where(eq(schema.chats.id, id2));
     const [run] = await db.select().from(schema.runs).where(eq(schema.runs.id, c.runId!));
-    expect((run.state as { missingRequired: string[] }).missingRequired).toContain('Timesheet or delivery note');
+    expect((run.state as { missingRequired: string[] }).missingRequired).toContain('EUR statement');
     await chat.submitForm(db, 'sarah', id2, (await last(id2, 'form')).id);
-    expect(((await last(id2, 'assistant')).payload as { text: string }).text).toMatch(/^Vendor invoices needs timesheet or delivery note before it checks/);
+    expect(((await last(id2, 'assistant')).payload as { text: string }).text).toMatch(/^Daily cash breaks needs the EUR statement before it matches/);
   });
 });

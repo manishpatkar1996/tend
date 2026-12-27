@@ -3,13 +3,13 @@
   "sarah": {
    "name": "Sarah Chen",
    "first": "Sarah",
-   "role": "Operations analyst",
+   "role": "Reconciliation analyst",
    "ini": "SC"
   },
   "mike": {
    "name": "Mike Russo",
    "first": "Mike",
-   "role": "Senior operations analyst",
+   "role": "Senior reconciliation analyst",
    "ini": "MR"
   },
   "alex": {
@@ -27,431 +27,378 @@
  ],
  "documents": {
   "larkspur": {
-   "file": "Brightline_Invoice_BL-4471.pdf",
-   "who": "Brightline Consulting",
-   "kind": "Consultancy",
-   "doc": "invoice",
-   "po": "PO-22817, data engineering (SOW 4)",
-   "title": "Invoice BL-4471 from Brightline Consulting LLC",
-   "clauses": [
-    [
-     1,
-     "Vendor",
-     "Brightline Consulting LLC, 410 Market Street, Boston, MA 02110"
-    ],
-    [
-     2,
-     "Bill to",
-     "Ashby Lane Capital US LLC, Accounts Payable"
-    ],
-    [
-     3,
-     "Invoice",
-     "Invoice number BL-4471. Invoice date 1 December 2026. Service period November 2026."
-    ],
-    [
-     4,
-     "Purchase order",
-     "PO-22817"
-    ],
-    [
-     5,
-     "Services",
-     "Data engineering, November 2026: 180 hours at $240/hour = $43,200.00"
-    ],
-    [
-     6,
-     "Expenses",
-     "Travel expenses: $1,850.00"
-    ],
-    [
-     7,
-     "Tax",
-     "Sales tax 0% (professional services)"
-    ],
-    [
-     8,
-     "Total",
-     "Total due: $45,050.00 USD"
-    ],
-    [
-     9,
-     "Payment terms",
-     "Net 15"
-    ],
-    [
-     10,
-     "Remit to",
-     "Bank of America, account ending 2290"
-    ],
-    [
-     11,
-     "Contract",
-     "Under master services agreement MSA-2025-031, statement of work 4"
-    ]
-   ],
+   "file": "Northbridge_FundA_USD_Cash_2026-12-07.pdf",
+   "who": "Northbridge Custody",
+   "kind": "Custodian",
+   "doc": "statement",
+   "po": "Fund A USD cash account",
+   "title": "Fund A cash statement from Northbridge Custody, 7 December 2026",
    "rows": [
     [
-     "vendor",
-     "Approved vendor",
+     "opening",
+     "Opening balance",
      "fine",
      1,
-     "Brightline Consulting LLC is in the vendor list",
-     "Brightline Consulting LLC"
+     "Matches Friday’s close in the ledger",
+     "close: $4,812,330.15"
     ],
     [
-     "entity",
-     "Billed to the right entity",
+     "subs",
+     "Subscriptions and redemptions",
      "fine",
      2,
-     "Ashby Lane Capital US LLC",
-     "Ashby Lane Capital US LLC"
+     "Two subscriptions, both expected in the ledger",
+     "Subscriptions received, Fund A: $1,250,000.00"
+    ],
+    [
+     "trades",
+     "Trade settlements",
+     "fine",
+     3,
+     "41 settlements, each matched to a ledger entry",
+     "Securities settlements, 41 items: net $-2,104,880.40"
+    ],
+    [
+     "fx",
+     "FX settlements",
+     "amber",
+     4,
+     "Short by $310 on the EUR/USD settlement. Timing: the second leg settles Tuesday",
+     "FX settlement EUR/USD, first leg: $86,190.00"
+    ],
+    [
+     "fees",
+     "Custody fees",
+     "fine",
+     5,
+     "Matches the November custody fee in the ledger",
+     "Custody fee, November: $4,850.00"
+    ],
+    [
+     "income",
+     "Dividends and interest",
+     "amber",
+     6,
+     "Dividend booked gross in the ledger; the statement is net of 15% withholding. Book the $378 withholding",
+     "Dividend, Larch Mining: $2,142.00 net of withholding"
+    ],
+    [
+     "margin",
+     "Margin and collateral",
+     "fine",
+     7,
+     "Collateral return matches the margin ledger",
+     "Collateral returned by Ashby Lane Capital: $300,000.00"
+    ],
+    [
+     "wires",
+     "Wires",
+     "red",
+     8,
+     "No expected receipt in the ledger for this wire. Ask Northbridge who sent it",
+     "Incoming wire, ref NB-77120: $18,400.00"
+    ],
+    [
+     "ssi",
+     "Settlement instructions unchanged",
+     "fine",
+     9,
+     "Every wire used the instructions on our list",
+     "beneficiary account ending 4471"
     ],
     [
      "dup",
-     "Not a duplicate",
+     "No duplicate entries",
      "fine",
      3,
-     "BL-4471 hasn’t been seen before",
-     "Invoice number BL-4471"
+     "No line appears twice in the ledger",
+     "41 items"
     ],
     [
-     "po",
-     "Matches a purchase order",
-     "fine",
-     4,
-     "PO-22817, $60,000 left on it",
-     "PO-22817"
-    ],
-    [
-     "rate",
-     "Rates match the contract",
-     "fine",
-     5,
-     "$240 an hour, as in SOW 4",
-     "180 hours at $240/hour"
-    ],
-    [
-     "qty",
-     "Hours match the timesheet",
-     "fine",
-     5,
-     "180 hours, matches the approved November timesheet",
-     "180 hours"
-    ],
-    [
-     "math",
-     "Totals add up",
-     "fine",
-     8,
-     "Lines add up to $45,050",
-     "$45,050.00"
-    ],
-    [
-     "tax",
-     "Tax is right",
-     "fine",
-     7,
-     "No tax on professional services",
-     "Sales tax 0%"
-    ],
-    [
-     "terms",
-     "Payment terms",
-     "amber",
-     9,
-     "Net 15, but the contract says Net 30. Pay on day 30",
-     "Net 15"
-    ],
-    [
-     "bank",
-     "Bank details unchanged",
+     "closing",
+     "Closing balance",
      "fine",
      10,
-     "Same account as the vendor record",
-     "account ending 2290"
+     "Differs from the ledger only by the three items above",
+     "$4,343,429.75 USD"
     ],
     [
-     "extra",
-     "Extra charges",
-     "amber",
-     6,
-     "Travel isn’t on the PO. SOW 4 allows it with receipts: ask for them",
-     "Travel expenses: $1,850.00"
-    ],
-    [
-     "period",
-     "Within the contract period",
+     "stmts",
+     "All statements in",
      "fine",
+     null,
+     "USD and EUR statements both arrived by 07:10",
+     null
+    ]
+   ],
+   "clauses": [
+    [
+     1,
+     "Opening balance",
+     "Opening balance at 4 December 2026 close: $4,812,330.15"
+    ],
+    [
+     2,
+     "Subscriptions",
+     "Subscriptions received, Fund A: $1,250,000.00"
+    ],
+    [
      3,
-     "November 2026; SOW 4 runs to June 2027",
-     "Service period November 2026"
+     "Securities settlements",
+     "Securities settlements, 41 items: net $-2,104,880.40"
     ],
     [
-     "curr",
-     "Currency",
-     "fine",
+     4,
+     "FX settlement",
+     "FX settlement EUR/USD, first leg: $86,190.00"
+    ],
+    [
+     5,
+     "Custody fee",
+     "Custody fee, November: $4,850.00"
+    ],
+    [
+     6,
+     "Dividend",
+     "Dividend, Larch Mining: $2,142.00 net of withholding"
+    ],
+    [
+     7,
+     "Collateral",
+     "Collateral returned by Ashby Lane Capital: $300,000.00"
+    ],
+    [
      8,
-     "USD, as contracted",
-     "USD"
+     "Incoming wire",
+     "Incoming wire, ref NB-77120: $18,400.00. Remitter not stated"
     ],
     [
-     "approve",
-     "Who approves",
-     "fine",
-     null,
-     "Under $50,000: your approval is enough",
-     null
+     9,
+     "Outgoing wire",
+     "Outgoing wire to beneficiary account ending 4471: $1,000.00"
     ],
     [
-     "code",
-     "Cost center",
-     "fine",
-     null,
-     "Technology, cost center 4120, from the PO",
-     null
+     10,
+     "Closing balance",
+     "Closing balance at 7 December 2026: $4,343,429.75 USD"
+    ],
+    [
+     11,
+     "Account",
+     "Fund A USD cash account at Northbridge Custody"
     ]
    ]
   },
   "corvane": {
-   "file": "Halyard_Invoice_HF-0917.pdf",
-   "who": "Halyard Facilities",
-   "kind": "Facilities services",
-   "doc": "invoice",
-   "po": "PO-22904, office cleaning and maintenance",
-   "title": "Invoice HF-0917 from Halyard Facilities Services, Inc.",
-   "clauses": [
-    [
-     1,
-     "Vendor",
-     "Halyard Facilities Services, Inc., 88 Pier Road, Jersey City, NJ 07302"
-    ],
-    [
-     2,
-     "Bill to",
-     "Ashby Lane Capital US LLC, Accounts Payable"
-    ],
-    [
-     3,
-     "Invoice",
-     "Invoice number HF-0917. Invoice date 30 November 2026. Service period November 2026."
-    ],
-    [
-     4,
-     "Purchase order",
-     "PO-22904"
-    ],
-    [
-     5,
-     "Monthly fee",
-     "Cleaning and maintenance, November: fixed monthly fee $12,000.00"
-    ],
-    [
-     6,
-     "After-hours work",
-     "After-hours callouts: 14 hours at $180/hour (1.5 × standard rate) = $2,520.00"
-    ],
-    [
-     7,
-     "Supplies",
-     "Cleaning supplies: $1,900.00. Sales tax on supplies: $168.63"
-    ],
-    [
-     8,
-     "Total",
-     "Total due: $16,588.63 USD"
-    ],
-    [
-     9,
-     "Payment terms",
-     "Net 30"
-    ],
-    [
-     10,
-     "Remit to",
-     "Please note our new bank details: First Harbor Bank, account ending 7714"
-    ],
-    [
-     11,
-     "Support",
-     "Hours as per the attached November callout log"
-    ]
-   ],
+   "file": "Halden_Prime_FundA_Cash_2026-12-08.pdf",
+   "who": "Halden Prime",
+   "kind": "Prime broker",
+   "doc": "statement",
+   "po": "Fund A prime brokerage cash account",
+   "title": "Fund A cash statement from Halden Prime, 8 December 2026",
    "rows": [
     [
-     "vendor",
-     "Approved vendor",
+     "opening",
+     "Opening balance",
      "fine",
      1,
-     "Halyard Facilities Services is in the vendor list",
-     "Halyard Facilities Services, Inc."
+     "Matches Monday’s close in the ledger",
+     "close: $9,204,118.02"
     ],
     [
-     "entity",
-     "Billed to the right entity",
+     "subs",
+     "Subscriptions and redemptions",
+     "fine",
+     null,
+     "None today",
+     null
+    ],
+    [
+     "trades",
+     "Trade settlements",
      "fine",
      2,
-     "Ashby Lane Capital US LLC",
-     "Ashby Lane Capital US LLC"
+     "28 settlements, each matched to a ledger entry",
+     "Securities settlements, 28 items: net $612,450.00"
+    ],
+    [
+     "fx",
+     "FX settlements",
+     "amber",
+     7,
+     "Short by $1,240 on the EUR/USD conversion. Timing: should clear tomorrow",
+     "FX conversion EUR 1,000,000.00 to USD at 1.0862: credited $1,084,960.00"
+    ],
+    [
+     "fees",
+     "Financing and fees",
+     "fine",
+     3,
+     "Financing charge matches the rate in the prime brokerage agreement",
+     "Financing charge, November: $11,202.15"
+    ],
+    [
+     "income",
+     "Dividends and interest",
+     "fine",
+     4,
+     "Interest matches the ledger",
+     "Interest on cash balance: $6,880.40"
+    ],
+    [
+     "margin",
+     "Margin and collateral",
+     "fine",
+     5,
+     "Margin call met, matches the margin ledger",
+     "Variation margin paid: $450,000.00"
+    ],
+    [
+     "wires",
+     "Wires",
+     "fine",
+     6,
+     "Matches the wire booked yesterday",
+     "Outgoing wire, ref HP-30918: $250,000.00"
+    ],
+    [
+     "ssi",
+     "Settlement instructions unchanged",
+     "amber",
+     6,
+     "This wire used instructions that differ from our list. Confirm before it’s matched",
+     "Beneficiary: First Harbor Bank, account ending 7714"
     ],
     [
      "dup",
-     "Not a duplicate",
+     "No duplicate entries",
      "fine",
-     3,
-     "HF-0917 hasn’t been seen before",
-     "Invoice number HF-0917"
+     2,
+     "No line appears twice in the ledger",
+     "28 items"
     ],
     [
-     "po",
-     "Matches a purchase order",
-     "fine",
-     4,
-     "PO-22904, monthly fee $12,000",
-     "PO-22904"
-    ],
-    [
-     "rate",
-     "Rates match the contract",
-     "fine",
-     6,
-     "$180 an hour after hours, 1.5 × the $120 contract rate",
-     "14 hours at $180/hour"
-    ],
-    [
-     "qty",
-     "Hours match the callout log",
-     "amber",
-     11,
-     "Couldn’t confirm: the callout log wasn’t attached",
-     "as per the attached November callout log"
-    ],
-    [
-     "math",
-     "Totals add up",
+     "closing",
+     "Closing balance",
      "fine",
      8,
-     "Lines add up to $16,588.63",
-     "$16,588.63"
+     "Differs from the ledger only by the items above",
+     "$10,207,256.42 USD"
     ],
     [
-     "tax",
-     "Tax is right",
-     "fine",
-     7,
-     "Tax on supplies only, at 8.875%",
-     "Sales tax on supplies: $168.63"
-    ],
-    [
-     "terms",
-     "Payment terms",
-     "fine",
+     "stmts",
+     "All statements in",
+     "amber",
      9,
-     "Net 30, as contracted",
-     "Net 30"
-    ],
-    [
-     "bank",
-     "Bank details unchanged",
-     "amber",
-     10,
-     "New bank account. Confirm with the vendor before paying",
-     "Please note our new bank details"
-    ],
-    [
-     "extra",
-     "Extra charges",
-     "fine",
-     7,
-     "Supplies are within the PO",
-     "Cleaning supplies: $1,900.00"
-    ],
-    [
-     "period",
-     "Within the contract period",
-     "fine",
-     3,
-     "November 2026; contract runs to March 2027",
-     "Service period November 2026"
-    ],
-    [
-     "curr",
-     "Currency",
-     "fine",
-     8,
-     "USD, as contracted",
-     "USD"
-    ],
-    [
-     "approve",
-     "Who approves",
-     "fine",
-     null,
-     "Under $50,000: your approval is enough",
-     null
-    ],
-    [
-     "code",
-     "Cost center",
-     "fine",
-     null,
-     "Facilities, cost center 2300, from the PO",
-     null
+     "Couldn’t match the EUR lines: the EUR statement hadn’t arrived when the check ran",
+     "EUR sub-account: see separate statement"
     ]
    ],
    "couldnt": [
-    "The November callout log is mentioned on the invoice but wasn’t attached, so the 14 after-hours hours couldn’t be checked."
-   ]
-  },
-  "license": {
-   "file": "Brightline_Credit_Note_CN-118.pdf",
-   "who": "Brightline",
-   "kind": "Credit note",
-   "doc": "credit note",
-   "title": "Credit note CN-118 from Brightline Consulting LLC",
+    "The EUR statement hadn’t arrived when the check ran at 07:05, so the EUR lines couldn’t be matched."
+   ],
    "clauses": [
     [
      1,
-     "Vendor",
-     "Brightline Consulting LLC"
+     "Opening balance",
+     "Opening balance at 7 December 2026 close: $9,204,118.02"
     ],
     [
      2,
-     "Credit note",
-     "Credit note CN-118, dated 9 December 2026"
+     "Securities settlements",
+     "Securities settlements, 28 items: net $612,450.00"
     ],
     [
      3,
-     "Against invoice",
-     "Credits invoice BL-4398 (October 2026)"
+     "Financing",
+     "Financing charge, November: $11,202.15"
     ],
     [
      4,
-     "Amount",
-     "Credit of $1,200.00 for 5 hours billed twice"
+     "Interest",
+     "Interest on cash balance: $6,880.40"
     ],
     [
      5,
-     "Refund method",
-     "To be offset against your next payment"
+     "Margin",
+     "Variation margin paid: $450,000.00"
     ],
     [
      6,
-     "Contract",
-     "MSA-2025-031, statement of work 4"
+     "Outgoing wire",
+     "Outgoing wire, ref HP-30918: $250,000.00. Beneficiary: First Harbor Bank, account ending 7714"
+    ],
+    [
+     7,
+     "FX conversion",
+     "FX conversion EUR 1,000,000.00 to USD at 1.0862: credited $1,084,960.00. Conversion fee: $1,240.00"
+    ],
+    [
+     8,
+     "Closing balance",
+     "Closing balance at 8 December 2026: $10,207,256.42 USD"
+    ],
+    [
+     9,
+     "EUR",
+     "EUR sub-account: see separate statement"
+    ],
+    [
+     10,
+     "Account",
+     "Fund A prime brokerage account at Halden Prime"
     ]
-   ],
-   "rows": []
+   ]
+  },
+  "license": {
+   "file": "Northbridge_Corporate_Action_LARCH_Split.pdf",
+   "who": "Northbridge",
+   "kind": "Corporate action",
+   "doc": "corporate action",
+   "title": "Corporate action notice from Northbridge Custody: Larch Mining 2-for-1 split",
+   "rows": [],
+   "clauses": [
+    [
+     1,
+     "Custodian",
+     "Northbridge Custody, corporate actions"
+    ],
+    [
+     2,
+     "Notice",
+     "Notice CA-2207, dated 9 December 2026"
+    ],
+    [
+     3,
+     "Event",
+     "Larch Mining Ltd (LRCH): 2-for-1 stock split, effective 8 December 2026"
+    ],
+    [
+     4,
+     "Position",
+     "Fund A holding before the split: 12,401 shares. After: 24,802 shares"
+    ],
+    [
+     5,
+     "Cash in lieu",
+     "No fractions: no cash in lieu"
+    ],
+    [
+     6,
+     "Account",
+     "Fund A custody account at Northbridge Custody"
+    ]
+   ]
   }
  },
- "skillBody": "---\nname: check-vendor-invoice\ndescription: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.\nnot_for: payroll, taxes, or invoices already paid\ninputs_required: [the invoice, purchase order, timesheet or delivery note]\nallowed_tools: [read_document, search_vendor_record, search_purchase_orders, ask_user, route, cite_check]\ncleared_for: Vendor invoices and contracts. Confidential data, not MNPI.\noutcome_metric: days from invoice received to approved\nversion: 1.3\n---\n# Check a vendor invoice\n\n1. Read the invoice and run the 15 checks.\n2. For each check, quote the invoice line and mark it fine, Amber or Red.\n3. For every Amber and Red, say what to do: pay, hold the line, or ask the vendor.\n4. List anything you couldn't check.\n\n## Rules\n- Rates: must match the contract or statement of work.\n- Payment terms: pay on the contract's terms, not the invoice's.\n- After-hours or overtime: needs written pre-approval.   <- added in v1.4\n- Changed bank details: never pay until verified.\n...",
+ "skillBody": null,
  "skills": [
   {
    "id": "nda",
-   "name": "Check a vendor invoice",
-   "desc": "Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.",
+   "name": "Match and explain cash breaks",
+   "desc": "Match every line on a custodian or prime broker cash statement to the fund’s cash ledger, and explain each break with the likely fix. Use when the morning statements arrive.",
    "team": "Operations",
-   "cleared": "Vendor invoices and contracts. Confidential data, not MNPI.",
+   "cleared": "Cash statements and the fund ledger. Confidential data, not MNPI.",
    "approval": false,
    "v": 3,
    "uses": 64,
@@ -459,40 +406,39 @@
    "keepers": 20,
    "expert": 20,
    "pick": 94,
-   "outcome": "Days from invoice received to approved",
-   "notFor": "Payroll, taxes, or invoices already paid",
-   "inputs": "the invoice, purchase order, timesheet or delivery note",
-   "body": "---\nname: check-vendor-invoice\ndescription: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.\nnot_for: payroll, taxes, or invoices already paid\ninputs_required: [the invoice, purchase order, timesheet or delivery note]\nallowed_tools: [read_document, search_vendor_record, search_purchase_orders, ask_user, route, cite_check]\ncleared_for: Vendor invoices and contracts. Confidential data, not MNPI.\noutcome_metric: days from invoice received to approved\nversion: 1.3\n---\n# Check a vendor invoice\n\n1. Read the invoice and run the 15 checks.\n2. For each check, quote the invoice line and mark it fine, Amber or Red.\n3. For every Amber and Red, say what to do: pay, hold the line, or ask the vendor.\n4. List anything you couldn't check.\n\n## Rules\n- Rates: must match the contract or statement of work.\n- Payment terms: pay on the contract's terms, not the invoice's.\n- After-hours or overtime: needs written pre-approval.   <- added in v1.4\n- Changed bank details: never pay until verified.\n...",
+   "outcome": "Hours to clear the morning’s breaks",
+   "notFor": "Breaks over $1M (escalate), or anything that moves cash",
+   "inputs": "the statement, the cash ledger, FX rates, settlement instruction list",
    "timeline": [
     {
      "v": 3,
      "when": "Last Thursday",
      "src": "Manual edit by Alex",
-     "change": "Added the duplicate-invoice check",
-     "check": "Checked against 20 expert invoices: all still right"
+     "change": "Added the duplicate-entry check",
+     "check": "Checked against 20 saved answers: all still right"
     },
     {
      "v": 2,
      "when": "2 weeks ago",
-     "src": "Overnight, from 3 people’s edits",
-     "change": "Delivery charges under $50 count as fine",
-     "check": "Checked against 18 past answers: all still right"
+     "src": "Learned from 3 people’s edits",
+     "change": "Dividends are matched net of withholding",
+     "check": "Checked against 18 saved answers: all still right"
     },
     {
      "v": 1,
      "when": "3 weeks ago",
-     "src": "Created by Alex from the accounts payable checklist",
-     "change": "First version with 13 checks",
-     "check": "Checked against 20 expert invoices"
+     "src": "Created by Alex from the reconciliation procedure",
+     "change": "First version with 10 checks",
+     "check": "Checked against 20 saved answers"
     }
    ]
   },
   {
    "id": "reply",
-   "name": "Email the vendor",
-   "desc": "Turn a checked invoice or statement into a short email to the vendor. Drafts only; never sends.",
+   "name": "Draft a custodian query",
+   "desc": "Turn an open break into a short query to the custodian or broker. Drafts only; never sends.",
    "team": "Operations",
-   "cleared": "Emails to vendors. Drafts only.",
+   "cleared": "Queries to custodians and brokers. Drafts only.",
    "approval": false,
    "v": 2,
    "uses": 41,
@@ -500,15 +446,15 @@
    "keepers": 14,
    "pick": 91,
    "outcome": "Edits per draft",
-   "notFor": "Anything that commits the firm to pay",
-   "inputs": "a checked invoice or statement, recipient",
+   "notFor": "Anything that instructs a payment",
+   "inputs": "an open break, recipient",
    "timeline": [
     {
      "v": 2,
      "when": "Last week",
-     "src": "Overnight, from 2 people’s edits",
-     "change": "Lists each ask with the invoice line",
-     "check": "Checked against 12 past answers: all still right"
+     "src": "Learned from 2 people’s edits",
+     "change": "Lists each break with its statement line",
+     "check": "Checked against 12 saved answers: all still right"
     },
     {
      "v": 1,
@@ -521,76 +467,76 @@
   },
   {
    "id": "markup",
-   "name": "Match a vendor statement",
-   "desc": "Compare a vendor's monthly statement with what we've paid and list what doesn't match.",
+   "name": "Match position breaks",
+   "desc": "Compare the custodian’s position file with the fund’s books and list what doesn’t match.",
    "team": "Operations",
-   "cleared": "Vendor statements and payment records.",
+   "cleared": "Position files and the fund’s books.",
    "approval": false,
    "v": 1,
    "uses": 9,
    "accept": 78,
    "keepers": 6,
    "pick": 88,
-   "outcome": "Minutes per statement",
-   "notFor": "Bank statements",
-   "inputs": "the vendor statement",
+   "outcome": "Minutes per position file",
+   "notFor": "Pricing differences",
+   "inputs": "the position file",
    "timeline": [
     {
      "v": 1,
      "when": "10 days ago",
-     "src": "Forked from Check a vendor invoice by Priya",
+     "src": "Forked from Match and explain cash breaks by Priya",
      "change": "First version",
-     "check": "Checked against 6 past answers"
+     "check": "Checked against 6 saved answers"
     }
    ]
   },
   {
    "id": "clause",
-   "name": "Look up a payment",
-   "desc": "Find whether and when a vendor invoice was paid, with the payment run and bank reference.",
+   "name": "Look up a settlement",
+   "desc": "Find whether and when a trade or wire settled, with the settlement date and custodian reference.",
    "team": "Operations",
-   "cleared": "Payment runs and bank confirmations.",
+   "cleared": "Settlement records and custodian confirmations.",
    "approval": false,
    "v": 2,
    "uses": 27,
    "accept": 80,
    "keepers": 15,
    "pick": 89,
-   "outcome": "Minutes to answer a payment question",
-   "notFor": "Changing or stopping a payment",
-   "inputs": "vendor, invoice number or month",
+   "outcome": "Minutes to answer a desk question",
+   "notFor": "Changing or cancelling a settlement",
+   "inputs": "trade reference, counterparty or date",
    "timeline": [
     {
      "v": 2,
      "when": "Last week",
-     "src": "Overnight, from 2 people’s edits",
-     "change": "Shows the bank reference next to each payment",
-     "check": "Checked against 15 past answers: all still right"
+     "src": "Learned from 2 people’s edits",
+     "change": "Shows the custodian reference next to each settlement",
+     "check": "Checked against 15 saved answers: all still right"
     }
    ]
   },
   {
    "id": "accrual",
-   "name": "Draft month-end accruals",
-   "desc": "List services received but not yet billed, and draft the accrual entries for review.",
+   "name": "Tie out month-end cash",
+   "desc": "Tie each cash account’s month-end balance to the ledger and list what’s left to explain.",
    "team": "Operations",
-   "cleared": "Purchase orders and receipts.",
+   "cleared": "Cash statements and the fund ledger.",
    "approval": false,
    "v": 1,
    "uses": 11,
    "accept": 72,
    "keepers": 5,
    "pick": 85,
-   "outcome": "Hours to close accruals",
+   "outcome": "Hours to close the month",
    "notFor": "Posting entries to the ledger",
-   "inputs": "month, cost centers",
+   "inputs": "month, accounts",
    "timeline": [
     {
      "v": 1,
      "when": "Last month",
      "src": "Created by Tom by describing it",
      "change": "First version",
-     "check": "Checked against 5 past answers"
+     "check": "Checked against 5 saved answers"
     }
    ]
   },
@@ -671,26 +617,26 @@
   },
   {
    "id": "cashbreak",
-   "name": "Explain a cash break",
-   "desc": "Explain why a cash or settlement break happened and propose the likely fix.",
+   "name": "Review aged breaks",
+   "desc": "List breaks open more than 5 days, with the owner and next step, for the weekly review.",
    "team": "Operations",
-   "cleared": "Ledger and statement data.",
+   "cleared": "Open breaks in the fund ledger.",
    "approval": false,
    "v": 5,
    "uses": 52,
    "accept": 77,
    "keepers": 20,
    "pick": 93,
-   "outcome": "Hours to resolve a break",
+   "outcome": "Breaks open more than 5 days",
    "notFor": "Breaks over $1M (escalate)",
-   "inputs": "break record, ledger lines, statement",
+   "inputs": "fund, week",
    "timeline": [
     {
      "v": 5,
      "when": "4 days ago",
-     "src": "Overnight, from 4 people’s edits",
-     "change": "FX tolerance 5 bps",
-     "check": "Checked against 20 past answers: all still right"
+     "src": "Learned from 4 people’s edits",
+     "change": "Groups breaks by custodian",
+     "check": "Checked against 20 saved answers: all still right"
     }
    ]
   },
@@ -814,7 +760,7 @@
     {
      "v": 2,
      "when": "6 days ago",
-     "src": "Overnight, from 3 people’s edits",
+     "src": "Learned from 3 people’s edits",
      "change": "Shows FX moves separately",
      "check": "Checked against 18 past answers: all still right"
     }
@@ -822,26 +768,26 @@
   },
   {
    "id": "quotes",
-   "name": "Compare vendor quotes",
-   "desc": "Lay two or more vendor quotes side by side: price, terms, renewal and gaps.",
+   "name": "Check broker commissions",
+   "desc": "Check a broker’s commission charges against the agreed rate card and list what’s over.",
    "team": "Operations",
-   "cleared": "Vendor quotes. Confidential data, not MNPI.",
+   "cleared": "Commission statements and rate cards. Confidential data, not MNPI.",
    "approval": false,
    "v": 1,
    "uses": 8,
    "accept": 75,
    "keepers": 6,
    "pick": 84,
-   "outcome": "Hours per vendor decision",
-   "notFor": "Signed contracts",
-   "inputs": "the quotes",
+   "outcome": "Hours per commission statement",
+   "notFor": "Negotiating rates",
+   "inputs": "the commission statement",
    "timeline": [
     {
      "v": 1,
      "when": "2 weeks ago",
      "src": "Created by Tom by describing it",
      "change": "First version",
-     "check": "Checked against 6 past answers"
+     "check": "Checked against 6 saved answers"
     }
    ]
   }
@@ -850,7 +796,7 @@
   "sarah": {
    "work": [
     {
-     "t": "Operations analyst; checks and approves vendor invoices",
+     "t": "Reconciliation analyst for Fund A; clears the daily cash and position breaks",
      "src": "From your role",
      "when": "Setup",
      "st": "ok",
@@ -864,21 +810,21 @@
      "used": 6
     },
     {
-     "t": "Main vendors: consultancies, facilities and data providers",
+     "t": "Fund A custodians: Northbridge Custody (cash and positions) and Halden Prime (prime broker)",
      "src": "Learned from 23 runs",
      "when": "2 weeks ago",
      "st": "ok",
      "used": 19
     },
     {
-     "t": "Approves invoices up to $50,000; larger ones go to Rachel",
+     "t": "Clears breaks up to $1M; larger ones go to Rachel",
      "src": "You said it",
      "when": "Last week",
      "st": "ok",
      "used": 12
     },
     {
-     "t": "Invoices arrive in the AP inbox and against purchase orders",
+     "t": "Statements arrive by email before 07:30; EUR often comes last",
      "src": "From your role",
      "when": "Setup",
      "st": "ok",
@@ -892,10 +838,10 @@
      "when": "Last week",
      "st": "ok",
      "used": 34,
-     "conflict": "Formal tone with vendors"
+     "conflict": "Formal tone with custodians"
     },
     {
-     "t": "Lead with the decision, then the reasons",
+     "t": "Lead with the open breaks, then the rest",
      "src": "Learned from 6 edits",
      "when": "2 weeks ago",
      "st": "ok",
@@ -909,14 +855,14 @@
      "used": 19
     },
     {
-     "t": "Show the invoice line whenever quoting",
+     "t": "Show the statement line whenever quoting",
      "src": "Learned from 9 edits",
      "when": "2 weeks ago",
      "st": "ok",
      "used": 40
     },
     {
-     "t": "Never approve a payment on my behalf",
+     "t": "Never clear a break or move cash on my behalf",
      "src": "You said it",
      "when": "Last month",
      "st": "ok",
@@ -934,7 +880,7 @@
     },
     {
      "skill": "reply",
-     "t": "Formal tone with vendors",
+     "t": "Formal tone with custodians",
      "src": "You said it",
      "when": "Last week",
      "st": "ok",
@@ -943,7 +889,7 @@
     },
     {
      "skill": "nda",
-     "t": "Show held lines first",
+     "t": "Show open breaks first",
      "src": "Learned from 4 runs",
      "when": "Last week",
      "st": "ok",
@@ -951,7 +897,7 @@
     },
     {
      "skill": "nda",
-     "t": "Collapse checks that pass unless I open them",
+     "t": "Collapse matched lines unless I open them",
      "src": "Learned from 6 runs",
      "when": "Last week",
      "st": "learned",
@@ -959,7 +905,7 @@
     },
     {
      "skill": "markup",
-     "t": "List differences by invoice number",
+     "t": "List differences by security",
      "src": "You said it",
      "when": "2 weeks ago",
      "st": "ok",
@@ -984,7 +930,7 @@
    ],
    "recent": [
     {
-     "t": "Working on the Brightline year-end true-up",
+     "t": "Working on the Halden commission true-up",
      "src": "From your chats",
      "when": "3 days ago",
      "st": "ok",
@@ -992,7 +938,7 @@
      "exp": "Clears after 30 days"
     },
     {
-     "t": "Brightline credit note expected this week",
+     "t": "Larch Mining split takes effect this week",
      "src": "You said it",
      "when": "Last week",
      "st": "ok",
@@ -1000,7 +946,7 @@
      "exp": "Clears after 30 days"
     },
     {
-     "t": "Priya is out until 5 January; her vendor statements come to you",
+     "t": "Priya is out until 5 January; her position breaks come to you",
      "src": "You said it",
      "when": "Last week",
      "st": "ok",
@@ -1012,7 +958,7 @@
   "mike": {
    "work": [
     {
-     "t": "Invoices are billed to Ashby Lane Capital US LLC",
+     "t": "Fund C is booked in USD; EUR converts at the 16:00 London rate",
      "src": "You said “remember this”",
      "when": "Last week",
      "st": "ok"
@@ -1054,7 +1000,7 @@
  "wfPrefs": {
   "nda": [
    {
-    "t": "Pay on the contract’s terms, not the invoice’s",
+    "t": "Call a break timing only if it clears within 2 business days",
     "src": "You said it",
     "when": "2 weeks ago"
    }
@@ -1082,9 +1028,9 @@
     "id": "p-coupa",
     "wf": "nda",
     "state": "open",
-    "t": "Let your twin look up purchase orders in Coupa",
-    "d": "Your invoices all need a PO. Without access, Tend asks you for it each time.",
-    "tag": "Twin access: Coupa, read only",
+    "t": "Let Tend read the Fund A cash ledger",
+    "d": "Every break needs the ledger. Without access, Tend asks you for the balance each time.",
+    "tag": "Access: fund ledger, read only",
     "apply": "coupa"
    },
    {
@@ -1092,9 +1038,9 @@
     "id": "p-copy",
     "wf": "nda",
     "state": "open",
-    "t": "Copy the budget owner when a line is held",
-    "d": "You did this by hand in 4 of your last 5 vendor emails.",
-    "tag": "Adds a preference: Vendor invoices",
+    "t": "Copy the trade support desk when a break is a failed trade",
+    "d": "You did this by hand in 4 of your last 5 custodian queries.",
+    "tag": "Adds a preference: Daily cash breaks",
     "apply": "copy"
    }
   ],
@@ -1104,16 +1050,16 @@
  "workflows": [
   {
    "id": "nda",
-   "name": "Vendor invoices",
-   "per": 25,
-   "ev": "25 a week, from the AP inbox and purchase orders",
+   "name": "Daily cash breaks",
+   "per": 10,
+   "ev": "10 a week: the Northbridge and Halden statements, every business day",
    "steps": [
     [
-     "Check the invoice",
+     "Match and explain the breaks",
      "nda"
     ],
     [
-     "Email the vendor",
+     "Draft custodian queries",
      "reply"
     ]
    ],
@@ -1121,49 +1067,49 @@
   },
   {
    "id": "stmt",
-   "name": "Vendor statements",
-   "per": 4,
-   "ev": "4 a week, monthly statements by email",
+   "name": "Position breaks",
+   "per": 5,
+   "ev": "Every business day, from the custodian position files",
    "steps": [
     [
-     "Match it to our payments",
+     "Match positions",
      "markup"
     ],
     [
-     "Email the vendor",
+     "Draft custodian queries",
      "reply"
     ]
    ],
    "cov": [
     0,
-    4
+    5
    ]
   },
   {
    "id": "payq",
-   "name": "Payment questions from colleagues",
-   "per": 6,
-   "ev": "6 a week, in Teams chats",
+   "name": "Questions from the desk",
+   "per": 8,
+   "ev": "8 a week, in Teams chats",
    "steps": [
     [
-     "Look up the payment",
+     "Look up the settlement",
      "clause"
     ]
    ],
    "cov": [
     1,
-    6
+    8
    ]
   },
   {
    "id": "accr",
-   "name": "Month-end accruals",
+   "name": "Month-end cash tie-out",
    "per": 0,
    "perLabel": "Monthly",
    "ev": "Once a month, from your calendar and the close checklist",
    "steps": [
     [
-     "List unbilled services",
+     "Tie out each account",
      "accrual"
     ],
     [
@@ -1178,12 +1124,12 @@
   },
   {
    "id": "lic",
-   "name": "Credit notes",
+   "name": "Corporate action breaks",
    "per": 1,
    "ev": "1 last month, 2 so far this month",
    "steps": [
     [
-     "Check the credit note",
+     "Match the corporate action",
      "license"
     ]
    ],
@@ -1195,26 +1141,26 @@
   },
   {
    "id": "notes",
-   "name": "Meeting notes",
-   "per": 2,
-   "ev": "2 a week, from your calendar",
+   "name": "Weekly aged-breaks review",
+   "per": 1,
+   "ev": "Every Friday, from your calendar",
    "steps": [
     [
-     "Summarize meeting notes",
-     "notes"
+     "Review aged breaks",
+     "cashbreak"
     ]
    ],
    "cov": [
-    2,
-    2
+    1,
+    1
    ]
   }
  ],
  "recoWho": {
-  "nda": "Used by 14 operations analysts",
-  "reply": "Used by 11 operations analysts",
+  "nda": "Used by 14 reconciliation analysts",
+  "reply": "Used by 11 reconciliation analysts",
   "clause": "Used by 9 people in Operations",
-  "markup": "Used by 6 operations analysts",
+  "markup": "Used by 6 reconciliation analysts",
   "accrual": "Used by 5 people at month end",
   "summarize": "Used by 63 people",
   "notes": "Used by 58 people",
@@ -1227,37 +1173,37 @@
    "sources": [
     [
      "outlook",
-     "AP inbox",
-     "Emails with an invoice attached"
+     "Custodian statements",
+     "Northbridge and Halden statements by email, before 07:30"
     ],
     [
      "coupa",
-     "Coupa",
-     "Invoices submitted against a purchase order"
+     "Fund ledger",
+     "Fund A cash ledger, read only"
     ]
    ],
    "inputs": [
     [
-     "The invoice",
+     "The statement",
      "PDF",
-     "The email or Coupa",
+     "The email",
      "Required"
     ],
     [
-     "Purchase order",
-     "Coupa record",
-     "Looked up in Coupa",
+     "Cash ledger",
+     "Ledger record",
+     "Looked up in the fund ledger",
      "Required"
     ],
     [
-     "Timesheet or delivery note",
-     "PDF or Excel",
-     "Attached by the vendor, or Tend asks",
-     "For hourly work"
+     "EUR statement",
+     "PDF",
+     "Arrives separately, usually by 07:30",
+     "For EUR lines"
     ],
     [
-     "Vendor record",
-     "Vendor list record",
+     "Settlement instruction list",
+     "SSI record",
      "Looked up automatically",
      "Required"
     ]
@@ -1267,82 +1213,82 @@
      "Gather the inputs",
      "tend",
      null,
-     "Finds the PO and vendor record in Coupa, and checks nothing required is missing."
+     "Finds the cash ledger and the settlement instruction list, and checks every statement is in."
     ],
     [
-     "Check the invoice",
+     "Match and explain the breaks",
      "skill",
      "nda",
-     "Runs 15 checks against the contract, PO and vendor record, quoting the invoice line behind each finding.",
+     "Matches every statement line to the ledger and explains each break, quoting the statement line behind it.",
      {
-      "out": "15 findings, each fine, Amber or Red"
+      "out": "12 lines, each matched, explained or open"
      }
     ],
     [
      "Review and accept",
      "you",
      null,
-     "Change any finding that’s wrong, or flag it. Tend learns from what you change.",
+     "Change any line that’s wrong, or flag it. Tend learns from what you change.",
      {
       "gate": true,
-      "out": "Accepted findings"
+      "out": "Accepted matches"
      }
     ],
     [
-     "Email the vendor about any issues",
+     "Draft custodian queries",
      "skill",
      "reply",
-     "Writes a short email that lists each issue with its invoice line, in your style.",
+     "Writes a short query for each break it can’t explain, quoting the statement line, in your style.",
      {
-      "when": "Only when something is Amber or Red",
-      "out": "A draft email. Tend never sends it",
+      "when": "Only when a break is open or needs confirming",
+      "out": "A draft query. Tend never sends it",
       "gate": true
      }
     ],
     [
-     "Approve in the payment system",
+     "Clear the breaks in the ledger",
      "you",
      null,
-     "You approve the invoice in Coupa. Tend never approves or pays."
+     "You clear breaks in the ledger. Tend never posts entries or moves cash."
     ]
    ],
    "rules": [
-    "Never approves or pays: you approve in Coupa",
-    "Invoices over $50,000 go to Rachel Kim",
-    "Pays on the contract’s terms, not the invoice’s"
+    "Never posts to the ledger or moves cash: you clear breaks",
+    "Breaks over $1M go to Rachel Kim",
+    "Calls a break timing only if it clears within 2 business days"
    ],
-   "output": "A checked invoice with every finding quoted, and a draft email when the vendor needs to fix something.",
+   "output": "Every statement line matched or explained, and a draft query for anything still open.",
    "time": [
     "9 min",
-    "24 min"
+    "45 min"
    ]
   },
   "stmt": {
    "sources": [
     [
      "outlook",
-     "Vendor accounts teams",
-     "Monthly statements by email"
+     "Custodian position files",
+     "Daily position files by email"
     ]
    ],
    "inputs": [
     [
-     "The statement",
-     "PDF or Excel",
+     "The position file",
+     "CSV or PDF",
      "The email",
      "Required"
     ],
     [
-     "Payments made",
-     "ERP records",
-     "Payment runs, read only",
+     "Fund positions",
+     "Ledger records",
+     "Read only",
      "Required"
     ]
    ],
    "rules": [
-    "Never changes or stops a payment"
+    "Never books a trade or adjusts a position"
    ],
-   "output": "What matches and what doesn’t, and a draft email to the vendor.",
+   "output": "What matches and what doesn’t, and a draft query to the custodian.",
    "time": [
     "12 min",
     "40 min"
@@ -1353,27 +1299,27 @@
     [
      "teams",
      "Teams",
-     "Questions that name a vendor and ask about payment"
+     "Questions from the desk that name a trade or wire"
     ]
    ],
    "inputs": [
     [
-     "Vendor and invoice or month",
+     "Trade reference, counterparty or date",
      "Text",
      "From the question",
      "Required"
     ],
     [
-     "Payment runs and bank confirmations",
-     "ERP records",
+     "Settlement records and custodian confirmations",
+     "Ledger records",
      "Read only",
      "Required"
     ]
    ],
    "rules": [
-    "Answers only people who can see that vendor"
+    "Answers only people who can see that fund"
    ],
-   "output": "A one-line answer with the bank reference.",
+   "output": "A one-line answer with the custodian reference.",
    "time": [
     "2 min",
     "15 min"
@@ -1389,22 +1335,22 @@
    ],
    "inputs": [
     [
-     "Open purchase orders",
-     "Coupa records",
-     "Coupa",
+     "Month-end statements",
+     "PDF",
+     "Custodian emails",
      "Required"
     ],
     [
-     "Goods and services received",
-     "Coupa receipts",
-     "Coupa",
+     "Cash ledger balances",
+     "Ledger records",
+     "Fund ledger",
      "Required"
     ]
    ],
    "rules": [
-    "Drafts entries only. Never posts to the ledger"
+    "Drafts only. Never posts to the ledger"
    ],
-   "output": "Draft accrual entries and a summary for Rachel.",
+   "output": "Each account tied out, and a summary for Rachel.",
    "time": [
     "1 h",
     "3 h"
@@ -1414,28 +1360,28 @@
    "sources": [
     [
      "outlook",
-     "AP inbox",
-     "Emails with a credit note attached"
+     "Custodian notices",
+     "Corporate action notices by email"
     ]
    ],
    "inputs": [
     [
-     "The credit note",
+     "The notice",
      "PDF",
      "The email",
      "Required"
     ],
     [
-     "The original invoice",
-     "Coupa record",
-     "Looked up in Coupa",
+     "Position before the event",
+     "Ledger record",
+     "Looked up in the fund ledger",
      "Required"
     ]
    ],
    "rules": [
-    "Never applies a credit: you do it in Coupa"
+    "Never books the corporate action: you do it in the ledger"
    ],
-   "output": "A checked credit note.",
+   "output": "A matched corporate action.",
    "time": [
     "—",
     "20 min"
@@ -1446,123 +1392,123 @@
     [
      "cal",
      "Calendar",
-     "Recurring meetings"
+     "Friday aged-breaks review"
     ]
    ],
    "inputs": [
     [
-     "Notes or transcript",
-     "Text",
-     "From the meeting",
+     "Open breaks",
+     "Ledger records",
+     "Fund ledger",
      "Required"
     ]
    ],
    "rules": [],
-   "output": "Decisions, owners and next steps.",
+   "output": "Breaks open more than 5 days, each with an owner and next step.",
    "time": [
-    "3 min",
-    "15 min"
+    "10 min",
+    "45 min"
    ]
   }
  },
  "pastRuns": {
   "nda": [
    {
-    "t": "Northwind Data invoice",
-    "when": "Last Fri 10:12",
+    "t": "Northbridge statement, Friday",
+    "when": "Last Fri 07:22",
     "inputs": [
      4,
      4
     ],
-    "result": "14 fine, 1 Amber",
+    "result": "11 matched, 1 explained",
     "outcome": "good",
     "why": "Accepted with no changes.",
     "dur": "3 min",
     "steps": [
      "Inputs: all 4 found",
-     "Checked: 14 fine, 1 Amber",
+     "Matched 11, explained 1",
      "You accepted with no changes",
-     "No email needed"
+     "No query needed"
     ]
    },
    {
-    "t": "Kestrel invoice",
-    "when": "Last Thu 15:40",
+    "t": "Halden statement, Thursday",
+    "when": "Last Thu 07:40",
     "inputs": [
      4,
      4
     ],
-    "result": "13 fine, 2 Amber",
+    "result": "10 matched, 2 explained",
     "outcome": "fixed",
     "cat": "Wrong rule",
-    "why": "You changed payment terms from Amber to fine: Kestrel’s contract is Net 15. The skill learned it in v1.3.",
+    "why": "You changed a dividend break from open to explained: Halden books dividends net of withholding. The skill learned it in v1.2.",
     "dur": "7 min",
     "steps": [
      "Inputs: all 4 found",
-     "Checked: 13 fine, 2 Amber",
-     "You changed 1 finding",
-     "Email drafted and sent by you"
+     "Matched 10, explained 1, open 1",
+     "You changed 1 line",
+     "Query drafted and sent by you"
     ]
    },
    {
-    "t": "Pellucid Research invoice",
-    "when": "Last Wed 14:30",
+    "t": "Halden statement, Wednesday",
+    "when": "Last Wed 07:05",
     "inputs": [
      3,
      4,
-     "The PO number on the invoice doesn’t exist"
+     "The EUR statement hadn’t arrived"
     ],
-    "result": "Sent back to the vendor",
+    "result": "Ran again at 07:40",
     "outcome": "fixed",
     "cat": "Input problem",
-    "why": "The invoice quoted a PO that doesn’t exist, so Tend stopped and asked you. You asked Pellucid for a corrected invoice.",
+    "why": "The EUR statement hadn’t arrived, so Tend stopped and asked you. You ran it again once it came.",
     "dur": "9 min",
     "steps": [
-     "Inputs: PO not found, run paused",
-     "You asked the vendor",
-     "Waiting on a corrected invoice"
+     "Inputs: EUR statement missing, run paused",
+     "You waited for the statement",
+     "Ran again at 07:40"
     ]
    },
    {
-    "t": "Orion Data invoice",
-    "when": "Last Tue 11:05",
+    "t": "Northbridge statement, Tuesday",
+    "when": "Last Tue 07:18",
     "inputs": [
      4,
      4
     ],
-    "result": "15 fine",
+    "result": "12 matched",
     "outcome": "good",
     "why": "Accepted with no changes.",
     "dur": "2 min",
     "steps": [
      "Inputs: all 4 found",
-     "Checked: 15 fine",
+     "Matched all 12",
      "You accepted",
-     "No email needed"
+     "No query needed"
     ]
    },
    {
-    "t": "Sable Office Supplies invoice",
-    "when": "Last Mon 09:20",
+    "t": "Northbridge statement, Monday",
+    "when": "Last Mon 07:20",
     "inputs": [
      4,
      4
     ],
-    "result": "14 fine, 1 Amber",
+    "result": "11 matched, 1 explained",
     "outcome": "good",
     "why": "Accepted with no changes.",
     "dur": "3 min",
     "steps": [
      "Inputs: all 4 found",
-     "Checked: 14 fine, 1 Amber",
+     "Matched 11, explained 1",
      "You accepted",
-     "No email needed"
+     "No query needed"
     ]
    }
   ],
   "stmt": [
    {
-    "t": "Quantis statement, October",
+    "t": "Northbridge positions, October month end",
     "when": "Last month",
     "inputs": [
      2,
@@ -1574,47 +1520,47 @@
     "dur": "12 min",
     "steps": [
      "Inputs: both found",
-     "Matched 8 invoices, 1 difference",
+     "Matched 84 positions, 1 difference",
      "You accepted",
-     "Email drafted"
+     "Query drafted"
     ]
    }
   ],
   "payq": [
    {
-    "t": "Orion Data, November",
+    "t": "Halden FX trade, 2 December",
     "when": "Last week",
     "inputs": [
      2,
      2
     ],
-    "result": "Paid on 14 Nov",
+    "result": "Settled on 3 Dec",
     "outcome": "good",
     "why": "Accepted.",
     "dur": "1 min",
     "steps": [
-     "Found the payment run",
+     "Found the settlement",
      "Answered in the Teams thread"
     ]
    }
   ],
   "accr": [
    {
-    "t": "November accruals",
+    "t": "November tie-out",
     "when": "Last month",
     "inputs": [
      2,
      2
     ],
-    "result": "4 entries",
+    "result": "4 items to explain",
     "outcome": "fixed",
     "cat": "Missing context",
-    "why": "One receipt was logged late, so you added an entry by hand.",
+    "why": "One fee was booked late, so you explained it by hand.",
     "dur": "55 min",
     "steps": [
      "Inputs: both found",
-     "Drafted 4 entries",
-     "You added 1 by hand",
+     "Tied out 6 accounts, 4 items left",
+     "You explained 1 by hand",
      "Summary sent to Rachel"
     ]
    }
@@ -1623,36 +1569,36 @@
  "suggestedWorkflows": [
   {
    "id": "vsetup",
-   "name": "Vendor setup and bank changes",
+   "name": "Settlement instruction changes",
    "from": 0,
-   "ev": "Seen 3 times this month in your email: new-vendor forms, W-9s and bank letters",
+   "ev": "Seen 3 times this month in your email: brokers sending new settlement instructions",
    "steps": [
     [
-     "Gather the vendor documents",
+     "Gather the broker’s letter",
      "tend",
      null,
-     "New-vendor form, W-9 and bank letter"
+     "The new instructions, on letterhead"
     ],
     [
-     "Check the vendor documents",
+     "Check against our instruction list",
      "gap",
      null,
-     "No skill yet: create one, or fork Check a vendor invoice"
+     "No skill yet: create one, or fork Match and explain cash breaks"
     ],
     [
-     "Treasury verifies the bank details",
+     "Treasury verifies by call-back",
      "tend",
      null,
      "Tend opens a ServiceNow ticket"
     ],
     [
-     "Ask the vendor for what’s missing",
+     "Ask the broker for what’s missing",
      "skill",
      "reply",
      "Drafts only"
     ],
     [
-     "Add the vendor in Coupa",
+     "Update the instruction list",
      "you",
      null,
      "Outside Tend"
@@ -1664,41 +1610,35 @@
    },
    "inputs": [
     [
-     "New-vendor form",
-     "PDF",
-     "The email",
-     "Required"
-    ],
-    [
-     "W-9",
-     "PDF",
-     "The email",
-     "Required"
-    ],
-    [
-     "Bank letter",
+     "Broker letter",
      "PDF on letterhead",
      "The email",
+     "Required"
+    ],
+    [
+     "Settlement instruction list",
+     "SSI record",
+     "Read only",
      "Required"
     ]
    ]
   },
   {
    "id": "trueup",
-   "name": "Year-end vendor true-ups",
+   "name": "Broker commission checks",
    "from": 2,
-   "ev": "2 threads this week with Brightline and Halyard about year-end balances",
+   "ev": "2 threads this week with Halden and Northbridge about commission charges",
    "steps": [
     [
-     "Gather the statements",
+     "Gather the commission statements",
      "tend",
      null,
      ""
     ],
     [
-     "Match them to our payments",
+     "Check against the rate card",
      "skill",
-     "markup",
+     "quotes",
      ""
     ],
     [
@@ -1708,7 +1648,7 @@
      ""
     ],
     [
-     "Agree the balance with the vendor",
+     "Agree the charge with the broker",
      "you",
      null,
      ""
@@ -1719,14 +1659,14 @@
    },
    "inputs": [
     [
-     "Vendor statement",
+     "Commission statement",
      "PDF or Excel",
      "The email",
      "Required"
     ],
     [
-     "Payments this year",
-     "ERP records",
+     "Rate card",
+     "PDF",
      "Read only",
      "Required"
     ]
@@ -1738,15 +1678,15 @@
    {
     "id": "w-ts",
     "from": 2,
-    "t": "Make the timesheet required for hourly invoices",
-    "d": "1 of the last 7 runs couldn’t check the hours because it was missing. Tend will ask for it before running.",
+    "t": "Wait until 07:30 for the EUR statement",
+    "d": "1 of the last 7 runs started before the EUR statement arrived and couldn’t match the EUR lines. Tend will wait for it before running.",
     "tag": "Changes the inputs"
    },
    {
     "id": "w-tre",
     "from": 2,
-    "t": "Add a step: Treasury verifies changed bank details",
-    "d": "So a bank change never waits on your review. Tend opens the ServiceNow ticket right after the check.",
+    "t": "Add a step: Treasury verifies changed settlement instructions",
+    "d": "So an instruction change never waits on your review. Tend opens the ServiceNow ticket right after the match.",
     "tag": "Adds a step"
    }
   ],
@@ -1754,8 +1694,8 @@
    {
     "id": "w-stmt",
     "from": 0,
-    "t": "Start the match as soon as a statement arrives",
-    "d": "Statements wait a day on average before you open them.",
+    "t": "Start the match as soon as a position file arrives",
+    "d": "Position files wait about an hour before you open them.",
     "tag": "Runs it automatically"
    }
   ]
@@ -1799,50 +1739,50 @@
   ]
  },
  "reco": {
-  "markup": "Operations analysts use it for monthly statements",
-  "clause": "Popular with operations analysts",
-  "quotes": "Used in Operations for vendor renewals",
+  "markup": "Reconciliation analysts use it for position files",
+  "clause": "Popular with reconciliation analysts",
+  "quotes": "Used in Operations for broker commissions",
   "notes": "Used by 58 people this week"
  },
  "good": {
   "nda": [
-   "Invoices from consultancies, facilities and data vendors, checked against the contract, PO, timesheet and vendor record",
-   "“Check this invoice from Brightline” with the PDF attached"
+   "Cash statements from custodians and prime brokers, matched line by line to the fund ledger, with each break explained",
+   "“Match this morning’s Northbridge statement” with the PDF attached"
   ],
   "reply": [
-   "Turning a checked invoice or statement into a short, specific email to the vendor",
-   "“Email Brightline about the two Amber lines” after accepting a check"
+   "Turning an open break into a short, specific query to the custodian or broker",
+   "“Ask Northbridge about the open wire” after accepting a match"
   ],
   "markup": [
-   "Matching a vendor’s monthly statement against what we paid, and listing what doesn’t match",
-   "“Match Northwind’s November statement” with the statement attached"
+   "Matching a custodian’s position file against the fund’s books, and listing what doesn’t match",
+   "“Match today’s Northbridge positions” with the file attached"
   ],
   "clause": [
-   "Answering “has this been paid?” with the payment run and bank reference",
-   "“Has Kestrel been paid for October?”"
+   "Answering “did this settle?” with the settlement date and custodian reference",
+   "“Did yesterday’s Halden FX trade settle?”"
   ],
   "license": [
-   "Credit notes: original-invoice match, amount and how the money comes back, plus the invoice checks that apply",
-   "“Check this credit note” with the PDF attached"
+   "Corporate action breaks: the event, the position before and after, and any cash in lieu",
+   "“Match this corporate action” with the notice attached"
   ]
  },
  "chats": [
   {
    "id": "m1",
    "user": "mike",
-   "title": "Northwind Data invoice",
+   "title": "Northbridge statement, Fund C",
    "nda": null,
    "day": -1,
    "msgs": [
     {
      "id": 1,
      "k": "u",
-     "text": "Can you check this invoice from Northwind?"
+     "text": "Can you match this morning’s Northbridge statement?"
     },
     {
      "id": 2,
      "k": "a",
-     "text": "Checked with Check a vendor invoice v1.3: 14 fine, 1 Amber. Accepted."
+     "text": "Matched with Match and explain cash breaks v1.3: 11 matched, 1 explained. Accepted."
     }
    ]
   },
@@ -1873,17 +1813,17 @@
    "id": "in-lark",
    "g": "needs",
    "type": "nda",
-   "title": "Brightline Consulting invoice",
-   "meta": "07:42. $45,050 against PO-22817",
+   "title": "Northbridge Custody: Fund A cash statement",
+   "meta": "07:12. 12 lines to match",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
    "file": "larkspur",
    "act": "Run workflow",
-   "coach": "A first check against the contract and PO takes about a minute.",
+   "coach": "A first match against the ledger takes about a minute.",
    "cond": null
   },
   {
@@ -1892,16 +1832,16 @@
    "id": "in-bw",
    "g": "needs",
    "type": "markup",
-   "title": "Northwind Data sent their November statement",
-   "meta": "09:02",
+   "title": "Northbridge position file for Fund A",
+   "meta": "07:40",
    "src": [
     "outlook",
-    "Northwind accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "act": "Match positions",
+   "coach": "You haven’t tried Match position breaks. Position files took you about 40 minutes each last week.",
    "cond": null
   },
   {
@@ -1910,7 +1850,7 @@
    "id": "msg-priya",
    "g": "needs",
    "type": "message",
-   "title": "Priya: “Has Kestrel been paid for October?”",
+   "title": "Priya: “Did yesterday’s Halden FX trade settle?”",
    "meta": "08:31",
    "src": [
     "teams",
@@ -1919,7 +1859,7 @@
    "wf": "payq",
    "skill": "clause",
    "act": "Look it up",
-   "coach": "Look up a payment checks the payment run and the bank confirmation.",
+   "coach": "Look up a settlement checks the settlement records and the custodian confirmation.",
    "cond": null
   },
   {
@@ -1928,11 +1868,11 @@
    "id": "w-nw",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "You asked for a corrected invoice on Friday. No reply for 3 days",
+   "title": "Northbridge: aged break on the 2 December dividend",
+   "meta": "You queried it on Friday. No reply for 3 days",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -1944,11 +1884,11 @@
    "id": "w-orb",
    "g": "waiting",
    "type": "compliance",
-   "title": "Orbis Print invoice",
-   "meta": "Over $50,000, so it’s with Rachel for approval",
+   "title": "Break over $1M on Fund B",
+   "meta": "Over $1M, so it’s with Rachel",
    "src": [
     "coupa",
-    "approvals"
+    "fund ledger"
    ],
    "act": null,
    "cond": null
@@ -1959,17 +1899,17 @@
    "id": "in-corv",
    "g": "needs",
    "type": "nda",
-   "title": "Halyard Facilities invoice",
-   "meta": "07:15. $16,589 against PO-22904",
+   "title": "Halden Prime: Fund A cash statement",
+   "meta": "07:05. 12 lines to match",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
    "file": "corvane",
    "act": "Run workflow",
-   "coach": "Facilities invoices often include after-hours work.",
+   "coach": "Halden statements carry more FX than Northbridge’s.",
    "cond": null
   },
   {
@@ -1978,16 +1918,16 @@
    "id": "in-bw",
    "g": "needs",
    "type": "markup",
-   "title": "Northwind statement, follow-up 1",
-   "meta": "09:02",
+   "title": "Northbridge positions, follow-up 1",
+   "meta": "07:40",
    "src": [
     "outlook",
-    "Northwind accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "act": "Match positions",
+   "coach": "You haven’t tried Match position breaks. Position files took you about 40 minutes each last week.",
    "cond": null
   },
   {
@@ -1996,17 +1936,17 @@
    "id": "fu-lark",
    "g": "needs",
    "type": "followup",
-   "title": "Brightline: “Could you pay this one on Net 15?”",
-   "meta": "Reply to your email, 08:05",
+   "title": "Northbridge: “Can you tell us who the $18,400 wire was for?”",
+   "meta": "Reply to your query, 08:05",
    "src": [
     "outlook",
-    "Dana at Brightline"
+    "Ravi at Northbridge"
    ],
    "wf": "nda",
    "skill": "reply",
    "canned": "replyNet",
    "act": "Draft a response",
-   "coach": "The contract says Net 30. You agreed early payment once this year.",
+   "coach": "The wire is still open in the ledger. Halden’s desk may know the remitter.",
    "cond": null
   },
   {
@@ -2015,11 +1955,11 @@
    "id": "w-nw",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "You asked for a corrected invoice on Friday. No reply for 4 days",
+   "title": "Northbridge: aged break on the 2 December dividend",
+   "meta": "You queried it on Friday. No reply for 4 days",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2031,11 +1971,11 @@
    "id": "w-orb",
    "g": "waiting",
    "type": "compliance",
-   "title": "Orbis Print invoice",
-   "meta": "Over $50,000, so it’s with Rachel for approval",
+   "title": "Break over $1M on Fund B",
+   "meta": "Over $1M, so it’s with Rachel",
    "src": [
     "coupa",
-    "approvals"
+    "fund ledger"
    ],
    "act": null,
    "cond": null
@@ -2046,16 +1986,16 @@
    "id": "in-lic",
    "g": "needs",
    "type": "license",
-   "title": "Brightline credit note",
+   "title": "Larch Mining 2-for-1 split: position break",
    "meta": "08:45. A new kind of work: no skill yet",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian notices"
    ],
    "wf": "lic",
    "file": "license",
    "act": "Start",
-   "coach": "People in Operations asked for a credit-note skill 6 times this week.",
+   "coach": "People in Operations asked about corporate action breaks 6 times this week.",
    "cond": null
   },
   {
@@ -2064,16 +2004,16 @@
    "id": "in-bw",
    "g": "needs",
    "type": "markup",
-   "title": "Northwind statement, follow-up 2",
-   "meta": "09:02",
+   "title": "Northbridge positions, follow-up 2",
+   "meta": "07:40",
    "src": [
     "outlook",
-    "Northwind accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "You haven’t tried Match a vendor statement. Statements took you about 40 minutes each last week.",
+   "act": "Match positions",
+   "coach": "You haven’t tried Match position breaks. Position files took you about 40 minutes each last week.",
    "cond": null
   },
   {
@@ -2082,17 +2022,17 @@
    "id": "fu-lark",
    "g": "needs",
    "type": "followup",
-   "title": "Brightline: “Could you pay this one on Net 15?”",
-   "meta": "Reply to your email, yesterday",
+   "title": "Northbridge: “Can you tell us who the $18,400 wire was for?”",
+   "meta": "Reply to your query, yesterday",
    "src": [
     "outlook",
-    "Dana at Brightline"
+    "Ravi at Northbridge"
    ],
    "wf": "nda",
    "skill": "reply",
    "canned": "replyNet",
    "act": "Draft a response",
-   "coach": "The contract says Net 30. You agreed early payment once this year.",
+   "coach": "The wire is still open in the ledger. Halden’s desk may know the remitter.",
    "cond": null
   },
   {
@@ -2101,11 +2041,11 @@
    "id": "in-kes",
    "g": "needs",
    "type": "nda",
-   "title": "Sable Office Supplies invoice",
-   "meta": "07:58. $2,310 against PO-22950",
+   "title": "Northbridge Custody: Fund A cash statement",
+   "meta": "07:12. 12 lines to match",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
@@ -2119,11 +2059,11 @@
    "id": "w-nw",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "You asked for a corrected invoice on Friday. No reply for 5 days",
+   "title": "Northbridge: aged break on the 2 December dividend",
+   "meta": "You queried it on Friday. No reply for 5 days",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2135,17 +2075,17 @@
    "id": "rd-kes",
    "g": "ready",
    "type": "ready",
-   "title": "Sable Office Supplies invoice",
-   "meta": "Checked at 07:59 with Check a vendor invoice v1.5",
-   "result": "14 fine, 1 Amber",
+   "title": "Northbridge Custody: Fund A cash statement",
+   "meta": "Matched at 07:13 with Match and explain cash breaks v1.5",
    "src": [
     "tend",
-    "auto-run"
+    "on its own"
    ],
+   "result": "11 matched, 1 explained",
    "wf": "nda",
    "skill": "nda",
    "canned": "ndaSable",
-   "act": "Review the check",
+   "act": "Review the match",
    "cond": "auto_run"
   },
   {
@@ -2154,8 +2094,8 @@
    "id": "w-corv",
    "g": "waiting",
    "type": "compliance",
-   "title": "Halyard Facilities invoice",
-   "meta": "With Treasury since this morning. Verifying the new bank details",
+   "title": "Halden Prime: new settlement instructions",
+   "meta": "With Treasury since this morning. Verifying the new instructions by call-back",
    "src": [
     "servicenow",
     "Treasury ticket"
@@ -2171,11 +2111,11 @@
    "id": "w-nw",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "You asked for a corrected invoice on Friday. No reply for 6 days",
+   "title": "Northbridge: aged break on the 2 December dividend",
+   "meta": "You queried it on Friday. No reply for 6 days",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2187,17 +2127,17 @@
    "id": "rd-kes",
    "g": "ready",
    "type": "ready",
-   "title": "Sable Office Supplies invoice",
-   "meta": "Checked at 07:59 with Check a vendor invoice v1.5",
-   "result": "14 fine, 1 Amber",
+   "title": "Northbridge Custody: Fund A cash statement",
+   "meta": "Matched at 07:13 with Match and explain cash breaks v1.5",
    "src": [
     "tend",
-    "auto-run"
+    "on its own"
    ],
+   "result": "11 matched, 1 explained",
    "wf": "nda",
    "skill": "nda",
    "canned": "ndaSable",
-   "act": "Review the check",
+   "act": "Review the match",
    "cond": "auto_run"
   },
   {
@@ -2206,17 +2146,17 @@
    "id": "rd-sab",
    "g": "ready",
    "type": "ready",
-   "title": "Orion Data invoice",
-   "meta": "Checked at 08:12. Passed every check",
-   "result": "Ready to approve",
+   "title": "Halden Prime: Fund A cash statement",
+   "meta": "Matched at 07:06. Every line matched",
    "src": [
     "tend",
-    "auto-run"
+    "on its own"
    ],
+   "result": "Nothing to clear",
    "wf": "nda",
    "skill": "nda",
    "canned": "ndaClean",
-   "act": "Review the check",
+   "act": "Review the match",
    "cond": "auto_run"
   },
   {
@@ -2225,7 +2165,7 @@
    "id": "cmp-corv",
    "g": "needs",
    "type": "compliance",
-   "title": "Treasury verified Halyard’s new bank account",
+   "title": "Treasury verified Halden’s new settlement instructions",
    "meta": "09:40",
    "src": [
     "servicenow",
@@ -2234,7 +2174,7 @@
    "wf": "nda",
    "skill": "reply",
    "canned": "replyHalyard",
-   "act": "Email the vendor",
+   "act": "Draft a custodian query",
    "cond": "skill_v5"
   },
   {
@@ -2243,11 +2183,11 @@
    "id": "m-hal",
    "g": "needs",
    "type": "nda",
-   "title": "Quarry Systems invoice",
-   "meta": "08:10",
+   "title": "Northbridge Custody: Fund C cash statement",
+   "meta": "07:20",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
@@ -2262,16 +2202,16 @@
    "id": "m-mk",
    "g": "needs",
    "type": "markup",
-   "title": "Quantis sent their monthly statement",
-   "meta": "09:15",
+   "title": "Northbridge position file for Fund C",
+   "meta": "07:45",
    "src": [
     "outlook",
-    "Quantis accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "act": "Match positions",
+   "coach": "Reconciliation analysts use Match position breaks for position files.",
    "cond": null
   },
   {
@@ -2280,11 +2220,11 @@
    "id": "m-w",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "title": "Northbridge: aged break on Fund C",
+   "meta": "Queried Tuesday. No reply yet",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2296,11 +2236,11 @@
    "id": "m-hal",
    "g": "needs",
    "type": "nda",
-   "title": "Halden Systems invoice",
-   "meta": "08:10",
+   "title": "Northbridge Custody: Fund C cash statement",
+   "meta": "07:20",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
@@ -2315,16 +2255,16 @@
    "id": "m-mk",
    "g": "needs",
    "type": "markup",
-   "title": "Quantis sent their monthly statement",
-   "meta": "09:15",
+   "title": "Northbridge position file for Fund C",
+   "meta": "07:45",
    "src": [
     "outlook",
-    "Quantis accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "act": "Match positions",
+   "coach": "Reconciliation analysts use Match position breaks for position files.",
    "cond": null
   },
   {
@@ -2333,11 +2273,11 @@
    "id": "m-w",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "title": "Northbridge: aged break on Fund C",
+   "meta": "Queried Tuesday. No reply yet",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2349,17 +2289,17 @@
    "id": "m-hal",
    "g": "needs",
    "type": "nda",
-   "title": "Halden Systems invoice",
-   "meta": "08:10",
+   "title": "Northbridge Custody: Fund C cash statement",
+   "meta": "07:20",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
    "canned": "ndaSable",
    "act": "Run workflow",
-   "coach": "Attach the timesheet: yesterday’s check couldn’t confirm the hours without it.",
+   "coach": "Wait for the EUR statement: yesterday’s match couldn’t check the EUR lines without it.",
    "cond": null
   },
   {
@@ -2368,16 +2308,16 @@
    "id": "m-mk",
    "g": "needs",
    "type": "markup",
-   "title": "Quantis sent their monthly statement",
-   "meta": "09:15",
+   "title": "Northbridge position file for Fund C",
+   "meta": "07:45",
    "src": [
     "outlook",
-    "Quantis accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "act": "Match positions",
+   "coach": "Reconciliation analysts use Match position breaks for position files.",
    "cond": null
   },
   {
@@ -2386,11 +2326,11 @@
    "id": "m-w",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "title": "Northbridge: aged break on Fund C",
+   "meta": "Queried Tuesday. No reply yet",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2402,17 +2342,17 @@
    "id": "m-hal",
    "g": "needs",
    "type": "nda",
-   "title": "Halden Systems invoice",
-   "meta": "08:10",
+   "title": "Northbridge Custody: Fund C cash statement",
+   "meta": "07:20",
    "src": [
     "outlook",
-    "AP inbox"
+    "Custodian statements"
    ],
    "wf": "nda",
    "skill": "nda",
    "canned": "ndaSable",
    "act": "Run workflow",
-   "coach": "Attach the timesheet: yesterday’s check couldn’t confirm the hours without it.",
+   "coach": "Wait for the EUR statement: yesterday’s match couldn’t check the EUR lines without it.",
    "cond": null
   },
   {
@@ -2421,16 +2361,16 @@
    "id": "m-mk",
    "g": "needs",
    "type": "markup",
-   "title": "Quantis sent their monthly statement",
-   "meta": "09:15",
+   "title": "Northbridge position file for Fund C",
+   "meta": "07:45",
    "src": [
     "outlook",
-    "Quantis accounts"
+    "Northbridge positions"
    ],
    "wf": "stmt",
    "skill": "markup",
-   "act": "Match the statement",
-   "coach": "Operations analysts use Match a vendor statement for monthly statements.",
+   "act": "Match positions",
+   "coach": "Reconciliation analysts use Match position breaks for position files.",
    "cond": null
   },
   {
@@ -2439,11 +2379,11 @@
    "id": "m-w",
    "g": "waiting",
    "type": "followup",
-   "title": "Pellucid Research invoice",
-   "meta": "Asked for a corrected invoice Tuesday. No reply yet",
+   "title": "Northbridge: aged break on Fund C",
+   "meta": "Queried Tuesday. No reply yet",
    "src": [
     "outlook",
-    "sent to Ravi"
+    "sent to Ravi at Northbridge"
    ],
    "skill": "email",
    "act": "Draft a nudge",
@@ -2455,7 +2395,7 @@
    "id": "a-sum",
    "g": "needs",
    "type": "insight",
-   "title": "Summarize a document is being used for invoices",
+   "title": "Summarize a document is being used for statements",
    "meta": "7 runs this week marked “wrong skill”",
    "src": [
     "tend",
@@ -2471,7 +2411,7 @@
    "id": "a-lic",
    "g": "needs",
    "type": "insight",
-   "title": "Credit notes: 6 asks, no skill",
+   "title": "Corporate action breaks: 6 asks, no skill",
    "meta": "4 people in Operations",
    "src": [
     "tend",
@@ -2487,7 +2427,7 @@
    "id": "a-mk",
    "g": "needs",
    "type": "insight",
-   "title": "Vendor statements: 22% done with a skill in Operations",
+   "title": "Position breaks: 22% done with a skill in Operations",
    "meta": "The skill exists; few people know it",
    "src": [
     "tend",
@@ -2519,7 +2459,7 @@
    "id": "a-sum",
    "g": "needs",
    "type": "insight",
-   "title": "Summarize a document is being used for invoices",
+   "title": "Summarize a document is being used for statements",
    "meta": "7 runs this week marked “wrong skill”",
    "src": [
     "tend",
@@ -2535,7 +2475,7 @@
    "id": "a-lic",
    "g": "needs",
    "type": "insight",
-   "title": "Credit notes: 6 asks, no skill",
+   "title": "Corporate action breaks: 6 asks, no skill",
    "meta": "4 people in Operations",
    "src": [
     "tend",
@@ -2551,7 +2491,7 @@
    "id": "a-mk",
    "g": "needs",
    "type": "insight",
-   "title": "Vendor statements: 22% done with a skill in Operations",
+   "title": "Position breaks: 22% done with a skill in Operations",
    "meta": "The skill exists; few people know it",
    "src": [
     "tend",
@@ -2583,7 +2523,7 @@
    "id": "a-sum",
    "g": "needs",
    "type": "insight",
-   "title": "Summarize a document is being used for invoices",
+   "title": "Summarize a document is being used for statements",
    "meta": "7 runs this week marked “wrong skill”",
    "src": [
     "tend",
@@ -2599,7 +2539,7 @@
    "id": "a-lic",
    "g": "needs",
    "type": "insight",
-   "title": "Credit notes: 6 asks, no skill",
+   "title": "Corporate action breaks: 6 asks, no skill",
    "meta": "4 people in Operations",
    "src": [
     "tend",
@@ -2615,7 +2555,7 @@
    "id": "a-mk",
    "g": "needs",
    "type": "insight",
-   "title": "Vendor statements: 22% done with a skill in Operations",
+   "title": "Position breaks: 22% done with a skill in Operations",
    "meta": "The skill exists; few people know it",
    "src": [
     "tend",
@@ -2647,7 +2587,7 @@
    "id": "a-sum",
    "g": "needs",
    "type": "insight",
-   "title": "Summarize a document is being used for invoices",
+   "title": "Summarize a document is being used for statements",
    "meta": "7 runs this week marked “wrong skill”",
    "src": [
     "tend",
@@ -2663,7 +2603,7 @@
    "id": "a-lic",
    "g": "needs",
    "type": "insight",
-   "title": "Credit notes: 6 asks, no skill",
+   "title": "Corporate action breaks: 6 asks, no skill",
    "meta": "4 people in Operations",
    "src": [
     "tend",
@@ -2679,7 +2619,7 @@
    "id": "a-mk",
    "g": "needs",
    "type": "insight",
-   "title": "Vendor statements: 22% done with a skill in Operations",
+   "title": "Position breaks: 22% done with a skill in Operations",
    "meta": "The skill exists; few people know it",
    "src": [
     "tend",

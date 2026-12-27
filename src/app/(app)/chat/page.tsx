@@ -20,7 +20,7 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
   const todays = tasks.filter((x) => x.grp !== 'waiting' && (x.documentId || x.skillId)).slice(0, 3);
   const lark = chats.find((c) => c.documentId === 'larkspur');
   const corv = chats.find((c) => c.documentId === 'corvane');
-  const line = corv && s.day >= 2 ? 'Yesterday\u2019s Halyard invoice went to Treasury.' : lark ? 'Last time you ran Vendor invoices on the Brightline invoice.' : 'Run a workflow, use one skill, or just ask.';
+  const line = corv && s.day >= 2 ? 'Yesterday\u2019s Halden instruction change went to Treasury.' : lark ? 'Last time you ran Daily cash breaks on the Northbridge statement.' : 'Run a workflow, use one skill, or just ask.';
   return (
     <div className="scrollarea"><div className="wrap" style={{ paddingTop: '7vh' }}>
       <h1 className="hello" style={{ textAlign: 'center' }}>What&rsquo;s next, {s.persona.first}?</h1>
@@ -41,7 +41,7 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
       <div className="ecsec"><h3>Or use one skill</h3>
         <div className="chips" style={{ marginTop: 6 }}>
           {data.skills.slice(0, 5).map((k) => <StartChip key={k.id} input={{ skillId: k.id }} icon="leaf">{k.name}</StartChip>)}
-          <StartChip input={{ text: 'How do I use you for vendor invoices?' }} icon="spark">How do I use this?</StartChip>
+          <StartChip input={{ text: 'How do I use you for cash breaks?' }} icon="spark">How do I use this?</StartChip>
         </div></div>
     </div></div>
   );

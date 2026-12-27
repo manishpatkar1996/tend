@@ -1,5 +1,5 @@
 // Read-only tools the chat model can call. Each one looks something up in the demo's fixture connectors
-// (Coupa purchase orders, the vendor list, ERP payments, past runs, skills). None of them can change anything.
+// (the fund ledger's cash accounts, counterparties and their settlement instructions, settlements, past runs, skills). None of them can change anything.
 import { desc, eq, ilike, or } from 'drizzle-orm';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -11,30 +11,30 @@ import { memory, scrubForMemory } from '@/lib/ai/memory';
 
 export function readOnlyTools(db: Db, personaId: string) {
   return {
-    lookupPurchaseOrder: tool({
-      description: 'Look up a purchase order in Coupa by its number, e.g. PO-22817. Returns the vendor, what it covers, the amount left and the cost center.',
-      inputSchema: z.object({ po: z.string() }),
-      execute: async ({ po }) => (await db.select().from(t.purchaseOrders).where(eq(t.purchaseOrders.id, po.trim().toUpperCase())))[0] ?? { error: `No purchase order ${po}` },
+    lookupLedgerAccount: tool({
+      description: 'Look up a cash account in the fund ledger by name, e.g. Fund A USD cash account. Returns the custodian, what the ledger shows and the fund.',
+      inputSchema: z.object({ account: z.string() }),
+      execute: async ({ account }) => (await db.select().from(t.purchaseOrders).where(ilike(t.purchaseOrders.id, `%${account.trim()}%`)))[0] ?? { error: `No ledger account matching ${account}` },
     }),
-    lookupVendor: tool({
-      description: 'Look up a vendor in the vendor list by name. Returns whether it is approved and the last four digits of the bank account on file.',
+    lookupCounterparty: tool({
+      description: 'Look up a custodian, broker or other counterparty by name. Returns the last four digits of the account in the settlement instructions on file.',
       inputSchema: z.object({ name: z.string() }),
       execute: async ({ name }) => {
         const rows = await db.select().from(t.vendors).where(ilike(t.vendors.name, `%${name.split(' ')[0]}%`));
-        return rows.length ? rows : { error: `No vendor matching ${name}` };
+        return rows.length ? rows : { error: `No counterparty matching ${name}` };
       },
     }),
-    lookupPayment: tool({
-      description: 'Look up whether an invoice has been paid, by invoice number (e.g. KS-1022) or vendor name. Returns the payment date, amount and bank reference.',
-      inputSchema: z.object({ invoiceOrVendor: z.string() }),
-      execute: async ({ invoiceOrVendor }) => {
-        const q = invoiceOrVendor.toLowerCase();
+    lookupSettlement: tool({
+      description: 'Look up whether a trade or wire settled, by reference (e.g. FX-55102) or counterparty name. Returns the settlement date, amount and custodian reference.',
+      inputSchema: z.object({ referenceOrCounterparty: z.string() }),
+      execute: async ({ referenceOrCounterparty }) => {
+        const q = referenceOrCounterparty.toLowerCase();
         const hits = PAYMENTS.filter((p) => p.invoice.toLowerCase() === q || p.vendor.toLowerCase().includes(q.split(' ')[0]));
-        return hits.length ? hits : { result: `No payment found for ${invoiceOrVendor}` };
+        return hits.length ? hits : { result: `No settlement found for ${referenceOrCounterparty}` };
       },
     }),
     recentRuns: tool({
-      description: 'List this person\u2019s recent workflow runs, newest first, optionally only those whose title mentions a vendor. Returns the title, status and outcome.',
+      description: 'List this person\u2019s recent workflow runs, newest first, optionally only those whose title mentions a custodian or broker. Returns the title, status and outcome.',
       inputSchema: z.object({ vendor: z.string().optional() }),
       execute: async ({ vendor }) => {
         const rows = await db.select({ title: t.runs.title, status: t.runs.status, outcome: t.runs.outcome, when: t.runs.whenLabel, summary: t.runs.summary })
@@ -63,7 +63,7 @@ export type MemoryChange = { kind: 'saved' | 'forgot'; text: string };
 export function memoryTools(personaId: string, changes: MemoryChange[]) {
   return {
     remember: tool({
-      description: 'Save one lasting fact about how this person works, when they ask you to remember something. Write it as a short third-person sentence, e.g. "Dana at Brightline prefers a call before any bank change". Never include amounts or account numbers.',
+      description: 'Save one lasting fact about how this person works, when they ask you to remember something. Write it as a short third-person sentence, e.g. "Ravi at Northbridge prefers a call before any instruction change". Never include amounts or account numbers.',
       inputSchema: z.object({ fact: z.string().min(3).max(300) }),
       execute: async ({ fact }) => {
         const text = scrubForMemory(fact).trim();

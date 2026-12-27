@@ -77,8 +77,8 @@ export function StepForm({ init, skills, onSave, onCancel }: { init?: EditStep; 
   return (
     <div className="stepform">
       <b>{init ? 'Edit step' : 'Add a step'}</b>
-      <label>Step name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Check the W-9 is signed" /></label>
-      <label>What happens in this step<textarea className="search" rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Compare the signature and date on the W-9 with the new-vendor form." /></label>
+      <label>Step name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Check the letter is signed" /></label>
+      <label>What happens in this step<textarea className="search" rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Compare the new instructions with the ones on our list." /></label>
       <div className="sfwho" role="radiogroup" aria-label="Who does it">
         {([['you', 'users', 'You', 'You do it by hand'], ['skill', 'leaf', 'Tend, with a skill', 'A skill does it the same way every time'], ['tend', 'spark', 'Tend, automatically', 'Looks something up, routes or files it']] as const).map(([k, ic, t, d]) => (
           <button key={k} role="radio" aria-checked={who === k} className={'sfopt' + (who === k ? ' on' : '')} onClick={() => setWho(k)}><span className={'fnode sm ' + k}><Icon name={ic} /></span><span><b>{t}</b><small>{d}</small></span></button>
@@ -98,7 +98,7 @@ export function StepForm({ init, skills, onSave, onCancel }: { init?: EditStep; 
   );
 }
 
-const SOURCES: [string, string][] = [['outlook', 'Outlook'], ['teams', 'Teams'], ['servicenow', 'ServiceNow'], ['coupa', 'Coupa'], ['cal', 'Calendar']];
+const SOURCES: [string, string][] = [['outlook', 'Outlook'], ['teams', 'Teams'], ['servicenow', 'ServiceNow'], ['coupa', 'Fund ledger'], ['cal', 'Calendar']];
 type Input = { name: string; format: string; from: string; required: string };
 export type Draft = { suggestionId: string | null; name: string; description: string; steps: EditStep[]; sources: string[]; inputs: Input[] };
 
@@ -126,8 +126,8 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
     <>
       <section className="panel" style={{ marginTop: 18 }}><h2>The work</h2>
         <div className="formgrid">
-          <label>Name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Vendor setup and bank changes" /></label>
-          <label>What it is, in a sentence<input className="search" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. New vendors send a form, a W-9 and a bank letter; I check them and set the vendor up" /></label>
+          <label>Name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Settlement instruction changes" /></label>
+          <label>What it is, in a sentence<input className="search" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Brokers send new settlement instructions; I check them against our list and send them to Treasury" /></label>
         </div>
         {!steps.length && <button className="btn pri" style={{ marginTop: 12 }} disabled={!name.trim() && !desc.trim()} onClick={draftSteps}><Icon name="spark" /> Draft the steps</button>}
       </section>
@@ -136,7 +136,7 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
           <FlowEditor initial={steps} skills={skills} onChange={setSteps} /></section>
         <section className="panel" style={{ marginTop: 16 }}><h2>Inputs it needs</h2><p className="sub">Checked before every run</p>
           <table className="wfdtab"><tbody>{inputs.map((x, i) => <tr key={i}><td><b>{x.name}</b></td><td className="desc">{x.format}</td><td className="desc">{x.from}</td><td><button className={'req' + (x.required === 'Required' ? ' on' : '')} onClick={() => setInputs(inputs.map((y, j) => (j === i ? { ...y, required: y.required === 'Required' ? 'Optional' : 'Required' } : y)))}>{x.required}</button></td><td><button className="iconbtn sm" aria-label={`Remove ${x.name}`} onClick={() => setInputs(inputs.filter((_, j) => j !== i))}><Icon name="x" /></button></td></tr>)}</tbody></table>
-          <div className="asrow" style={{ marginTop: 10 }}><input className="search" placeholder="Add an input, e.g. Signed contract" value={inName} onChange={(e) => setInName(e.target.value)} /><select className="search" value={inFmt} onChange={(e) => setInFmt(e.target.value)}>{['PDF', 'Excel', 'Email', 'Coupa record'].map((f) => <option key={f}>{f}</option>)}</select><button className="btn" disabled={!inName.trim()} onClick={() => { setInputs([...inputs, { name: inName.trim(), format: inFmt, from: 'The email', required: 'Required' }]); setInName(''); }}>Add input</button></div>
+          <div className="asrow" style={{ marginTop: 10 }}><input className="search" placeholder="Add an input, e.g. Broker letter" value={inName} onChange={(e) => setInName(e.target.value)} /><select className="search" value={inFmt} onChange={(e) => setInFmt(e.target.value)}>{['PDF', 'Excel', 'Email', 'Coupa record'].map((f) => <option key={f}>{f}</option>)}</select><button className="btn" disabled={!inName.trim()} onClick={() => { setInputs([...inputs, { name: inName.trim(), format: inFmt, from: 'The email', required: 'Required' }]); setInName(''); }}>Add input</button></div>
         </section>
         <section className="panel" style={{ marginTop: 16 }}><h2>Where the work comes from</h2><div className="chips" style={{ marginTop: 8 }}>{SOURCES.map(([k, l]) => <label key={k} className={'chip' + (sources.includes(k) ? ' on' : '')}><input type="checkbox" checked={sources.includes(k)} onChange={() => setSources(sources.includes(k) ? sources.filter((x) => x !== k) : [...sources, k])} /> {l}</label>)}</div></section>
         <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>

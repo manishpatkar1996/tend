@@ -13,9 +13,9 @@ export { knownCondition } from './conditions';
 
 const emit = (db: Db, runId: number, type: string, data: Record<string, unknown> = {}) => db.insert(t.events).values({ runId, type, data });
 
-/** A "you" step that happens outside Tend (approving in Coupa, adding a vendor): handed off, not waited on. */
+/** A "you" step that happens outside Tend (clearing a break in the ledger, updating instructions): handed off, not waited on. */
 export function isHandoff(step: Pick<Step, 'kind' | 'name' | 'description'>) {
-  return step.kind === 'you' && /\b(in coupa|in the payment system|outside tend)\b/i.test(`${step.name} ${step.description ?? ''}`);
+  return step.kind === 'you' && /\b(in coupa|in the payment system|in the ledger|outside tend)\b/i.test(`${step.name} ${step.description ?? ''}`);
 }
 
 export const isGather = (step: Pick<Step, 'kind' | 'name'>) => step.kind === 'tend' && /^gather/i.test(step.name);
@@ -76,7 +76,7 @@ async function execute(ctx: RunContext, step: Step, deps: RunnerDeps): Promise<O
     return next();
   }
 
-  // A step with no skill yet, or one naming a skill that doesn't exist yet (the credit note before the fork).
+  // A step with no skill yet, or one naming a skill that doesn't exist yet (the corporate action before the fork).
   const hasSkill = step.kind === 'skill' && !!step.skillId && (await db.select({ id: t.skills.id }).from(t.skills).where(eq(t.skills.id, step.skillId))).length > 0;
   if (step.kind === 'gap' || (step.kind === 'skill' && !hasSkill)) {
     state.needs = { kind: 'skill', position: pos, step: step.name };
@@ -202,7 +202,7 @@ export async function resume(db: Db, runId: number, d: Decision): Promise<Advanc
     if (d.accept) {
       if (!d.edits?.length && !d.flags?.length) await signal('accept', { skillId: state.findingsBy?.skillId, version: state.findingsBy?.version });
       if (state.findingsBy && state.findings?.length) {
-        // A flag without an edit says the finding is wrong but not what's right, so that check isn't part of the keeper.
+        // A flag without an edit says the finding is wrong but not what's right, so that check isn't part of the saved answer.
         const expected = state.findings.filter((f) => !f.flag || f.editedTo).map((f) => ({ check: f.check, status: finalStatus(f) }));
         await db.insert(t.keepers).values({ skillId: state.findingsBy.skillId, runId, documentId: run.documentId, label: run.title, expected });
       }

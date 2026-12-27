@@ -9,8 +9,8 @@ test('password gate, then Sarah sees Monday on Home', async ({ page }) => {
   await page.getByLabel('Password').fill('demo-pass');
   await page.getByRole('button', { name: 'Enter' }).click();
   await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
-  await expect(page.getByText('Brightline Consulting invoice')).toBeVisible();
-  await expect(page.locator('[data-task="in-lark"]').getByText('Vendor invoices')).toBeVisible();
+  await expect(page.getByText('Northbridge Custody: Fund A cash statement')).toBeVisible();
+  await expect(page.locator('[data-task="in-lark"]').getByText('Daily cash breaks')).toBeVisible();
   await expect(page.getByText('Things to improve')).toBeVisible();
 });
 
@@ -20,7 +20,7 @@ test('switching persona shows Mike\u2019s work', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Enter' }).click();
   await page.getByRole('button', { name: /Mike/ }).click();
   await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
-  await expect(page.getByText('Quarry Systems invoice')).toBeVisible();
+  await expect(page.getByText('Northbridge Custody: Fund C cash statement')).toBeVisible();
   await page.getByRole('button', { name: /Sarah/ }).click();
   await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
   void context;
@@ -32,7 +32,7 @@ test('workflows page lists the seeded workflows', async ({ page }) => {
   await page.getByRole('button', { name: 'Enter' }).click();
   await page.getByRole('link', { name: 'Workflows' }).first().click();
   await expect(page.getByRole('tab', { name: 'My workflows (6)' })).toBeVisible();
-  await expect(page.locator('[data-workflow="nda"]').getByText('Check the invoice')).toBeVisible();
+  await expect(page.locator('[data-workflow="nda"]').getByText('Match and explain the breaks')).toBeVisible();
 });
 
 test('health check is public and reports the seed', async ({ request }) => {

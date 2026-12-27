@@ -7,9 +7,9 @@ export type LogRow = { skill: string; sid: string; v: number; change: string; so
 
 // Sample adoption figures for Operations, Legal and Compliance. All made up, from the prototype.
 const FUNNELS: Record<string, { cov: string; rows: [string, number, string][] }> = {
-  nda: { cov: '58%', rows: [['Eligible', 18, ''], ['Aware', 16, 'Two never saw it on Home'], ['Tried', 14, 'Unsure it was cleared for facilities vendors'], ['Got a result', 14, ''], ['Accepted', 12, 'Wrong rule on payment terms'], ['Came back within 7 days', 10, ''], ['Habit', 6, 'Low invoice volume for three people']] },
-  summarize: { cov: 'No task source yet', rows: [['Eligible', 63, ''], ['Aware', 52, 'Not featured outside Operations'], ['Tried', 41, ''], ['Got a result', 40, ''], ['Accepted', 26, 'Used for invoices: wrong skill'], ['Came back within 7 days', 18, ''], ['Habit', 8, '']] },
-  cashbreak: { cov: '71%', rows: [['Eligible', 24, ''], ['Aware', 23, ''], ['Tried', 22, ''], ['Got a result', 21, 'Missing custodian statement'], ['Accepted', 17, 'FX tolerance, fixed in v1.5'], ['Came back within 7 days', 15, ''], ['Habit', 11, '']] },
+  nda: { cov: '58%', rows: [['Eligible', 18, ''], ['Aware', 16, 'Two never saw it on Home'], ['Tried', 14, 'Unsure it was cleared for prime broker statements'], ['Got a result', 14, ''], ['Accepted', 12, 'Wrong rule on FX timing'], ['Came back within 7 days', 10, ''], ['Habit', 6, 'Few statements for three people']] },
+  summarize: { cov: 'No task source yet', rows: [['Eligible', 63, ''], ['Aware', 52, 'Not featured outside Operations'], ['Tried', 41, ''], ['Got a result', 40, ''], ['Accepted', 26, 'Used for statements: wrong skill'], ['Came back within 7 days', 18, ''], ['Habit', 8, '']] },
+  cashbreak: { cov: '71%', rows: [['Eligible', 24, ''], ['Aware', 23, ''], ['Tried', 22, ''], ['Got a result', 21, 'Missing custodian statement'], ['Accepted', 17, 'Wrong owner on two breaks, fixed in v1.5'], ['Came back within 7 days', 15, ''], ['Habit', 11, '']] },
 };
 const BEFORE_AFTER: Record<number, [string, string]> = { 4: ['76%', '81%'], 5: ['81%', '84%'], 6: ['84%', '85%'] };
 const TABS: [string, string][] = [['overview', 'Overview'], ['funnel', 'Funnel'], ['quality', 'Quality and learning'], ['people', 'People and opportunities']];
@@ -38,17 +38,17 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
       {tab === 'overview' && (
         <div className="homegrid" style={{ marginTop: 0 }}>
           <div className="stats">
-            <div className="stat"><b>58%</b><span>Of Operations’ vendor invoices were checked with a skill (coverage), up from 31% a month ago</span></div>
+            <div className="stat"><b>58%</b><span>Of Operations’ cash statements were matched with a skill (coverage), up from 31% a month ago</span></div>
             <div className="stat"><b>41 of 63</b><span>Eligible people used a skill this week</span></div>
             <div className="stat"><b>{log.length}</b><span>Skill changes this week, {undone} undone, all checked</span></div>
           </div>
           <div className="dgrid">
             <section className="panel" aria-label="Coverage by team"><h2>Coverage by team</h2><p className="sub">Share of eligible tasks done with a skill</p>
-              {([['Compliance: pre-clearance', 72], ['Operations: cash breaks', 71], ['Operations: vendor invoices', 58], ['Operations: vendor statements', 22]] as [string, number][]).map(([k, v]) => <div className="frow" style={{ marginBottom: 8 }} key={k}><span>{k}</span><Bar v={v} max={100} /><span className="n">{v}%</span></div>)}
+              {([['Compliance: pre-clearance', 72], ['Operations: aged breaks', 71], ['Operations: cash breaks', 58], ['Operations: position breaks', 22]] as [string, number][]).map(([k, v]) => <div className="frow" style={{ marginBottom: 8 }} key={k}><span>{k}</span><Bar v={v} max={100} /><span className="n">{v}%</span></div>)}
             </section>
             <section className="panel" aria-label="Outcomes"><h2>Outcomes</h2><p className="sub">One measure per function, median this month versus before</p>
               <table><thead><tr><th>Function</th><th>Measure</th><th>Now</th><th>Before</th></tr></thead><tbody>
-                <tr><td>Operations</td><td>Invoice received to approved</td><td className="up">1.6 days</td><td>4.2 days</td></tr>
+                <tr><td>Operations</td><td>Statement in to breaks cleared</td><td className="up">2.1 hours</td><td>5.5 hours</td></tr>
                 <tr><td>Compliance</td><td>Pre-clearance request to answer</td><td className="up">6 min</td><td>2.1 h</td></tr>
                 <tr><td>Operations</td><td>Cash break opened to resolved</td><td className="up">5.2 h</td><td>7.9 h</td></tr>
               </tbody></table>
@@ -60,13 +60,13 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
       {tab === 'funnel' && (
         <div className="dgrid">
           <section className="panel span2" aria-label="Where people stall"><h2>Where people stall</h2><p className="sub">This week, by skill, with the main reason at each drop</p>
-            <div className="skillsel">{([['nda', 'Check a vendor invoice'], ['summarize', 'Summarize a document'], ['cashbreak', 'Explain a cash break']] as [string, string][]).map(([k, l]) => <button key={k} className={skill === k ? 'on' : ''} aria-pressed={skill === k} onClick={() => setSkill(k)}>{l}</button>)}</div>
+            <div className="skillsel">{([['nda', 'Match and explain cash breaks'], ['summarize', 'Summarize a document'], ['cashbreak', 'Review aged breaks']] as [string, string][]).map(([k, l]) => <button key={k} className={skill === k ? 'on' : ''} aria-pressed={skill === k} onClick={() => setSkill(k)}>{l}</button>)}</div>
             <div className="funnel">{F.rows.map(([k, v, why], i) => (
               <div className="frow" key={k}><span>{k}{why && <small>{why}</small>}</span><Bar v={v} max={max} /><span className="n">{v}{i > 0 && <small>{Math.round((v / F.rows[i - 1][1]) * 100)}%</small>}</span></div>
             ))}</div>
             <p className="desc" style={{ marginTop: 12 }}>Coverage: <b>{F.cov}</b> of the matching tasks people received.</p>
           </section>
-          <section className="panel span2" aria-label="Return rate by first-use week"><h2>Return rate by first-use week</h2><p className="sub">Check a vendor invoice</p>
+          <section className="panel span2" aria-label="Return rate by first-use week"><h2>Return rate by first-use week</h2><p className="sub">Match and explain cash breaks</p>
             <table><thead><tr><th>First used</th><th>People</th><th>Came back in week 2</th><th>Habit by week 4</th></tr></thead><tbody>
               {[['1 Dec', 6, '67%', '50%'], ['8 Dec', 5, '80%', '40%'], ['15 Dec', 7, '71%', 'Too early'], ['22 Dec', 4, 'Too early', 'Too early']].map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}
             </tbody></table>
@@ -109,22 +109,22 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
           <section className="panel" aria-label="Champions"><h2>Champions</h2><p className="sub">Whose fixes and skills helped the most people</p>
             <table><tbody>
               <tr><td>Sarah Chen</td><td>{Math.max(helped, 1)} colleague{Math.max(helped, 1) === 1 ? '' : 's'} helped by her fixes; 14 runs</td></tr>
-              <tr><td>Priya Nair</td><td>Created Match a vendor statement; used by 6 people</td></tr>
+              <tr><td>Priya Nair</td><td>Created Match position breaks; used by 6 people</td></tr>
               <tr><td>Tom Becker (Ops)</td><td>4 fixes to Explain a cash break</td></tr>
             </tbody></table>
           </section>
           <section className="panel" aria-label="Tried once, didn’t return"><h2>Tried once, didn’t return</h2><p className="sub">Names shown because everyone here is made up</p>
             <table><tbody>
               <tr><td>Jordan Lee</td><td>Summarize a document. Last reason: wrong skill</td></tr>
-              <tr><td>Ana Ruiz</td><td>Check a vendor invoice. Didn’t know which PO to pick</td></tr>
+              <tr><td>Ana Ruiz</td><td>Match and explain cash breaks. Didn’t know which ledger account to pick</td></tr>
               <tr><td>Ben Okafor</td><td>Explain a cash break. Left after 40 seconds</td></tr>
             </tbody></table>
           </section>
           <section className="panel" aria-label="Where the pull is"><h2>Where the pull is</h2><p className="sub">Repeated asks with no skill, and tasks with low coverage</p>
             <table><tbody>
-              <tr><td>“Check this credit note”</td><td>6 asks by 4 people. <Link className="btn" href="/skills/new?fork=nda">Fork a skill</Link></td></tr>
-              <tr><td>“Explain this vendor contract renewal”</td><td>4 asks by 2 people</td></tr>
-              <tr><td>Vendor statements (Operations)</td><td>22% coverage; skill exists but few know it</td></tr>
+              <tr><td>“Match this corporate action”</td><td>6 asks by 4 people. <Link className="btn" href="/skills/new?fork=nda">Fork a skill</Link></td></tr>
+              <tr><td>“Explain this failed trade”</td><td>4 asks by 2 people</td></tr>
+              <tr><td>Position breaks (Operations)</td><td>22% coverage; skill exists but few know it</td></tr>
             </tbody></table>
           </section>
           <section className="panel" aria-label="Core AI picks"><h2>Core AI picks</h2><p className="sub">Featured on Home for each team. Sarah and Mike are in Operations.</p>

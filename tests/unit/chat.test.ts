@@ -19,52 +19,53 @@ const msgs = async (id: string) => db.select().from(schema.chatMessages).where(e
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
 
 describe('chat', () => {
-  it('Brightline from Home: inputs, form, review, accept as a keeper, vendor email, done', async () => {
+  it('Northbridge from Home: inputs, form, review, accept as a saved answer, custodian query, done', async () => {
     const id = (await chat.openTask(db, 'sarah', 0, 'in-lark'))!;
     expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'inputs', 'form']);
     const inputs = (await last(id, 'inputs')).payload as { rows: [string, string, boolean, string][] };
-    expect(inputs.rows[1]).toEqual(['Purchase order', 'Coupa record', false, 'Coupa isn\u2019t connected, so I\u2019ll ask you']);
+    expect(inputs.rows[1]).toEqual(['Cash ledger', 'Ledger record', false, 'The fund ledger isn\u2019t connected, so I\u2019ll ask you']);
     expect(await db.select().from(schema.startedTasks).where(eq(schema.startedTasks.taskId, 'in-lark'))).toHaveLength(1);
 
     await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
     const rv = await last(id, 'review');
     const p = rv.payload as unknown as chat.ReviewPayload;
-    expect(p.findings).toHaveLength(15);
+    expect(p.findings).toHaveLength(12);
     expect(p.findings.filter((f) => f.status === 'amber')).toHaveLength(2);
+    expect(p.findings.filter((f) => f.status === 'red')).toHaveLength(1);
     const facts = await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.personaId, 'sarah'));
-    expect(facts.some((f) => f.text === 'Invoices are billed to Ashby Lane Capital US LLC')).toBe(true);
+    expect(facts.some((f) => f.text === 'Morning statements are for Fund A')).toBe(true);
 
     await chat.acceptReview(db, 'sarah', id, rv.id);
     const wrap = (await last(id, 'wrap')).payload as { items: chat.WrapItem[]; next: string };
     expect(wrap.items).toEqual([expect.objectContaining({ k: 'keeper' })]);
-    expect(wrap.next).toBe('Email the vendor');
+    expect(wrap.next).toBe('Draft a custodian query');
     expect((await db.select().from(schema.keepers).where(eq(schema.keepers.runId, p.runId)))).toHaveLength(1);
 
     await chat.emailVendor(db, 'sarah', id);
     const draft = (await last(id, 'draft')).payload as { body: string };
-    expect(draft.body).toMatch(/^Hi Dana/);
+    expect(draft.body).toMatch(/^Hi Ravi/);
     const [run] = await db.select().from(schema.runs).where(eq(schema.runs.id, p.runId));
     expect(run.status).toBe('done');
   });
 
-  it('Halyard: an edit becomes a skill gap, the missing log is context, a flag goes to tonight', async () => {
+  it('Halden: an edit becomes a skill gap, the missing EUR statement is context, a flag goes to tonight', async () => {
     const id = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
     await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
     const rv = await last(id, 'review');
-    await chat.setFindingStatus(db, 'sarah', id, rv.id, 'rate', 'red');
-    await chat.flagFinding(db, 'sarah', id, rv.id, 'bank', 'Should have escalated');
+    await chat.setFindingStatus(db, 'sarah', id, rv.id, 'fx', 'red');
+    await chat.flagFinding(db, 'sarah', id, rv.id, 'ssi', 'Should have escalated');
     await chat.acceptReview(db, 'sarah', id, rv.id);
     const w = await last(id, 'wrap');
     const items = (w.payload as { items: chat.WrapItem[] }).items;
     expect(items.map((i) => i.k)).toEqual(['gap', 'context', 'tonight']);
-    expect(items[0].t).toMatch(/after-hours line Red/);
+    expect(items[0].t).toMatch(/FX break Open/);
     const sig = await db.select().from(schema.signals).where(eq(schema.signals.runId, (rv.payload as unknown as chat.ReviewPayload).runId));
     expect(sig.map((s) => s.type).sort()).toEqual(['edit', 'flag']);
     await chat.wrapChoice(db, 'sarah', id, w.id, 1, 'context');
-    expect((await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.text, 'Ask for the timesheet or delivery note before checking')))).toHaveLength(1);
+    expect((await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.text, 'Wait for the EUR statement before matching')))).toHaveLength(1);
   });
 
-  it('runs the workflow from @: picks an invoice from the AP inbox', async () => {
+  it('runs the workflow from @: picks a statement from the custodian inbox', async () => {
     const id = await chat.startChat(db, 'mike', 0, { workflowId: 'nda' });
     const start = await last(id, 'wfstart');
     await chat.pickInvoice(db, 'mike', 0, id, start.id, 'larkspur');

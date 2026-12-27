@@ -2,7 +2,7 @@
 
 ## Today
 - **Chat replies** (`src/lib/ai/tools.ts`), up to 6 steps:
-  - Read-only lookups: `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`.
+  - Read-only lookups: `lookupLedgerAccount`, `lookupCounterparty`, `lookupSettlement`, `recentRuns`, `readSkill`.
   - Web (live mode only): Anthropic `webSearch_20250305` (max 3 per reply) and `webFetch_20250910` (max 3, citations on, 8K tokens, only URLs already in the chat). Sources show under the answer. The prompt forbids amounts, account numbers, invoice text or the person's name in a query.
   - Memory: `remember` (saves one sentence as written), `recall` (finds memories with ids), `forget` (deletes by id, only the person's own). Changes show under the answer and on Your twin.
 - **PDF uploads**: + > Upload a PDF. The text becomes numbered lines; the PDF goes to Claude alongside them for checks and chat replies.

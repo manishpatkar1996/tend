@@ -17,9 +17,9 @@ export type SkillInfo = { name: string; version: number; cleared: string };
 type Ctx = { drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void };
 
 const vs = (n: number) => `v1.${n}`;
-const LABEL: Record<string, string> = { fine: 'Fine', amber: 'Amber', red: 'Red', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
+const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
 const CLS: Record<string, string> = { fine: 'fine', amber: 'amber', red: 'red', escalate: 'esc', couldnt: 'amber' };
-const STAGES = ['Inputs', 'Check', 'Your review', 'Email the vendor', 'Done'];
+const STAGES = ['Inputs', 'Match', 'Your review', 'Custodian query', 'Done'];
 
 /** Start a new chat from a composer (Home, New chat). */
 export function StartComposer({ data, placeholder, down, initial }: { data: ComposerData; placeholder?: string; down?: boolean; initial?: ComposerInput }) {
@@ -109,7 +109,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'user': {
       const docId = p.documentId as string | null;
       return <div className="u">
-        {p.workflowId && <span className="wfchip"><Icon name="flow" /> {p.workflowId === 'nda' ? 'Vendor invoices' : String(p.workflowId)}</span>}
+        {p.workflowId && <span className="wfchip"><Icon name="flow" /> {p.workflowId === 'nda' ? 'Daily cash breaks' : String(p.workflowId)}</span>}
         {p.skillId && ctx.skills[p.skillId] && <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId].name}</span>}
         {docId && ctx.docs[docId] && <span className="filechip"><Icon name="file" /> {ctx.docs[docId].fileName}</span>}
         {p.text && <span>{p.text}</span>}
@@ -127,11 +127,11 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'steps': return <div className="steps">{(p.items as string[]).map((t, i) => <div key={i}><Icon name="check" /> {t.startsWith('Using ') ? <span className="skillchip"><Icon name="leaf" /> {t.replace('Using ', '')}</span> : t}</div>)}</div>;
     case 'wfstart': {
       const picked = p.picked as string | undefined;
-      return <div className="a"><p>Running <b>Vendor invoices</b>: gather the inputs, check the invoice, your review, then an email to the vendor if anything needs fixing. Which invoice?</p>
+      return <div className="a"><p>Running <b>Daily cash breaks</b>: gather the inputs, match and explain the breaks, your review, then a query to the custodian for anything still open. Which statement?</p>
         {picked ? <p className="note" style={{ marginTop: 8 }}>Picked {ctx.docs[picked]?.fileName}</p>
-          : ctx.pickable.length ? <div className="howlist">{ctx.pickable.map((k) => <button key={k} className="howitem" disabled={pending} onClick={() => run(() => act.pickInvoiceAction(ctx.chatId, m.id, k))}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="file" /></span><span><b>{ctx.docs[k].fileName}</b><span className="desc">{ctx.docs[k].who}. From the AP inbox</span></span></button>)}</div>
-          : <p style={{ marginTop: 8 }}>No new invoices in the AP inbox.</p>}
-        {!picked && <p className="note" style={{ marginTop: 8 }}>Or attach another invoice with +.</p>}
+          : ctx.pickable.length ? <div className="howlist">{ctx.pickable.map((k) => <button key={k} className="howitem" disabled={pending} onClick={() => run(() => act.pickInvoiceAction(ctx.chatId, m.id, k))}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="file" /></span><span><b>{ctx.docs[k].fileName}</b><span className="desc">{ctx.docs[k].who}. From the custodian statements inbox</span></span></button>)}</div>
+          : <p style={{ marginTop: 8 }}>No new statements in the custodian inbox.</p>}
+        {!picked && <p className="note" style={{ marginTop: 8 }}>Or attach another statement with +.</p>}
       </div>;
     }
     case 'inputs': return <div className="inputscheck"><b>Checking the inputs</b>
@@ -139,22 +139,22 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <p className="note" style={{ marginTop: 6 }}>{p.note}</p></div>;
     case 'form': {
       const done = !!p.done;
-      return <div className="a"><p>{done ? 'Thanks. Checking it now.' : 'Two quick questions before I check it:'}</p>
+      return <div className="a"><p>{done ? 'Thanks. Matching it now.' : 'Two quick questions before I match it:'}</p>
         <div className="formcard" style={{ marginTop: 10 }}>
-          {!p.known ? <label>Which of our entities is billed?<select disabled={done} defaultValue={p.entity}><option>{p.entity}</option><option>Ashby Lane Capital (UK) LLP</option></select></label> : <p className="note">Billed entity from your twin: {p.entity}</p>}
-          <label>{p.coupa ? 'Purchase order, found in Coupa' : 'Which purchase order?'}<select disabled={done}><option>{p.po ?? 'No PO on the invoice'}</option><option>Another PO</option></select></label>
-          <label>Vendor type<select disabled={done}><option>{p.vendorKind ?? 'Not sure'}</option><option>Other</option></select></label>
-          {!done && <div><button className="btn pri" disabled={pending} onClick={() => run(() => act.submitFormAction(ctx.chatId, m.id))}>{pending ? 'Checking\u2026' : 'Check the invoice'}</button></div>}
+          {!p.known ? <label>Which fund is this statement for?<select disabled={done} defaultValue={p.entity}><option>{p.entity}</option><option>Fund B</option><option>Fund C</option></select></label> : <p className="note">Fund, from what Tend knows: {p.entity}</p>}
+          <label>{p.coupa ? 'Ledger account, found in the fund ledger' : 'Which ledger account?'}<select disabled={done}><option>{p.po ?? 'No account on the statement'}</option><option>Another account</option></select></label>
+          <label>Counterparty type<select disabled={done}><option>{p.vendorKind ?? 'Not sure'}</option><option>Other</option></select></label>
+          {!done && <div><button className="btn pri" disabled={pending} onClick={() => run(() => act.submitFormAction(ctx.chatId, m.id))}>{pending ? 'Matching\u2026' : 'Match the statement'}</button></div>}
         </div></div>;
     }
     case 'review': return <Review m={m} ctx={ctx} />;
     case 'offer': return <Offer m={m} ctx={ctx} />;
-    case 'esc': return <div className="esccard"><b>Routed to Treasury</b><span>Halyard&rsquo;s invoice asks us to pay a new bank account. Treasury will confirm the change by phone, using the number already on file, before anything is paid. Nothing was paid or sent; this is a handoff card.</span></div>;
+    case 'esc': return <div className="esccard"><b>Routed to Treasury</b><span>Halden&rsquo;s wire used settlement instructions that aren&rsquo;t on our list. Treasury will confirm them by call-back, using the number already on file, before anything settles. Nothing was paid or sent; this is a handoff card.</span></div>;
     case 'wrap': return <Wrap m={m} ctx={ctx} />;
-    case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft email to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
+    case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft query to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
       <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}>{p.body}</div>
       <div className="racts" style={{ marginTop: 10 }}><button className="btn" onClick={() => { navigator.clipboard?.writeText(String(p.body)); ctx.note('Copied. Paste it into your email.'); }}><Icon name="copy" /> Copy the draft</button></div>
-      <p className="guide" style={{ marginTop: 10 }}><Icon name="check" /> Invoice check done for {p.who}. Edit the draft, then send it from your email. Approve the invoice in Coupa.</p></div>;
+      <p className="guide" style={{ marginTop: 10 }}><Icon name="check" /> Statement matched for {p.who}. Edit the draft, then send it from your email. Clear the breaks in the ledger.</p></div>;
     case 'canned': {
       const k = CANNED[p.key as string] ?? CANNED.summarize;
       return <div className="a">
@@ -163,19 +163,19 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
           {p.ok ? <span className="pill"><Icon name="check" /> Accepted</span> : <><button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptCannedAction(ctx.chatId, m.id))}>Accept</button><button className="btn" onClick={() => ctx.note('Noted as not right. Tonight\u2019s run will look at it.')}>Not right</button></>}
           {k.next && <button className="btn" disabled={pending} onClick={() => run(() => act.cannedNextAction(ctx.chatId, k.next![1]))}>Next: {k.next[0]}</button>}
         </div>
-        <p className="note" style={{ marginTop: 6 }}>Sample answer: only the Brightline invoice, Halyard invoice and credit note run end to end.</p></div>;
+        <p className="note" style={{ marginTop: 6 }}>Sample answer: only the Northbridge and Halden statements and the corporate action run end to end.</p></div>;
     }
     case 'how': {
-      const items: [string, string][] = [['nda', 'Mike used it on 12 invoices last week'], ['reply', 'Writes the email to the vendor from your check'], ['markup', 'For monthly vendor statements']];
-      return <div className="a"><p>For vendor invoices, three skills fit. Each is cleared for this kind of work:</p>
+      const items: [string, string][] = [['nda', 'Mike used it on 12 statements last week'], ['reply', 'Writes the query to the custodian from your match'], ['markup', 'For daily position files']];
+      return <div className="a"><p>For cash breaks, three skills fit. Each is cleared for this kind of work:</p>
         <div className="howlist">{items.filter(([id]) => ctx.skills[id]).map(([id, ex]) => <Link key={id} className="howitem" href={`/skills/${id}`}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span><span><b>{ctx.skills[id].name}</b><span className="desc">{ex}</span><br /><span className="badge" style={{ marginTop: 6 }}><Icon name="shield" /> {ctx.skills[id].cleared}</span></span></Link>)}</div>
-        <p style={{ marginTop: 12 }}>To start, press + and attach the invoice, or type @ to pick one of these.</p></div>;
+        <p style={{ marginTop: 12 }}>To start, press + and attach the statement, or type @ to pick one of these.</p></div>;
     }
-    case 'wrongskill': return <div className="a"><p>This is a credit note, not an invoice. Check a vendor invoice isn&rsquo;t meant for credit notes: it would treat the $1,200 as money we owe, and it wouldn&rsquo;t check the original invoice or how the money comes back.</p>
-      <p style={{ marginTop: 10 }}>9 of its 15 checks still apply, including vendor, entity, duplicates and currency. There&rsquo;s no credit-note skill yet; people in Operations have asked for one 6 times this week.</p>
-      {!p.done && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Check a vendor invoice into a credit-note skill'}</button></div>}</div>;
-    case 'forked': return <div className="offer"><div><b>Check a credit note v1.1 is now step 1 of your Credit notes workflow.</b> It keeps the 9 invoice checks that apply and adds the original-invoice match, the amount and how the money comes back. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
-      <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Checking\u2026' : 'Check the credit note with it'}</button>}<Link className="btn" href="/skills/license">Open the skill</Link></div></div>;
+    case 'wrongskill': return <div className="a"><p>This is a corporate action, not a cash statement. Match and explain cash breaks isn&rsquo;t meant for it: it would look for cash, and it wouldn&rsquo;t check the position before and after the split.</p>
+      <p style={{ marginTop: 10 }}>Some of its checks still apply, including duplicates and the account. There&rsquo;s no corporate action skill yet; people in Operations have asked about these breaks 6 times this week.</p>
+      {!p.done && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Match and explain cash breaks into a corporate action skill'}</button></div>}</div>;
+    case 'forked': return <div className="offer"><div><b>Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.</b> It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
+      <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>}<Link className="btn" href="/skills/license">Open the skill</Link></div></div>;
     default: return null;
   }
 }
@@ -198,9 +198,9 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const flagged = Object.keys(p.flags).length > 0;
   return (
     <div className="review" style={pending ? { opacity: 0.8 } : undefined}>
-      <div className="rhead"><h3>{doc?.who} {p.skillId === 'license' ? 'credit note' : 'invoice'}{p.rerun ? ', re-run' : ''}</h3>
-        <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Check a vendor invoice'} {vs(p.version)}</span>
-        <span className="count"><b>{counts.fine}</b> fine, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> Amber, <b style={{ color: 'var(--red)' }}>{counts.red}</b> Red{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
+      <div className="rhead"><h3>{doc?.who} {p.skillId === 'license' ? 'corporate action' : 'statement'}{p.rerun ? ', re-run' : ''}</h3>
+        <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Match and explain cash breaks'} {vs(p.version)}</span>
+        <span className="count"><b>{counts.fine}</b> matched, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> explained, <b style={{ color: 'var(--red)' }}>{counts.red}</b> open{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
       {p.findings.map((f, i) => {
         const st = status(f);
         const isEdited = !!p.edits[f.check];
@@ -228,13 +228,13 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         {p.accepted ? <span className="pill"><Icon name="check" /> Accepted</span> : <button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptAction(ctx.chatId, m.id))}>Accept</button>}
         <button className="btn" disabled={pending || p.pinned} onClick={() => run(() => act.pinAction(ctx.chatId, m.id))}>{p.pinned ? 'Pinned' : 'Keep this right'}</button>
         {p.tokens ? <span className="meta" title="Model tokens and list-price cost for this check">{p.tokens.toLocaleString()} tokens, {money(p.cost ?? 0)}</span> : null}
-        <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the invoice.' : 'Some quotes didn\u2019t match the invoice.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the Red and Amber items. Tap a status to change it, or flag a finding, then Accept.'}</span>
+        <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the statement.' : 'Some quotes didn\u2019t match the statement.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the open and explained lines. Tap a status to change it, or flag a line, then Accept.'}</span>
       </div>
     </div>
   );
 }
 
-const WRAP_K: Record<string, [string, string]> = { gap: ['Skill gap', 'spark'], context: ['Missing context', 'file'], tonight: ['For tonight\u2019s run', 'moon'], keeper: ['Saved', 'check'] };
+const WRAP_K: Record<string, [string, string]> = { gap: ['Skill gap', 'spark'], context: ['Missing context', 'file'], tonight: ['For tonight\u2019s run', 'moon'], keeper: ['Saved answer', 'check'] };
 function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as { items: WrapItem[]; next: string | null };
   const { pending, run } = useAct();
@@ -246,17 +246,17 @@ function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
           <span className="ic"><Icon name={WRAP_K[it.k][1]} /></span>
           <div><div className="k">{WRAP_K[it.k][0]}</div><div>{it.t}</div>{it.d && <div className="desc" style={{ fontSize: 13, marginTop: 2 }}>{it.d}</div>}
             {it.state === 'ask' && it.k === 'gap' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.updateSkillAction(ctx.chatId, m.id, i))}>{pending ? 'Updating\u2026' : 'Update the skill'}</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'once'))}>Just this once</button></div>}
-            {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always ask for timesheets first</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'required'))}>Make it required in Vendor invoices</button><button className="btn ghost" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
+            {it.state === 'ask' && it.k === 'context' && <div className="racts"><button className="btn pri" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'context'))}>Always wait for the EUR statement</button><button className="btn" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'required'))}>Make it required in Daily cash breaks</button><button className="btn ghost" disabled={pending} onClick={() => run(() => act.wrapChoiceAction(ctx.chatId, m.id, i, 'skip'))}>Skip</button></div>}
             {it.state !== 'ask' && it.res && <div className="desc" style={{ fontSize: 13, marginTop: 4, color: 'var(--moss)' }}>{it.res}</div>}
           </div>
         </div>
       ))}
-      {p.next && !ctx.drafted && <div className="wnext"><span className="desc">Next in Vendor invoices</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
+      {p.next && !ctx.drafted && <div className="wnext"><span className="desc">Next in Daily cash breaks</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
     </div>
   );
 }
 
-/** The result of Update the skill: replayed against keepers, then applied (with Undo) or held. */
+/** The result of Update the skill: replayed against saved answers, then applied (with Undo) or held. */
 function Offer({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as { skillId: string; rule: string; version: number; applied: boolean; pass: number; total: number; pinnedFail: number; failed: { label: string; changed: { check: string; expected: string; got: string }[] }[]; state: string; back?: number };
   const [shown, setShown] = useState(m.fresh ? 0 : p.total);
@@ -267,13 +267,13 @@ function Offer({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     return () => clearTimeout(h);
   }, [shown, p.total]);
   const skill = ctx.skills[p.skillId];
-  if (shown < p.total) return <div className="offer" role="status"><div>Updating {skill?.name}. Checking against {p.total} past answers people accepted\u2026 {shown} of {p.total}</div><div className="bar"><i style={{ width: `${(shown / Math.max(p.total, 1)) * 100}%` }} /></div></div>;
+  if (shown < p.total) return <div className="offer" role="status"><div>Updating {skill?.name}. Checking against {p.total} saved answers\u2026 {shown} of {p.total}</div><div className="bar"><i style={{ width: `${(shown / Math.max(p.total, 1)) * 100}%` }} /></div></div>;
   if (p.state === 'undone') return <div className="offer"><div>Undone. {skill?.name} is back to {vs(p.back ?? p.version - 1)}.</div></div>;
-  if (p.state === 'held') return <div className="offer"><div><b>Not applied: {p.pass} of {p.total} past answers still right.</b> {p.pinnedFail ? 'A pinned answer would change, so the skill stays as it is.' : 'Too many past answers would change, so the skill stays as it is.'} Tonight\u2019s run will look at it with similar cases.</div>
+  if (p.state === 'held') return <div className="offer"><div><b>Not applied: {p.pass} of {p.total} saved answers still right.</b> {p.pinnedFail ? 'A pinned answer would change, so the skill stays as it is.' : 'Too many saved answers would change, so the skill stays as it is.'} Tonight\u2019s run will look at it with similar cases.</div>
     <div className="diff" style={{ marginTop: 4 }}><span className="plus">+ {p.rule}</span></div>
     {p.failed.slice(0, 3).map((f) => <p key={f.label} className="desc" style={{ fontSize: 13, marginTop: 4 }}>{f.label}: {f.changed.map((c) => `${c.check} would go from ${c.expected} to ${c.got}`).join(', ')}</p>)}</div>;
   return <div className="offer" role="region" aria-label="Update the skill">
-    <div><b>{p.total === 0 ? 'No past answers to check against yet' : p.pass === p.total ? `${p.total} still right` : `${p.pass} of ${p.total} still right`}. Applied as {vs(p.version)}.</b> Everyone using {skill?.name} gets it from now on.</div>
+    <div><b>{p.total === 0 ? 'No saved answers to check against yet' : p.pass === p.total ? `${p.total} still right` : `${p.pass} of ${p.total} still right`}. Applied as {vs(p.version)}.</b> Everyone using {skill?.name} gets it from now on.</div>
     <div className="diff" style={{ marginTop: 4 }}><span className="plus">+ {p.rule}</span></div>
     <div className="acts"><button className="btn" disabled={pending} onClick={() => run(() => act.undoSkillAction(ctx.chatId, m.id))}><Icon name="undo" /> Undo</button><Link className="btn ghost" href={`/skills/${p.skillId}`}>See what it learned</Link></div>
   </div>;

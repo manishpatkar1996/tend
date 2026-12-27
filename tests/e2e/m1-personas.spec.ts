@@ -11,59 +11,59 @@ async function loginAs(page: Page, who: 'Sarah' | 'Mike' | 'Alex') {
 
 test('Sarah: Home, Workflows, a workflow, a skill and her twin', async ({ page }) => {
   await loginAs(page, 'Sarah');
-  await expect(page.getByText('Brightline Consulting invoice')).toBeVisible();
+  await expect(page.getByText('Northbridge Custody: Fund A cash statement')).toBeVisible();
   await expect(page.getByRole('region', { name: 'This week with AI' })).toBeVisible();
   await page.goto('/workflows');
   await expect(page.getByRole('tab', { name: 'My workflows (6)' })).toBeVisible();
   await page.goto('/workflows/stmt');
-  await expect(page.getByRole('heading', { name: 'Vendor statements', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Position breaks', level: 1 })).toBeVisible();
   await page.goto('/skills/reply');
-  await expect(page.getByRole('heading', { name: 'Email the vendor', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Draft a custodian query', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'Your twin' }).click();
   await expect(page.getByRole('heading', { name: 'Your twin' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'About you and your work' }).getByText('Reports to Rachel Kim, Head of Operations')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Right now' }).getByText('Priya is out until 5 January; her vendor statements come to you')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Preferences in your workflows' }).getByText('Vendor invoices')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Right now' }).getByText('Priya is out until 5 January; her position breaks come to you')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Preferences in your workflows' }).getByText('Daily cash breaks')).toBeVisible();
   await page.getByRole('tab', { name: 'Access' }).click();
-  await expect(page.getByRole('switch', { name: 'Coupa' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('switch', { name: 'Fund ledger' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('switch', { name: 'Outlook' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('tab', { name: 'Activity' }).click();
   await expect(page.getByText('Read Priya’s question in Teams')).toBeVisible();
 });
 
-test('Mike: his skills, his twin, and giving it Coupa access', async ({ page }) => {
+test('Mike: his skills, his twin, and giving it access to the fund ledger', async ({ page }) => {
   await loginAs(page, 'Mike');
-  await expect(page.getByText('Quarry Systems invoice')).toBeVisible();
+  await expect(page.getByText('Northbridge Custody: Fund C cash statement')).toBeVisible();
   await page.goto('/workflows');
   await expect(page.getByRole('tab', { name: 'My skills (4)' })).toBeVisible();
   await page.goto('/twin');
   await expect(page.getByRole('region', { name: 'Preferences in your workflows' }).locator('a')).toHaveCount(2);
   await page.goto('/workflows/nda');
-  await expect(page.getByText('Coupa record. Required, asks you (no Coupa)')).toBeVisible();
+  await expect(page.getByText('Ledger record. Required, asks you (ledger not connected)')).toBeVisible();
   await page.goto('/twin');
   await page.getByRole('tab', { name: 'Access' }).click();
-  await page.getByRole('switch', { name: 'Coupa' }).click();
-  await expect(page.getByRole('switch', { name: 'Coupa' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('switch', { name: 'Fund ledger' }).click();
+  await expect(page.getByRole('switch', { name: 'Fund ledger' })).toHaveAttribute('aria-checked', 'true');
   await page.goto('/workflows/nda');
-  await expect(page.getByText('Coupa record. Required')).toBeVisible();
-  await expect(page.getByText('asks you (no Coupa)')).toHaveCount(0);
+  await expect(page.getByText('Ledger record. Required')).toBeVisible();
+  await expect(page.getByText('asks you (ledger not connected)')).toHaveCount(0);
 });
 
 test('Alex: Home insights and the Adoption dashboard', async ({ page }) => {
   await loginAs(page, 'Alex');
-  await expect(page.getByText('Credit notes: 6 asks, no skill')).toBeVisible();
+  await expect(page.getByText('Corporate action breaks: 6 asks, no skill')).toBeVisible();
   await page.getByRole('link', { name: 'Adoption' }).click();
   await expect(page.getByRole('heading', { name: 'Adoption' })).toBeVisible();
   await expect(page.getByText('41 of 63')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Outcomes' }).getByText('Invoice received to approved')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Outcomes' }).getByText('Statement in to breaks cleared')).toBeVisible();
   await page.getByRole('tab', { name: 'Funnel' }).click();
-  await expect(page.getByText('Low invoice volume for three people')).toBeVisible();
-  await page.getByRole('button', { name: 'Explain a cash break' }).click();
+  await expect(page.getByText('Few statements for three people')).toBeVisible();
+  await page.getByRole('button', { name: 'Review aged breaks' }).click();
   await expect(page.getByText('Missing custodian statement')).toBeVisible();
   await page.getByRole('tab', { name: 'Quality and learning' }).click();
-  await expect(page.getByRole('region', { name: 'What the skills learned' }).getByText('FX tolerance 5 bps')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What the skills learned' }).getByText('Groups breaks by custodian')).toBeVisible();
   await page.getByRole('tab', { name: 'People and opportunities' }).click();
-  await expect(page.getByText('Created Match a vendor statement; used by 6 people')).toBeVisible();
+  await expect(page.getByText('Created Match position breaks; used by 6 people')).toBeVisible();
   await page.goto('/');
   await page.getByRole('link', { name: 'See why' }).click();
   await expect(page.getByRole('tab', { name: 'People and opportunities' })).toHaveAttribute('aria-selected', 'true');

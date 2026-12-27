@@ -10,7 +10,7 @@ import { ChatView, type ChatMsg, type DocInfo, type SkillInfo } from '@/componen
 /** Messages from the last few seconds animate in. */
 const isFresh = (d: Date) => Date.now() - d.getTime() < 6000;
 
-/** Where a workflow run on an invoice is: Inputs, Check, Your review, Email the vendor, Done. */
+/** Where a workflow run on a statement is: Inputs, Match, Your review, Custodian query, Done. */
 function stageOf(msgs: { kind: string; payload: Record<string, unknown> }[]) {
   if (msgs.some((m) => m.kind === 'draft')) return 4;
   const r = msgs.filter((m) => m.kind === 'review').pop();
@@ -39,8 +39,8 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const used = new Set(chats.map((c) => c.documentId));
   const pickable = ['larkspur', 'corvane'].filter((k) => !used.has(k) && (k === 'larkspur' || s.day >= 1));
   const wf = chat.workflowId ? wfs.find((w) => w.id === chat.workflowId) : null;
-  const invoiceRun = chat.workflowId === 'nda' && chat.documentId !== 'license' && msgs.some((m) => m.kind === 'inputs');
-  return <ChatView chat={{ id: chat.id, title: chat.title }} wf={wf ? { id: wf.id, name: wf.name } : null} skillId={chat.skillId} msgs={msgs} stage={invoiceRun ? stageOf(msgs) : -1} skills={skillMap} docs={docMap} pickable={pickable} composer={data} />;
+  const statementRun = chat.workflowId === 'nda' && chat.documentId !== 'license' && msgs.some((m) => m.kind === 'inputs');
+  return <ChatView chat={{ id: chat.id, title: chat.title }} wf={wf ? { id: wf.id, name: wf.name } : null} skillId={chat.skillId} msgs={msgs} stage={statementRun ? stageOf(msgs) : -1} skills={skillMap} docs={docMap} pickable={pickable} composer={data} />;
 }
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
