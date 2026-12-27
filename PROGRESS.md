@@ -150,6 +150,12 @@
 - e2e: the onboarding story checks that no icon on Connect or Your work is wider than 32 px.
 - Proposed to Manish, waiting on his answers: reconciliation (cash breaks) as Sarah's core job, one skill per piece of work, "My work" for Workflows, "Learn from today" for Run overnight, a richer onboarding.
 
+## 2026-12-27: Arize AX tracing (M7)
+- `src/lib/ai/tracing.ts` + `src/instrumentation.ts`: with `ARIZE_SPACE_ID` and `ARIZE_API_KEY` set, every model and tool call becomes an OpenInference span sent to Arize AX (`@vercel/otel`, `@ai-sdk/otel`, `@arizeai/openinference-vercel`). Project from `ARIZE_PROJECT_NAME`, default `tend`. Off without the keys, so tests and CI send nothing.
+- Every `generateText` call has a `functionId` (`skill-nda`, `skill-reply`, `chat-reply`, `draft-rule`, `draft-skill`, `night-sort`, `only-when`) so traces group by job.
+- `/api/health` shows `tracing: arize|off`.
+- Checked locally: with fake keys and a local collector, a mock model call exported 3 requests carrying the `space_id` and `api_key` headers. Unit test: tracing stays off without both keys.
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 
@@ -157,5 +163,6 @@
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
+- To turn on tracing: create a free Arize AX account, then in Vercel (Settings > Environment Variables, Production) add `ARIZE_SPACE_ID` and `ARIZE_API_KEY` from Arize's Settings > API keys, and redeploy. `/api/health` then shows `tracing: arize`.
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
 - The backlog is done. Add new items to BACKLOG.md, or pause the scheduled build task.

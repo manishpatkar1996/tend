@@ -62,3 +62,9 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Mobile pass, empty and error states, loading states
 - [x] Live eval recorded on production; findings quality notes in PROGRESS.md
 - [x] Video script and a demo reset link
+
+## M7: Observability and tools (added 27 Dec with Manish)
+- [x] Arize AX tracing behind `ARIZE_SPACE_ID` / `ARIZE_API_KEY`; `functionId` per model call; `tracing` on /api/health
+- [ ] Pivot to reconciliation (cash breaks), one skill per piece of work, renames, onboarding pass (waiting on Manish's answers)
+- [ ] Reference data for the invoice check, then re-run the live eval
+

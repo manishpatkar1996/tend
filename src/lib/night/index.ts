@@ -43,6 +43,7 @@ export async function sortSignals(sigs: Sig[], o: { model?: LanguageModel } = {}
   if (!(o.model || llmMode() === 'live') || !sigs.length) return sigs.map(rule);
   const res = await generateText({
     model: o.model ?? liveModel('fast'),
+    telemetry: { functionId: 'night-sort' },
     system: 'Sort feedback on an AI invoice check. skill_gap: the skill got a rule wrong and the fix would apply to any vendor. preference: how this person likes output written. missing_context: an input was missing. one_off: specific to this case. keeper: accepted as right.',
     prompt: sigs.map((s, i) => `${i}. ${s.scrubbed ?? describe(s)}`).join('\n'),
     output: Output.object({ schema: z.object({ items: z.array(z.object({ i: z.number(), bucket: z.enum(['skill_gap', 'preference', 'missing_context', 'one_off', 'keeper']) })) }) }),

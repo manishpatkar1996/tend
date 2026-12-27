@@ -104,7 +104,7 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   const model = o.model ?? (llmMode() === 'live' ? liveModel('skill') : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
   let answer: string;
   try {
-    const res = await generateText({ model, system, messages, maxOutputTokens: 800, tools: readOnlyTools(db, personaId), stopWhen: stepCountIs(5) });
+    const res = await generateText({ model, telemetry: { functionId: 'chat-reply' }, system, messages, maxOutputTokens: 800, tools: readOnlyTools(db, personaId), stopWhen: stepCountIs(5) });
     answer = res.text.trim() || 'I don\u2019t have an answer for that.';
     const usage = res.totalUsage ?? res.usage;
     const toolsUsed = res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName));
