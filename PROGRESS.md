@@ -231,3 +231,11 @@
 - M15: lessons come from the person's data (`src/lib/lessons.ts`): eight lessons, levels, done counted from signals, Prepare ahead is lesson 7. Alex's Home shows where people get stuck and lessons by step.
 - Calls made while Manish was away: Lantern opens inside the chat (fixed panel on wide screens) rather than as a global side panel; the lesson picker is rule-based, not model-based; input rules are shown and editable but not yet enforced by the runner; Mike is still in the demo.
 - Tested: typecheck, lint, 85 unit, 28 e2e (story extended with Lantern, feedback, trial, SOP, Prepare ahead, New markers).
+
+## 2026-12-27: polish and full sweep (after M15)
+- Workflow page: runs made during the week showed an empty date and result ("."). They now show the day and a plain result (Finished, Stopped and asked for an input, Waiting for your review).
+- Lantern's fixed panel on wide screens sits below the chat header instead of over the stage bar.
+- New read-only e2e sweep (`tests/e2e/m8-sweep.spec.ts`): 12 pages in dark, light and on a phone, with no page errors and no sideways scroll. All green.
+- Removed `scripts/tmp` (screenshot capture for the deck).
+- Deck for Diana: "Tend: from repeated work to adopted AI" (Claude Slides, private, 17 slides): https://claude.ai/artifact/1idUCso9TXdjTdJjSvmE7X
+- Still open: M10b (Today actions in place, J/K keys, cloud lanes and week views), removing Mike, enforcing input rules in the runner, renaming internal ids, Arize 403.

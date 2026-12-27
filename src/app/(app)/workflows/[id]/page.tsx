@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { SuggestionItem } from '@/components/improve-client';
 import { FlowEditor } from '@/components/flow-editor';
 import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/session';
+import { getSession, DAYS } from '@/lib/session';
 import { workflowDetail, weekFor, type RunSummary } from '@/lib/queries';
 import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
@@ -32,7 +32,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const c = coverage({ ...w, firstSkill }, week);
   const runs: RunRow[] = d.runs.map((r) => {
     const sm = (r.summary ?? {}) as RunSummary;
-    return { id: r.id, title: r.title, when: r.whenLabel ?? '', auto: r.auto, outcome: r.outcome ?? 'good', result: sm.result ?? '', inputs: sm.inputs ?? null, steps: sm.steps ?? [], dur: sm.dur ?? '', why: sm.why ?? '', cat: sm.cat ?? null, chatId: null };
+    return { id: r.id, title: r.title, when: r.whenLabel ?? (r.day != null && r.day >= 0 ? (DAYS[r.day] ?? 'This week') : ''), auto: r.auto, outcome: r.outcome ?? 'good', result: sm.result ?? (r.status === 'done' ? (r.outcome === 'issue' ? 'Left a problem open' : 'Finished') : r.status === 'needs_input' ? 'Stopped and asked for an input' : r.status === 'running' ? 'In progress' : 'Waiting for your review'), inputs: sm.inputs ?? null, steps: sm.steps ?? [], dur: sm.dur ?? '', why: sm.why ?? '', cat: sm.cat ?? null, chatId: null };
   });
   const counts = { good: 0, fixed: 0, issue: 0 } as Record<string, number>;
   runs.forEach((r) => { counts[r.outcome] = (counts[r.outcome] ?? 0) + 1; });
