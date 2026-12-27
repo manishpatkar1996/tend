@@ -163,6 +163,11 @@
 - Every model call sets `telemetry.isEnabled` explicitly.
 - Checked locally against a fake collector that accepts only the new headers: accepted case and refused case (shows "Unauthorized").
 
+## 2026-12-27: Arize auth: both header spellings, EU endpoint, credential hints
+- Trace check on production returned `Forbidden` (403) with the `arize-space-id`/`arize-api-key` headers. Arize's docs use both spellings (`space_id`/`api_key` in most guides, including the Vercel AI SDK one; `arize-*` in a newer page), so the exporter now sends both. Values are trimmed and stripped of surrounding quotes.
+- `ARIZE_OTLP_ENDPOINT` is documented for EU accounts (`https://otlp.eu-west-1a.arize.com/v1/traces`).
+- `/api/trace-check` shows masked credential hints (first 4 characters and length of the Space ID, length of the key, whether quotes were pasted) and, on 401/403, what to check.
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 
