@@ -1,10 +1,40 @@
 // Tracing to Arize AX. Off unless ARIZE_SPACE_ID and ARIZE_API_KEY are set (Vercel only; never in tests or CI).
 // The AI SDK emits a span for every model call and tool call once a telemetry integration is registered;
 // the OpenInference processor keeps only those spans and sends them to Arize's OTLP endpoint.
+import type { ExportResult } from '@opentelemetry/core';
+import type { ReadableSpan, SpanExporter, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+
 export const ARIZE_ENDPOINT = process.env.ARIZE_OTLP_ENDPOINT || 'https://otlp.arize.com/v1/traces'; // override only to test locally
 
 export const tracingMode = (): 'arize' | 'off' => (process.env.ARIZE_SPACE_ID && process.env.ARIZE_API_KEY ? 'arize' : 'off');
 export const tracingProject = () => process.env.ARIZE_PROJECT_NAME || 'tend';
+/** Arize's OTLP headers (its docs name them arize-space-id and arize-api-key). Values are trimmed: a pasted newline breaks auth. */
+export const arizeHeaders = () => ({ 'arize-space-id': (process.env.ARIZE_SPACE_ID ?? '').trim(), 'arize-api-key': (process.env.ARIZE_API_KEY ?? '').trim() });
+
+export type LastExport = { at: string; spans: number; ok: boolean; error?: string };
+// Shared across bundles (instrumentation and routes are built separately), so kept on globalThis.
+const g = globalThis as unknown as { __tendTrace?: { last?: LastExport; processor?: SpanProcessor } };
+const state = (g.__tendTrace ??= {});
+export const lastExport = () => state.last ?? null;
+
+/** Wraps the OTLP exporter to remember whether Arize accepted the last batch (shown on /api/health). */
+function recording(inner: SpanExporter): SpanExporter {
+  return {
+    export(spans: ReadableSpan[], done: (r: ExportResult) => void) {
+      inner.export(spans, (r) => {
+        const ok = r.code === 0;
+        state.last = { at: new Date().toISOString(), spans: spans.length, ok, ...(ok ? {} : { error: r.error?.message?.slice(0, 200) ?? 'export failed' }) };
+        if (!ok) console.error('tracing: export to Arize failed:', state.last.error);
+        done(r);
+      });
+    },
+    shutdown: () => inner.shutdown(),
+    forceFlush: () => inner.forceFlush?.() ?? Promise.resolve(),
+  };
+}
+
+/** Sends any spans still queued. A refused export is already recorded in lastExport, so it isn't thrown here. */
+export async function flushTraces() { await state.processor?.forceFlush().catch(() => undefined); }
 
 /** Called once per server instance from src/instrumentation.ts. */
 export async function startTracing(): Promise<boolean> {
@@ -17,16 +47,16 @@ export async function startTracing(): Promise<boolean> {
     import('ai'),
     import('@arizeai/openinference-semantic-conventions'),
   ]);
+  const processor = new oi.OpenInferenceSimpleSpanProcessor({
+    exporter: recording(new OTLPTraceExporter({ url: ARIZE_ENDPOINT, headers: arizeHeaders() })),
+    spanFilter: oi.isOpenInferenceSpan,
+    reparentOrphanedSpans: true,
+  });
+  state.processor = processor;
   registerOTel({
     serviceName: 'tend',
     attributes: { [SEMRESATTRS_PROJECT_NAME]: tracingProject() }, // Arize routes spans to a project by this, not by serviceName
-    spanProcessors: [
-      new oi.OpenInferenceSimpleSpanProcessor({
-        exporter: new OTLPTraceExporter({ url: ARIZE_ENDPOINT, headers: { space_id: process.env.ARIZE_SPACE_ID!, api_key: process.env.ARIZE_API_KEY! } }),
-        spanFilter: oi.isOpenInferenceSpan,
-        reparentOrphanedSpans: true,
-      }),
-    ],
+    spanProcessors: [processor],
   });
   registerTelemetry(new OpenTelemetry({ enrichSpan: oi.enrichSpanWithOpenInference }));
   return true;

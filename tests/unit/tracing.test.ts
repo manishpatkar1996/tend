@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { startTracing, tracingMode, tracingProject } from '@/lib/ai/tracing';
+import { arizeHeaders, startTracing, tracingMode, tracingProject } from '@/lib/ai/tracing';
 
 const keep = { ...process.env };
 afterEach(() => { process.env = { ...keep }; });
@@ -16,5 +16,9 @@ describe('tracing', () => {
     process.env.ARIZE_SPACE_ID = 's'; process.env.ARIZE_API_KEY = 'k'; delete process.env.ARIZE_PROJECT_NAME;
     expect(tracingMode()).toBe('arize');
     expect(tracingProject()).toBe('tend');
+  });
+  it('sends the keys in the headers Arize reads, trimmed', () => {
+    process.env.ARIZE_SPACE_ID = ' space \n'; process.env.ARIZE_API_KEY = 'key\n';
+    expect(arizeHeaders()).toEqual({ 'arize-space-id': 'space', 'arize-api-key': 'key' });
   });
 });

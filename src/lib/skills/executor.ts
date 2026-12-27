@@ -90,7 +90,7 @@ export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; cont
   ].filter(Boolean).join('\n');
   const live = o.live ?? (llmMode() === 'live' && !o.model);
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: findingsFixture(doc, c.version) })));
-  const call = () => generateText({ model, telemetry: { functionId: `skill-${o.skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: FindingsSchema }) });
+  const call = () => generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${o.skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: FindingsSchema }) });
   // A malformed structured answer gets one more try before the step fails.
   const res = await call().catch((e) => { if (live) return call(); throw e; });
   return { findings: quoteCheck(res.output.findings, doc.lines), usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
@@ -118,7 +118,7 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
   ].join('\n');
   const fixture: Draft = draftFixture({ id: doc?.id ?? 'larkspur', who: doc?.who ?? '' }, wantsShort(c));
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify(fixture)));
-  const res = await generateText({ model, telemetry: { functionId: `skill-${skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: DraftSchema }) });
+  const res = await generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: DraftSchema }) });
   return { kind: 'draft', draft: res.output, version: c.version, usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
 }
 
@@ -143,7 +143,7 @@ export async function evaluateCondition(ctx: RunContext, whenText: string, o: { 
   const model = o.model ?? liveModel('fast');
   const res = await generateText({
     model,
-    telemetry: { functionId: 'only-when' },
+    telemetry: { isEnabled: true, functionId: 'only-when' },
     system: 'You decide whether a workflow step should run. Answer only from the run state given. When unsure, answer run: true.',
     prompt: `Step condition: ${whenText}\nRun state: ${JSON.stringify({ inputs: ctx.state.inputs, missingOptional: ctx.state.missingOptional, findings: ctx.state.findings?.map((f) => ({ check: f.check, status: f.editedTo ?? f.status, note: f.note })) })}`,
     output: Output.object({ schema: z.object({ run: z.boolean(), why: z.string() }) }),
