@@ -1,12 +1,13 @@
-:root{color-scheme:light dark;
---paper:light-dark(#f7f6f2,#1a1b19);--side:light-dark(#efeee8,#212220);--card:light-dark(#fff,#262724);
---ink:light-dark(#1d1e1b,#ecebe6);--muted:light-dark(#6a6962,#a4a39b);--line:light-dark(#e3e1d9,#393a36);
---moss:light-dark(#2f5d46,#86bfa0);--moss-ink:light-dark(#fff,#10251a);--moss-soft:light-dark(#e4eee7,#22352b);
---red:light-dark(#a8261e,#f3897f);--red-soft:light-dark(#fbe7e4,#3b2220);
---amber:light-dark(#8f5600,#f0bc66);--amber-soft:light-dark(#fbf0dc,#3a2e1a);
---blue:light-dark(#2d4a8a,#9db4ec);--blue-soft:light-dark(#e6ecf8,#232c40);
---hl:light-dark(#fff1b8,#5a4a12);--night:#191d38;
---serif:"Newsreader",Georgia,serif;--sans:"Instrument Sans",system-ui,sans-serif}
+:root{color-scheme:dark;
+/* v2 "calm instrument": dark first, a true light theme. light-dark(light, dark). */
+--paper:light-dark(#f6f7f5,#0c0e0d);--side:light-dark(#eef0ed,#111412);--card:light-dark(#ffffff,#161a18);
+--ink:light-dark(#151816,#e9ede9);--muted:light-dark(#5f6862,#94a099);--line:light-dark(#dfe3df,#252b28);
+--moss:light-dark(#0f7a52,#5ee3a6);--moss-ink:light-dark(#ffffff,#06231a);--moss-soft:light-dark(#e2f3ea,#12271e);
+--red:light-dark(#b42318,#ff8a80);--red-soft:light-dark(#fdeceb,#3a1a18);
+--amber:light-dark(#8a5300,#f5c062);--amber-soft:light-dark(#fbf1dd,#33280f);
+--blue:light-dark(#2448a8,#9bb6ff);--blue-soft:light-dark(#e7edfb,#1a2238);
+--hl:light-dark(#fff1b8,#4a3d0e);--night:#0a0f12;
+--serif:var(--font-geist-sans),system-ui,sans-serif;--sans:var(--font-geist-sans),system-ui,sans-serif;--mono:var(--font-geist-mono),ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;min-width:0}
@@ -734,3 +735,14 @@ i.bad,.dot.bad{background:var(--red)}
 .a .srcs b{font-weight:600;font-size:12.5px;color:var(--muted)}
 .a .srcs a{display:flex;gap:8px;align-items:baseline;color:inherit;text-decoration:underline;text-underline-offset:2px}
 .a .srcs small{color:var(--muted);text-decoration:none}
+
+/* v2 visual system: numbers in mono so they align and tick; headings tighter now the serif is gone */
+.stat b,.hband b,.fnum,.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+h1,h2,.a{letter-spacing:-.01em}
+/* The ring: share of the work Tend did. One glyph, read everywhere. */
+.tendring{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.tendring svg{flex:none}
+.tendring .rtrack{stroke:var(--line)}
+.tendring .rfill{stroke:var(--moss);transition:stroke-dasharray .6s ease}
+.tendring b{font-family:var(--mono);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.themebtn{font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
