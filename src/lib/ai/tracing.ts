@@ -15,7 +15,8 @@ const clean = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g
 export const arizeHeaders = () => {
   const space = clean(process.env.ARIZE_SPACE_ID);
   const key = clean(process.env.ARIZE_API_KEY);
-  return { space_id: space, api_key: key, 'arize-space-id': space, 'arize-api-key': key };
+  // Arize's own SDK also sends the key as a standard bearer token, which its newer user and service keys use.
+  return { authorization: `Bearer ${key}`, space_id: space, api_key: key, 'arize-space-id': space, 'arize-api-key': key, 'arize-interface': 'otel' };
 };
 
 export type LastExport = { at: string; spans: number; ok: boolean; error?: string };
