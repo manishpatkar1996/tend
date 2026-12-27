@@ -213,3 +213,12 @@
 - Chat lookup tools renamed: `lookupLedgerAccount`, `lookupCounterparty`, `lookupSettlement`. New upload fixture `tests/fixtures/corvid-statement.pdf`.
 - Tested: typecheck, lint, 78 unit, 28 e2e.
 - Still open in M9: remove Mike (page tests use his data, so this needs a new way to keep page tests off shared state).
+
+## 2026-12-27: M10a sidebar, Access, Next day, new Home
+- Sidebar: Home, Workflows, Access, then New chat. `/twin` redirects to `/access`.
+- Access (`src/components/access-client.tsx`): Connections (switches, which workflows use each), Permissions (Read / Draft / Never, and each workflow's stage), What Tend knows (facts and Mem0 memories), Activity. `?tab=knows` opens a tab.
+- Next day replaces Run overnight. The demo controls are marked as such in the sidebar.
+- Home: header sentence; Today as one list with state chips; Next lesson (`src/lib/lessons.ts`, a simple picker until M15); What Tend learned (time-stamped); Your progress (`progress()` in stats: minutes with Tend, workflows in use, fixes taught, private percentile shown only in the top half); the work cloud (`src/components/work-cloud.tsx`, SVG). Monday shows the cloud first; Tuesday on, Today first.
+- The old Impact block ("This week with AI") is gone from Home; `impact()` stays for now (the Workflows page and tests use parts of it).
+- Tested: typecheck, lint, 78 unit, 28 e2e.
+- Next: M10b (Today actions in place, cloud Lanes and Week views, Alex's team Home, removing Mike), then M11.

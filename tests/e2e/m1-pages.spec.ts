@@ -8,18 +8,23 @@ async function login(page: Page) {
 }
 
 test.describe('Home', () => {
-  test('Sarah sees full task rows and This week with AI', async ({ page }) => {
+  test('Sarah sees Today, her progress, the next lesson and her work', async ({ page }) => {
     await login(page);
     const row = page.locator('[data-task="in-lark"]');
     await expect(row.getByText('Outlook, Custodian statements')).toBeVisible();
     await expect(row.getByText('Match and explain cash breaks')).toBeVisible();
     await expect(row.getByText('A first match against the ledger takes about a minute.')).toBeVisible();
     await expect(page.getByPlaceholder('Ask anything, or type @ to run a workflow')).toBeVisible();
-    const week = page.getByRole('region', { name: 'This week with AI' });
-    await expect(week.getByText('2.9 h')).toBeVisible();
-    await expect(week.getByText('14 of 37')).toBeVisible();
-    await expect(week.getByText('You’re ahead of 5 of 13 this week.')).toBeVisible();
-    await expect(week.getByRole('cell', { name: 'Daily cash breaks' })).toBeVisible();
+    await expect(row.getByText('Needs you')).toBeVisible();
+    const prog = page.getByRole('region', { name: 'Your progress' });
+    await expect(prog.getByText('14 min')).toBeVisible();
+    await expect(prog.getByText('3 of 6')).toBeVisible();
+    await expect(prog.getByText('Getting started')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Next lesson' }).getByText('Open a line’s sources before you accept')).toBeVisible();
+    const cloud = page.getByRole('region', { name: 'Your work' });
+    await expect(cloud.locator('[data-work]')).toHaveCount(7);
+    await cloud.getByRole('link', { name: /^Position breaks/ }).focus();
+    await expect(cloud.getByText(/Priya’s Match position breaks skill fits this/)).toBeVisible();
     await expect(page.getByText('From setting up your workflows. Nothing changes until you accept.')).toBeVisible();
   });
 
@@ -27,12 +32,12 @@ test.describe('Home', () => {
     await login(page);
     await page.getByRole('button', { name: /Mike/ }).click();
     await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'This week with AI' }).getByText('4.8 h')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your progress' }).getByText('31 min')).toBeVisible();
     await page.getByRole('button', { name: /Alex/ }).click();
     await expect(page.getByRole('heading', { name: 'Good morning, Alex' })).toBeVisible();
     await expect(page.getByText('Running on its own across Operations')).toBeVisible();
     await expect(page.getByText('9 of 14')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'This week with AI' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Your progress' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Fork a skill' })).toHaveAttribute('href', '/skills/new?fork=nda');
   });
 });

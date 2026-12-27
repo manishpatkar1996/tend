@@ -51,7 +51,8 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await page.keyboard.press('Enter');
   await expect(page.locator('.a').filter({ visible: true }).last()).not.toHaveText('');
   await expect(page.locator('.thinking')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Your twin' }).click();
+  await page.getByRole('link', { name: 'Access' }).click();
+  await page.getByRole('tab', { name: 'What Tend knows' }).click();
   const remembered = page.getByRole('region', { name: 'Remembered from your chats' }).filter({ visible: true });
   await expect(remembered).toContainText('Rachel Kim clears anything over an amount, so loop her in.');
   await remembered.getByRole('button', { name: /Delete memory/ }).click();
@@ -83,7 +84,7 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   const wrap = page.locator('.wrapcard');
   await expect(wrap.locator('.k')).toHaveText(['Skill gap', 'Missing context', 'For tonight\u2019s run']);
   await wrap.getByRole('button', { name: 'Always wait for the EUR statement' }).click();
-  await expect(wrap.getByText(/Saved to your twin/)).toBeVisible();
+  await expect(wrap.getByText(/Saved to What Tend knows/)).toBeVisible();
   // Update the skill: the rule is replayed against accepted answers, applied as v1.4, and can be undone.
   await wrap.getByRole('button', { name: 'Update the skill' }).click();
   const offer = page.locator('.offer');
@@ -152,8 +153,8 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await btn(page, 'Match the statement').click();
   await page.locator('.review').filter({ visible: true }).getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
-  await btn(page, 'Run overnight').click();
-  const night = page.getByRole('dialog', { name: 'Overnight run' });
+  await btn(page, 'Next day').click();
+  const night = page.getByRole('dialog', { name: 'Next day' });
   await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible();
   await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: /Morning, Sarah/ })).toBeVisible();
@@ -172,7 +173,7 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await page.locator('.wrapcard').filter({ visible: true }).getByRole('button', { name: 'Just this once' }).click();
   await expect(page.getByText('Kept for this answer only.')).toBeVisible();
-  await btn(page, 'Run overnight').click();
+  await btn(page, 'Next day').click();
   await expect(night.getByText('Removed names and numbers')).toBeVisible({ timeout: 15000 });
   await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
   // Wednesday
@@ -184,13 +185,13 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
   await expect(page.getByText('Re-run with Match and explain cash breaks v1.5, after you accepted the fix.')).toBeVisible();
   // The twin's Activity tab shows the week's real runs and nights.
-  await page.goto('/twin');
+  await page.goto('/access');
   await page.getByRole('tab', { name: 'Activity' }).click();
   const activity = page.locator('.lrow');
   await expect(activity.filter({ hasText: 'Ran Daily cash breaks on Halden Prime statement, re-run' })).toContainText('Wed');
   await expect(activity.filter({ hasText: 'Tue' }).filter({ hasText: 'Ran Daily cash breaks on Halden Prime statement' })).toHaveCount(1);
   await expect(activity.filter({ hasText: 'Ran Daily cash breaks on Northbridge Custody statement' })).toContainText('Mon');
-  await expect(activity.filter({ hasText: /Overnight run: \d suggestions? for you/ }).first()).toBeVisible();
+  await expect(activity.filter({ hasText: /Learned from the day: \d suggestions? for you/ }).first()).toBeVisible();
   await expect(activity.filter({ hasText: 'Opened a ticket for Treasury' })).toBeVisible();
   await reset(page);
 });
@@ -217,9 +218,9 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(page.getByText('Set up Tend for your work')).toHaveCount(0);
 
   // Move to Wednesday.
-  const night = page.getByRole('dialog', { name: 'Overnight run' });
+  const night = page.getByRole('dialog', { name: 'Next day' });
   for (const next of ['Tuesday', 'Wednesday']) {
-    await btn(page, 'Run overnight').click();
+    await btn(page, 'Next day').click();
     await night.getByRole('button', { name: `Start ${next}` }).click({ timeout: 15000 });
   }
   // The corporate action: wrong skill, fork it, match it with the new skill.
@@ -238,10 +239,11 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await page.getByRole('link', { name: 'Home' }).click();
   await btn(page, 'Let it run on its own').click();
   await expect(page.getByText('On its own is on. New statements are matched as they arrive.')).toBeVisible();
-  await btn(page, 'Run overnight').click();
+  await btn(page, 'Next day').click();
   await night.getByRole('button', { name: 'Start Thursday' }).click({ timeout: 15000 });
   await expect(page.getByText('On its own matched 2 new statements this morning.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Ready for you' })).toBeVisible();
+  await expect(page.locator('[data-state="ready"]').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true })).toContainText('You let a workflow run on its own');
 
   // Edit the cash breaks workflow's steps.
   await page.goto('/workflows/nda');

@@ -71,7 +71,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             {editing ? <FlowEditor workflowId={w.id} skills={Object.values(skills).map((k) => ({ id: k.id, name: k.name }))} initial={steps.map((x) => ({ name: x.name, kind: x.kind, skillId: x.skillId, description: x.description ?? '', whenText: x.whenText ?? '', produces: x.produces ?? '', gate: x.gate }))} /> : (
             <div className="flow">
               <div className="fstart"><span className="fnode start"><Icon name="send" /></span><div className="fbody"><span className="fkind">Starts when</span>
-                {w.sources.map((x, i) => <div className="fsrc" key={i}><SrcTag app={x.app} where={x.where} /><span className="desc">{x.what}</span>{x.app === 'coupa' && !coupa && <Link className="btn ghost sm" href="/twin">Connect</Link>}</div>)}
+                {w.sources.map((x, i) => <div className="fsrc" key={i}><SrcTag app={x.app} where={x.where} /><span className="desc">{x.what}</span>{x.app === 'coupa' && !coupa && <Link className="btn ghost sm" href="/access">Connect</Link>}</div>)}
                 <div className="fsrc"><span className="srctag"><Icon name="chat" /> Or you run it</span><span className="desc">From chat, Home, or the Run button</span></div>
               </div></div>
               {steps.map((st, i) => {

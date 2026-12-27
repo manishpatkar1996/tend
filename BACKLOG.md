@@ -93,10 +93,12 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [ ] Rename the internal ids from the invoice story (skill `nda`, documents `larkspur`/`corvane`/`license`, tables `purchase_orders`/`vendors`) with a migration
 
 ## M10: IA and Home
-- [ ] Sidebar: Home, Workflows, Access; Your twin becomes Access (Connections, Permissions, What Tend knows, Activity)
-- [ ] Next day in the demo bar replaces Run overnight; learning shows in What Tend learned and inside workflows
-- [ ] Home: digest; Today with in-place actions (review in a side sheet, run, copy draft, chase, snooze); Next lesson card; What Tend learned; Your progress (minutes with Tend, workflows in use, fixes taught, private percentile)
-- [ ] The work cloud (size effort, segments steps, rhythm, fill share, outline skill status, distance similarity) with Lanes and Week views; first-week layout (map first) and everyday layout (Today first)
+- [x] Sidebar: Home, Workflows, Access; Your twin becomes Access (Connections, Permissions, What Tend knows, Activity)
+- [x] Next day in the demo bar replaces Run overnight; learning shows in What Tend learned (inside workflows comes with M11)
+- [x] Home: header sentence; Today with states (Needs you, Ready, Waiting) and one action per row; Next lesson card (simple picker until M15); What Tend learned; Your progress (minutes with Tend, workflows in use, fixes taught, private percentile)
+- [ ] Today actions in place: review in a side sheet over Home, run with progress on the row, copy draft, chase, snooze, Not mine; J/K keys
+- [x] The work cloud (size effort, segments steps, rhythm, fill share, outline skill status, distance similarity); first-week layout (map first) and everyday layout (Today first)
+- [ ] Lanes and Week views for the work cloud
 - [ ] Alex's Home at team scope
 
 ## M11: Workflow page

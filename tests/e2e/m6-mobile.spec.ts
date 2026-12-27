@@ -18,12 +18,14 @@ async function noSideScroll(page: Page) {
 test('Phone: pages fit the screen and the menu opens and closes', async ({ page }) => {
   await signIn(page);
   await expect(page.locator('.top')).toContainText('Sarah, Monday');
-  for (const [url, heading] of [['/', 'Good morning, Sarah'], ['/chat', /What\u2019s next/], ['/workflows', 'Workflows'], ['/workflows/nda', 'Daily cash breaks'], ['/skills/nda', 'Match and explain cash breaks'], ['/twin', 'Your twin'], ['/adoption?tab=people', 'Adoption']] as [string, string | RegExp][]) {
+  for (const [url, heading] of [['/', 'Good morning, Sarah'], ['/chat', /What\u2019s next/], ['/workflows', 'Workflows'], ['/workflows/nda', 'Daily cash breaks'], ['/skills/nda', 'Match and explain cash breaks'], ['/access', 'Access'], ['/adoption?tab=people', 'Adoption']] as [string, string | RegExp][]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await noSideScroll(page);
   }
   await page.goto('/');
+  // In the first week the work cloud comes first; Today is one scroll down.
+  await page.locator('[data-task="in-lark"] button').scrollIntoViewIfNeeded();
   await expect(page.locator('[data-task="in-lark"] button')).toBeInViewport();
   await page.getByRole('button', { name: 'Open menu' }).click();
   await expect(page.locator('.side').getByRole('link', { name: 'Workflows' })).toBeInViewport();
@@ -32,7 +34,7 @@ test('Phone: pages fit the screen and the menu opens and closes', async ({ page 
   await page.getByRole('button', { name: 'Open menu' }).click();
   await page.locator('.side').getByRole('link', { name: 'Workflows' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Workflows' })).toBeVisible();
-  await expect(page.locator('.side').getByRole('link', { name: 'Your twin' })).not.toBeInViewport();
+  await expect(page.locator('.side').getByRole('link', { name: 'Access' })).not.toBeInViewport();
 });
 
 test('A workflow, skill or chat that doesn\u2019t exist shows a page with a way back', async ({ page }) => {

@@ -11,13 +11,13 @@ async function loginAsMike(page: Page) {
 }
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter({ visible: true });
 
-test('Mike asks Tend to remember something, sees it on his twin, then has it forgotten', async ({ page }) => {
+test('Mike asks Tend to remember something, sees it in Access, then has it forgotten', async ({ page }) => {
   await loginAsMike(page);
   await box(page).fill('Remember that Northbridge sends the EUR statement after 07:00');
   await box(page).press('Enter');
   await expect(page.getByText('Saved to memory: Northbridge sends the EUR statement after 07:00')).toBeVisible();
   await page.getByRole('link', { name: 'See what Tend remembers' }).click();
-  await expect(page.getByRole('heading', { name: 'Your twin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Remembered from your chats' }).getByText('Northbridge sends the EUR statement after 07:00')).toBeVisible();
 
   await page.goto('/');
@@ -25,7 +25,8 @@ test('Mike asks Tend to remember something, sees it on his twin, then has it for
   await box(page).fill('Forget when Northbridge sends the EUR statement');
   await box(page).press('Enter');
   await expect(page.getByText('Deleted from memory: Northbridge sends the EUR statement after 07:00')).toBeVisible();
-  await page.goto('/twin');
+  await page.goto('/access?tab=knows');
+  await expect(page.getByRole('heading', { name: 'Access' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Remembered from your chats' }).getByText('Northbridge sends the EUR statement after 07:00')).toHaveCount(0);
 });
 

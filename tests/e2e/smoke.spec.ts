@@ -11,7 +11,7 @@ test('password gate, then Sarah sees Monday on Home', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
   await expect(page.getByText('Northbridge Custody: Fund A cash statement')).toBeVisible();
   await expect(page.locator('[data-task="in-lark"]').getByText('Daily cash breaks')).toBeVisible();
-  await expect(page.getByText('Things to improve')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What Tend learned' })).toBeVisible();
 });
 
 test('switching persona shows Mike\u2019s work', async ({ page, context }) => {

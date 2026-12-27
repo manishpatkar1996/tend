@@ -39,8 +39,9 @@ export function SuggestionItem({ x, chatId }: { x: Suggestion; chatId?: string |
   );
 }
 
-/** The sidebar's Run overnight button and the overlay that shows each step of the night. */
-export function RunOvernight({ day }: { day: number }) {
+/** The sidebar's Next day button and the overlay that shows what Tend learned from the day. */
+/** Next day (demo only): runs the day's learning and moves the clock. In the product, learning runs on its own. */
+export function NextDay({ day }: { day: number }) {
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
   const [pending, start] = useTransition();
   const [night, setNight] = useState<{ steps: [string, string][]; day: number; next: number } | null>(null);
@@ -54,12 +55,12 @@ export function RunOvernight({ day }: { day: number }) {
   if (day >= 3 && !night) return <p className="demo" style={{ marginTop: 6 }}>Thursday is the last day of the story. Reset to start again.</p>;
   return (
     <>
-      <button className="btn" style={{ marginTop: 8, width: '100%' }} disabled={pending} onClick={() => start(async () => { setShown(0); setNight(await runOvernight()); })}><Icon name="moon" /> {pending ? 'Running\u2026' : 'Run overnight'}</button>
+      <button className="btn" style={{ marginTop: 8, width: '100%' }} disabled={pending} onClick={() => start(async () => { setShown(0); setNight(await runOvernight()); })}><Icon name="moon" /> {pending ? 'Moving on\u2026' : 'Next day'}</button>
       {night && (
-        <div className="nightov" role="dialog" aria-label="Overnight run"><div className="moon" />
+        <div className="nightov" role="dialog" aria-label="Next day"><div className="moon" />
           <div className="nightbox">
             <h2>{DAYS[night.day]} night</h2>
-            <p className="sub">The overnight run reads the day&rsquo;s work and improves the skills. Nobody has to write a rule.</p>
+            <p className="sub">Tend reads the day&rsquo;s work and drafts improvements. Nobody has to write a rule. In the demo this button moves the clock; in the product it happens on its own.</p>
             {night.steps.map(([t, d], k) => <div key={k} className={'nstep' + (k < shown ? ' on done' : k === shown ? ' on' : '')}><span className="ck">{k < shown ? <Icon name="check" /> : ''}</span><div><b>{t}</b><small>{d}</small></div></div>)}
             <div style={{ marginTop: 24 }}>{shown >= night.steps.length ? <button className="btn pri" onClick={() => { setNight(null); router.push('/'); router.refresh(); }}>Start {DAYS[night.next]}</button> : <span className="sub">Working&hellip;</span>}</div>
           </div>

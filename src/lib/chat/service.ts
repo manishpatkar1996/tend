@@ -312,7 +312,7 @@ export async function wrapChoice(db: Db, personaId: string, chatId: string, msgI
   if (!it || it.state !== 'ask') return;
   if (choice === 'context') {
     await db.insert(t.twinFacts).values({ personaId, section: 'skill', skillId: 'nda', text: 'Wait for the EUR statement before matching', source: 'You chose it at the end of a chat', when: 'Today', usedCount: 0 });
-    it.res = 'Saved to your twin: wait for the EUR statement before matching.';
+    it.res = 'Saved to What Tend knows: wait for the EUR statement before matching.';
   } else if (choice === 'required') {
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
     await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/eur statement/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));

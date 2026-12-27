@@ -59,7 +59,7 @@ export function readOnlyTools(db: Db, personaId: string) {
 export type MemoryChange = { kind: 'saved' | 'forgot'; text: string };
 
 /** Memory on purpose: the person says "remember…" or "forget…". Backed by Mem0 (or the local stand-in); every change
- *  is reported back so the chat can show it, and it shows on Your twin. Amounts and account numbers are removed first. */
+ *  is reported back so the chat can show it, and it shows in Access. Amounts and account numbers are removed first. */
 export function memoryTools(personaId: string, changes: MemoryChange[]) {
   return {
     remember: tool({
