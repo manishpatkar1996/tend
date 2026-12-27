@@ -39,7 +39,7 @@ async function View() {
     nights: nightRows.filter((n) => n.finishedAt).map((n) => ({ day: n.day, startedAt: n.startedAt, suggestions: propRows.filter((p) => p.nightId === n.id && p.kind !== 'info' && p.kind !== 'held').length })),
     treasury: s.personaId === 'sarah' && (nda?.v ?? 3) >= 5,
     seeded: [
-      ['Mon', '07:40', 'Read 6 new emails in the AP inbox and sorted them into your workflows', 'Outlook'],
+      ['Mon', '07:40', 'Read 6 new custodian emails and sorted them into your workflows', 'Outlook'],
       ['Mon', '07:31', 'Read Priya\u2019s question in Teams', 'Teams'],
       ['Sun', '21:00', 'Overnight run: no changes', 'Tend'],
     ],

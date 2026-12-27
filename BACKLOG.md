@@ -86,10 +86,11 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [ ] Ring and mono numbers on the workflow page header and Home (with M10 and M11)
 
 ## M9: Reconciliation data, two personas
-- [ ] New seed for Sarah, reconciliation analyst for Fund A: 8 pieces of work (daily cash breaks, position breaks, desk questions, aged breaks review, broker commissions, month-end cash tie-out, corporate action breaks, spotted settlement instruction changes); statements and breaks as documents; one skill per workflow; saved answers; past runs
-- [ ] Mock fixtures: match and explain cash breaks, the FX fee wrongly called timing, the SSI change, the missing EUR statement
+- [x] New seed for Sarah, reconciliation analyst for Fund A: 8 pieces of work (daily cash breaks, position breaks, desk questions, aged breaks review, broker commissions, month-end cash tie-out, corporate action breaks, spotted settlement instruction changes); statements and breaks as documents; one skill per workflow; saved answers; past runs
+- [x] Mock fixtures: match and explain cash breaks, the FX fee wrongly called timing, the SSI change, the missing EUR statement
 - [ ] Remove Mike (his runs become team data for Alex); Alex's team data for Operations
-- [ ] e2e story rewritten for the reconciliation story (spec section 15)
+- [x] e2e story rewritten for the reconciliation story (spec section 15)
+- [ ] Rename the internal ids from the invoice story (skill `nda`, documents `larkspur`/`corvane`/`license`, tables `purchase_orders`/`vendors`) with a migration
 
 ## M10: IA and Home
 - [ ] Sidebar: Home, Workflows, Access; Your twin becomes Access (Connections, Permissions, What Tend knows, Activity)

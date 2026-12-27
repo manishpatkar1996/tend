@@ -28,7 +28,7 @@ export async function draftRule(o: { skillName: string; correction: string; sugg
   const res = await generateText({
     model,
     telemetry: { isEnabled: true, functionId: 'draft-rule' },
-    system: 'You turn a person\u2019s correction of an AI check into one rule for the skill\u2019s instructions. The rule must apply to any vendor, not just this one: no vendor names, amounts or line numbers. One sentence, plain English, starting with the thing it covers, e.g. "After-hours or overtime: ...".',
+    system: 'You turn a person\u2019s correction of an AI check into one rule for the skill\u2019s instructions. The rule must apply to any statement, not just this one: no custodian or broker names, amounts or line numbers. One sentence, plain English, starting with the thing it covers, e.g. "FX breaks: ...".',
     prompt: `Skill: ${o.skillName}\nCorrection: ${o.correction}\nA suggested wording: ${o.suggested}`,
     output: Output.object({ schema: z.object({ rule: z.string() }) }),
   });
@@ -55,7 +55,7 @@ export async function replay(db: Db, o: { skillId: string; version: number; pers
   for (const k of keepers) {
     const doc = docs.find((d) => d.id === k.documentId);
     if (!doc) continue;
-    const { findings } = await checkDocument(db, { skillId: o.skillId, doc, context, model: o.model, missingOptional: doc.couldnt.length ? ['Timesheet or delivery note'] : [] });
+    const { findings } = await checkDocument(db, { skillId: o.skillId, doc, context, model: o.model, missingOptional: doc.couldnt.length ? ['EUR statement'] : [] });
     const changed = k.expected.flatMap((e) => {
       const got = findings.find((f) => f.check === e.check)?.status ?? 'missing';
       return got === e.status ? [] : [{ check: e.check, expected: e.status, got }];
@@ -70,7 +70,7 @@ export async function replay(db: Db, o: { skillId: string; version: number; pers
   return { total: results.length, pass, pinnedFail, results, applied: pinnedFail === 0 && othersOk } satisfies ReplaySummary;
 }
 
-const checkText = (r: ReplaySummary) => r.pass === r.total ? `Checked against ${r.total} past answers: all still right` : `Checked against ${r.total} past answers: ${r.pass} still right`;
+const checkText = (r: ReplaySummary) => r.pass === r.total ? `Checked against ${r.total} saved answers: all still right` : `Checked against ${r.total} saved answers: ${r.pass} still right`;
 
 /** Apply a checked version if the replay passed; otherwise hold it. */
 export async function settle(db: Db, skillId: string, version: number, r: ReplaySummary) {

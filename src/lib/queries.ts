@@ -41,7 +41,7 @@ export async function weekFor(db: Db, personaId: string): Promise<Week> {
   const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
   const skillRuns: Record<string, number> = {};
   for (const r of rows) if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
-  return { invoiceRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns };
+  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns };
 }
 
 /** Workflows with their steps, runs and first skill, in seed order. */
@@ -63,7 +63,7 @@ export async function allSkills(db: Db) {
   return rows.map((s) => ({ ...s, learnedThisWeek: learned(s.id) }));
 }
 
-/** Colleagues helped by Sarah's fixes: her accepted fix to the invoice skill (v1.4 and later) reaches 3 people. */
+/** Colleagues helped by Sarah's fixes: her accepted fix to the cash skill (v1.4 and later) reaches 3 people. */
 export async function helpedBy(db: Db, personaId: string) {
   if (personaId !== 'sarah') return 0;
   const [nda] = await db.select({ v: t.skills.liveVersion }).from(t.skills).where(eq(t.skills.id, 'nda'));

@@ -32,7 +32,7 @@ export async function saveNewSkill(db: Db, personaId: string, o: { name: string;
   let id = slug(o.name || fm.name || 'skill');
   if ((await db.select().from(t.skills).where(eq(t.skills.id, id))).length) id = `${id}-${crypto.randomUUID().slice(0, 4)}`;
   await db.insert(t.skills).values({ id, name: o.name || fm.name || 'New skill', description: fm.description ?? o.name, team: 'Operations', clearedFor: fm.cleared_for ?? 'Operations work. Confidential data, not MNPI.', notFor: fm.not_for ?? null, approvalRequired: false, liveVersion: 1, stats: { uses: 0, accept: 0, pick: 0, keepers: 0 }, isNew: true });
-  await db.insert(t.skillVersions).values({ skillId: id, version: 1, body: o.body, change: 'First version', source: o.source, check: 'Not yet checked: needs 3 keepers', status: 'live', whenLabel: o.whenLabel, createdBy: personaId });
+  await db.insert(t.skillVersions).values({ skillId: id, version: 1, body: o.body, change: 'First version', source: o.source, check: 'Not yet checked: needs 3 saved answers', status: 'live', whenLabel: o.whenLabel, createdBy: personaId });
   const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
   if (tw && !tw.toolkit.includes(id)) await db.update(t.twins).set({ toolkit: [...tw.toolkit, id] }).where(eq(t.twins.personaId, personaId));
   return id;

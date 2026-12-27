@@ -47,7 +47,7 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
     const payload = { text: t.trim(), documentId: file, skillId, workflowId: wfId };
     start(async () => { await onSend(payload); setT(''); setFile(null); setSkill(null); setWf(null); });
   };
-  const hint = !file && !skillId && !wfId && /\b(invoice|bill|statement)/i.test(t);
+  const hint = !file && !skillId && !wfId && /\b(statement|cash break|breaks)\b/i.test(t);
   const docs = [...uploads.filter((u) => !data.documents.some((d) => d.id === u.id)), ...data.documents];
   const doc = docs.find((d) => d.id === file);
   const upload = (f: File | undefined) => {
@@ -84,17 +84,17 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
       {uploading && <p className="note" style={{ margin: '2px 6px 0' }}>Reading the PDF\u2026</p>}
       {upMsg && <p className="note" role="alert" style={{ margin: '2px 6px 0' }}>{upMsg}</p>}
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
-      {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Vendor invoices. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the invoice with +.</p>}
+      {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Daily cash breaks. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the statement with +.</p>}
       <div className="comprow">
         <button className="iconbtn" aria-label="Attach, run a workflow or add a skill" onClick={() => setMenu(menu ? null : 'plus')}><Icon name="plus" /></button>
         <button className="iconbtn" aria-label="Run a workflow or pick a skill" style={{ fontWeight: 600 }} onClick={() => setMenu(menu === 'skills' ? null : 'skills')}>@</button>
-        <span className="demo">Sample documents are made up. Don’t upload real invoices</span>
+        <span className="demo">Sample documents are made up. Don’t upload real statements</span>
         <button className="send" aria-label="Send" disabled={!ready} onClick={go}><Icon name="send" /></button>
       </div>
       {menu === 'plus' && (
         <div className="attachmenu">
           <div className="mh">Attach a file</div>
-          <button onClick={() => fileInput.current?.click()}><Icon name="plus" /><span>Upload a PDF<small>An invoice or credit note, up to 4 MB</small></span></button>
+          <button onClick={() => fileInput.current?.click()}><Icon name="plus" /><span>Upload a PDF<small>A cash statement or corporate action notice, up to 4 MB</small></span></button>
           {docs.map((d) => <button key={d.id} onClick={() => { setFile(d.id); setMenu(null); }}><Icon name="file" /><span>{d.fileName}<small>{d.uploaded ? 'Uploaded' : d.vendorKind ?? d.kind}</small></span></button>)}
           <div className="mh">Run a workflow</div>
           <button onClick={() => setMenu('wfs')}><Icon name="flow" /><span>Your workflows<small>{data.workflows.length} workflows, every step in one go</small></span></button>

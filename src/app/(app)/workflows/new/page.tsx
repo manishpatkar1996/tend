@@ -9,7 +9,7 @@ import { NewWorkflowForm, type Draft, type EditStep } from '@/components/flow-ed
 type Sugg = { steps: [string, string, string | null, string][]; src: Record<string, boolean>; inputs: [string, string, string, string][] };
 const toSteps = (d: Sugg): EditStep[] => d.steps.map(([name, kind, skillId, description]) => ({ name, kind, skillId, description: description ?? '', whenText: '', produces: '', gate: kind === 'you' }));
 const toInputs = (d: Sugg) => d.inputs.map(([name, format, from, required]) => ({ name, format, from, required }));
-const KEYWORDS: Record<string, string> = { 'sw-vsetup': 'vendor setup bank w-9 onboard', 'sw-trueup': 'true-up year-end' };
+const KEYWORDS: Record<string, string> = { 'sw-vsetup': 'settlement instruction ssi broker bank change', 'sw-trueup': 'broker commission rate card' };
 
 async function View({ searchParams }: { searchParams: Promise<{ from?: string; name?: string }> }) {
   const { from, name } = await searchParams;

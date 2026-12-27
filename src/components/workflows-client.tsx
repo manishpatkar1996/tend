@@ -141,7 +141,7 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
           <section className="wf addwf">
             <div className="wfh"><span className="wfic add"><Icon name="plus" /></span><div className="wft"><h3>Add a workflow</h3><span className="desc">Work Tend hasn’t spotted yet. It will suggest skills for each step, or you can create one.</span></div></div>
             <div className="agentedit" style={{ marginTop: 10 }}>
-              <input id="new-wf" placeholder="e.g. Vendor setup and bank detail changes" value={newWf} onChange={(e) => setNewWf(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addWf(); }} aria-label="New workflow" />
+              <input id="new-wf" placeholder="e.g. Settlement instruction changes" value={newWf} onChange={(e) => setNewWf(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addWf(); }} aria-label="New workflow" />
               <button className="btn" disabled={!newWf.trim()} onClick={addWf}>Add workflow</button>
             </div>
           </section>
@@ -157,8 +157,8 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
             {recs.map((s) => <div className="lrow" key={s.id}><span className="t"><b>{s.name}</b><br /><small>{s.note}</small></span><Link className="btn" href={`/skills/${s.id}`} aria-label={`Open ${s.name}`}>Open</Link></div>)}
           </div></section>
           <section className="sec"><h2>Asked for, with no skill yet</h2><div className="list">
-            {!hasCreditSkill && <div className="lrow"><span className="t"><b>Check a credit note</b><br /><small>6 asks from 4 people in Operations this week. Forking Check a vendor invoice covers most of it</small></span><Link className="btn pri" href="/skills/new?fork=nda">Fork a skill</Link></div>}
-            <div className="lrow"><span className="t"><b>Explain a vendor contract renewal</b><br /><small>4 asks from 2 people</small></span><Link className="btn" href="/skills/new">Describe it</Link></div>
+            {!hasCreditSkill && <div className="lrow"><span className="t"><b>Match corporate action breaks</b><br /><small>6 asks from 4 people in Operations this week. Forking Match and explain cash breaks covers most of it</small></span><Link className="btn pri" href="/skills/new?fork=nda">Fork a skill</Link></div>}
+            <div className="lrow"><span className="t"><b>Explain a failed trade</b><br /><small>4 asks from 2 people</small></span><Link className="btn" href="/skills/new">Describe it</Link></div>
           </div></section>
         </div>
       )}

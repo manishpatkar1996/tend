@@ -203,3 +203,13 @@
 - New `src/components/dot-field.tsx`: a canvas dot matrix that waves in from the left, then a few violet points pulse. Used behind the Home header (dots weighted to the right, away from the text) and the sign-in page (weighted to the edges). Respects reduced motion.
 - Tested: typecheck, lint, 78 unit, 28 e2e. Fixed a phone overflow from the header's negative margin.
 - Next: M9 (reconciliation data).
+
+## 2026-12-27: M9 reconciliation story (most of it)
+- The demo now tells the v2 story: Sarah is a reconciliation analyst for Fund A. Workflows: Daily cash breaks (the hero), Position breaks, Questions from the desk, Month-end cash tie-out, Corporate action breaks, Weekly aged-breaks review; spotted work: Settlement instruction changes, Broker commission checks.
+- Monday: Northbridge Custody statement, 12 lines (9 matched, 2 explained, 1 open wire). Tuesday: Halden Prime statement, where Tend calls a $1,240 FX fee "timing", a wire uses new settlement instructions, and the EUR statement is late. Wednesday: the fix (check for an FX fee before calling timing; instruction changes go to Treasury) is replayed against saved answers and accepted; the Larch Mining split forks the cash skill into Match corporate action breaks.
+- Statuses read Matched, Explained, Open. "Keepers" are "saved answers" in the UI. "Auto-run" is "On its own".
+- The prototype rule is retired (Manish, 27 Dec): seed data is edited directly; `seed:extract` and its script are removed. CLAUDE.md updated.
+- Internal ids are unchanged to keep this PR reviewable: skill `nda`, documents `larkspur`/`corvane`/`license`, tables `purchase_orders` (now ledger accounts) and `vendors` (now counterparties). Renaming them is a backlog item.
+- Chat lookup tools renamed: `lookupLedgerAccount`, `lookupCounterparty`, `lookupSettlement`. New upload fixture `tests/fixtures/corvid-statement.pdf`.
+- Tested: typecheck, lint, 78 unit, 28 e2e.
+- Still open in M9: remove Mike (page tests use his data, so this needs a new way to keep page tests off shared state).

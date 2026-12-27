@@ -16,29 +16,29 @@ import type { Finding } from '@/lib/runner/types';
 import type { ReviewPayload, WrapItem } from './service';
 
 type Row = typeof t.chatMessages.$inferSelect;
-const LABEL: Record<string, string> = { fine: 'Fine', amber: 'Amber', red: 'Red', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
+const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
 
 /** One card as the text the model reads. */
 function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>): string | null {
   const p = m.payload as Record<string, unknown>;
   switch (m.kind) {
     case 'steps': return `[Steps] ${(p.items as string[]).join('; ')}`;
-    case 'wfstart': return `[Workflow started: Vendor invoices] Asked which invoice to run.${p.picked ? ` Picked ${docs.get(p.picked as string)?.fileName}.` : ' None picked yet.'}`;
+    case 'wfstart': return `[Workflow started: Daily cash breaks] Asked which statement to run.${p.picked ? ` Picked ${docs.get(p.picked as string)?.fileName}.` : ' None picked yet.'}`;
     case 'inputs': return `[Inputs check] ${(p.rows as [string, string, boolean, string][]).map(([n, , ok, note]) => `${n}: ${ok ? 'found' : 'missing'} (${note})`).join('; ')}. ${p.note}`;
-    case 'form': return `[Questions before the check] Billed entity: ${p.entity}. Purchase order: ${p.po}. Vendor type: ${p.vendorKind}. ${p.done ? 'Answered.' : 'Not answered yet.'}`;
+    case 'form': return `[Questions before the match] Fund: ${p.entity}. Ledger account: ${p.po}. Counterparty type: ${p.vendorKind}. ${p.done ? 'Answered.' : 'Not answered yet.'}`;
     case 'review': {
       const r = p as unknown as ReviewPayload;
       const lines = r.findings.map((f: Finding) => {
         const st = r.edits[f.check] ?? f.status;
         return `- ${f.name ?? f.check}: ${LABEL[st]}${r.edits[f.check] ? ` (changed by the person from ${LABEL[f.status]})` : ''}${r.flags[f.check] ? ` (flagged: ${r.flags[f.check]})` : ''}. ${f.note}${f.quote ? ` [line ${f.line}: "${f.quote}"]` : ''}`;
       });
-      return `[Review: Check a vendor invoice v1.${r.version} on ${docs.get(r.docId)?.who} invoice. ${r.accepted ? 'Accepted by the person.' : 'Not accepted yet.'}${r.pinned ? ' Pinned as a keeper.' : ''}]\n${lines.join('\n')}`;
+      return `[Review: Match and explain cash breaks v1.${r.version} on ${docs.get(r.docId)?.who} statement. ${r.accepted ? 'Accepted by the person.' : 'Not accepted yet.'}${r.pinned ? ' Pinned as a saved answer.' : ''}]\n${lines.join('\n')}`;
     }
     case 'wrap': return `[What Tend took from the chat] ${(p.items as WrapItem[]).map((i) => `${i.k}: ${i.t}${i.res ? ` (${i.res})` : ''}`).join(' | ')}`;
     case 'draft': return `[Draft email to ${p.who}, not sent]\n${p.body}`;
     case 'canned': { const k = CANNED[p.key as string]; return k ? `[${k.title}${p.ok ? ', accepted' : ''}]\n${k.body}` : null; }
-    case 'how': return '[Listed skills for vendor invoices: Check a vendor invoice, Email the vendor, Match a vendor statement]';
-    case 'wrongskill': return '[Said this is a credit note, not an invoice; Check a vendor invoice is the wrong skill. 9 of its 15 checks still apply. No credit-note skill yet.]';
+    case 'how': return '[Listed skills for cash breaks: Match and explain cash breaks, Draft a custodian query, Match position breaks]';
+    case 'wrongskill': return '[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet.]';
     case 'note': return `[Note] ${p.text}`;
     default: return null;
   }
@@ -57,7 +57,7 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
   for (const m of rows) {
     const p = m.payload as Record<string, unknown>;
     if (m.kind === 'user') {
-      const bits = [p.workflowId ? `(chose the workflow ${p.workflowId === 'nda' ? 'Vendor invoices' : p.workflowId})` : '', p.skillId ? `(chose the skill ${p.skillId})` : '', p.documentId ? `(attached ${docs.get(p.documentId as string)?.fileName})` : '', String(p.text ?? '')].filter(Boolean);
+      const bits = [p.workflowId ? `(chose the workflow ${p.workflowId === 'nda' ? 'Daily cash breaks' : p.workflowId})` : '', p.skillId ? `(chose the skill ${p.skillId})` : '', p.documentId ? `(attached ${docs.get(p.documentId as string)?.fileName})` : '', String(p.text ?? '')].filter(Boolean);
       push('user', bits.join(' ') || '(no text)');
     } else if (m.kind === 'assistant') push('assistant', String(p.text));
     else { const c = cardText(m, docs); if (c) push('assistant', c); }
@@ -72,9 +72,9 @@ function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; h
     if (ctx.review) {
       const f = ctx.review.findings.map((x) => ctx.review!.edits[x.check] ?? x.status);
       const n = (s: string) => f.filter((x) => x === s).length;
-      return `${ctx.title}: ${n('fine')} checks fine, ${n('amber')} Amber, ${n('red')} Red. ${ctx.review.accepted ? 'You accepted the review.' : 'The review is waiting for you to accept it.'}${ctx.hasDraft ? ' The vendor email is drafted; send it from your email, then approve the invoice in Coupa.' : ctx.review.accepted ? ' Next: Email the vendor, then approve it in Coupa.' : ''}`;
+      return `${ctx.title}: ${n('fine')} lines matched, ${n('amber')} explained, ${n('red')} open. ${ctx.review.accepted ? 'You accepted the review.' : 'The review is waiting for you to accept it.'}${ctx.hasDraft ? ' The custodian query is drafted; send it from your email, then clear the breaks in the ledger.' : ctx.review.accepted ? ' Next: Draft a custodian query, then clear the breaks in the ledger.' : ''}`;
     }
-    if (ctx.workflowStarted) return 'You started Vendor invoices, but there are no new invoices in the AP inbox to run it on. Attach an invoice with + and I\u2019ll gather the inputs, check it and draft the vendor email if anything needs fixing.';
+    if (ctx.workflowStarted) return 'You started Daily cash breaks, but there are no new statements in the custodian inbox to run it on. Attach a statement with + and I\u2019ll gather the inputs, match it and draft a custodian query for anything still open.';
     return 'Nothing has run in this chat yet. Attach a document with +, or type @ to run a workflow or use a skill.';
   }
   return 'I can explain the checks, summarise where this stands, or tell you which workflow fits. To run work, type @ for a workflow or skill, or press + to attach a document.';

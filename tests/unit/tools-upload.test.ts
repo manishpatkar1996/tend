@@ -27,7 +27,7 @@ beforeEach(() => { store = new LocalStore(); setMemoryStore(store); });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
 const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } };
-const pdf = new Uint8Array(readFileSync('tests/fixtures/northgate-invoice.pdf'));
+const pdf = new Uint8Array(readFileSync('tests/fixtures/corvid-statement.pdf'));
 
 describe('remember and forget', () => {
   it('"remember that…" saves the fact on purpose, scrubbed, and the turn is not also sent for extraction', async () => {
@@ -73,20 +73,20 @@ describe('web search and fetch', () => {
   });
 
   it('sources from the model are saved under the answer and counted in the cost', async () => {
-    const id = await chat.startChat(db, 'mike', 0, { text: 'Is Northgate Print Co a real company?' });
+    const id = await chat.startChat(db, 'mike', 0, { text: 'Is Corvid Bank a real bank?' });
     const model = new MockLanguageModelV4({ doGenerate: async () => ({ content: [
-      { type: 'source', sourceType: 'url', id: 's1', url: 'https://example.com/northgate', title: 'Northgate Print Co' },
-      { type: 'source', sourceType: 'url', id: 's2', url: 'https://example.com/northgate', title: 'Duplicate' },
-      { type: 'text', text: 'I found a listing for it, but it isn\u2019t in your vendor list.' },
+      { type: 'source', sourceType: 'url', id: 's1', url: 'https://example.com/corvid', title: 'Corvid Bank' },
+      { type: 'source', sourceType: 'url', id: 's2', url: 'https://example.com/corvid', title: 'Duplicate' },
+      { type: 'text', text: 'I found a listing for it, but it isn\u2019t on your counterparty list.' },
     ], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
     const m = await replyToChat(db, 'mike', id, { model: model as never, web: true });
-    expect((m!.payload as { sources: unknown[] }).sources).toEqual([{ url: 'https://example.com/northgate', title: 'Northgate Print Co' }]);
+    expect((m!.payload as { sources: unknown[] }).sources).toEqual([{ url: 'https://example.com/corvid', title: 'Corvid Bank' }]);
     const tools = model.doGenerateCalls[0].tools?.map((x) => x.name) ?? [];
-    expect(tools).toEqual(expect.arrayContaining(['webSearch', 'webFetch', 'remember', 'recall', 'forget', 'lookupVendor']));
+    expect(tools).toEqual(expect.arrayContaining(['webSearch', 'webFetch', 'remember', 'recall', 'forget', 'lookupCounterparty']));
   });
 
   it('mock mode offers no web tools', async () => {
-    const id = await chat.startChat(db, 'mike', 0, { text: 'Look up Northgate' });
+    const id = await chat.startChat(db, 'mike', 0, { text: 'Look up Corvid Bank' });
     const model = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: 'ok' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
     await replyToChat(db, 'mike', id, { model: model as never });
     expect(model.doGenerateCalls[0].tools?.map((x) => x.name)).not.toContain('webSearch');
@@ -94,42 +94,42 @@ describe('web search and fetch', () => {
 });
 
 describe('PDF uploads', () => {
-  it('reads lines and a PO from the text', () => {
-    const lines = toLines(['Northgate Print Co\n\nINVOICE NG-2207\nPurchase order: PO-23140', 'Total due $2,950.00']);
-    expect(lines).toEqual([[1, 'Page 1', 'Northgate Print Co'], [2, 'Page 1', 'INVOICE NG-2207'], [3, 'Page 1', 'Purchase order: PO-23140'], [4, 'Page 2', 'Total due $2,950.00']]);
-    expect(guessMeta(lines, 'x.pdf')).toMatchObject({ kind: 'invoice', vendor: 'Northgate Print Co', po: 'PO-23140' });
+  it('reads lines and an account from the text', () => {
+    const lines = toLines(['Corvid Bank\n\nCash statement\nAccount: Fund A USD cash account', 'Closing balance: $1,224,975.00 USD']);
+    expect(lines).toEqual([[1, 'Page 1', 'Corvid Bank'], [2, 'Page 1', 'Cash statement'], [3, 'Page 1', 'Account: Fund A USD cash account'], [4, 'Page 2', 'Closing balance: $1,224,975.00 USD']]);
+    expect(guessMeta(lines, 'x.pdf')).toMatchObject({ kind: 'statement', vendor: 'Corvid Bank', po: 'Fund A USD cash account' });
   });
 
   it('refuses files that aren\u2019t PDFs', async () => {
     await expect(saveUpload(db, 'mike', { name: 'a.pdf', bytes: new TextEncoder().encode('hello') })).rejects.toBeInstanceOf(UploadError);
   });
 
-  it('an uploaded invoice is offered to its owner only, and runs through the workflow', async () => {
-    const up = await saveUpload(db, 'mike', { name: 'northgate-invoice.pdf', bytes: pdf });
-    expect(up).toMatchObject({ fileName: 'northgate-invoice.pdf', kind: 'invoice', uploaded: true });
+  it('an uploaded statement is offered to its owner only, and runs through the workflow', async () => {
+    const up = await saveUpload(db, 'mike', { name: 'corvid-statement.pdf', bytes: pdf });
+    expect(up).toMatchObject({ fileName: 'corvid-statement.pdf', kind: 'statement', uploaded: true });
     const [d] = await db.select().from(schema.documents).where(eq(schema.documents.id, up.id));
-    expect(d).toMatchObject({ who: 'Northgate Print Co', po: 'PO-23140', personaId: 'mike', mediaType: 'application/pdf' });
+    expect(d).toMatchObject({ who: 'Corvid Bank', po: 'Fund A USD cash account', personaId: 'mike', mediaType: 'application/pdf' });
     expect(d.lines.length).toBeGreaterThan(8);
     expect((await composerData(db, 'mike', [])).documents[0]).toMatchObject({ id: up.id, uploaded: true });
     expect((await composerData(db, 'sarah', [])).documents.some((x) => x.id === up.id)).toBe(false);
 
     const id = await chat.startChat(db, 'mike', 0, { documentId: up.id });
     const inputs = (await last(id, 'inputs')).payload as { rows: [string, string, boolean, string][] };
-    expect(inputs.rows.find((r) => r[0] === 'Vendor record')![3]).toMatch(/isn\u2019t in the vendor list/);
+    expect(inputs.rows.find((r) => r[0] === 'Settlement instruction list')![3]).toMatch(/Found, instructions on file/);
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
     const review = (await last(id, 'review')).payload as { findings: { check: string; status: string; quoteOk?: boolean }[] };
-    expect(review.findings.map((f) => f.check)).toEqual(['read', 'po', 'live']);
+    expect(review.findings.map((f) => f.check)).toEqual(['read', 'account', 'live']);
     expect(review.findings[0].quoteOk).toBe(true);
   });
 
   it('a live check sends the PDF along with its numbered lines', async () => {
-    const up = await saveUpload(db, 'mike', { name: 'northgate-invoice.pdf', bytes: pdf });
+    const up = await saveUpload(db, 'mike', { name: 'corvid-statement.pdf', bytes: pdf });
     const id = await chat.startChat(db, 'mike', 0, { text: 'What is the total on this?', documentId: null });
     await db.update(schema.chats).set({ documentId: up.id }).where(eq(schema.chats.id, id));
-    const model = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: '$2,950.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
+    const model = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: '$1,224,975.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
     await replyToChat(db, 'mike', id, { model: model as never });
     const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
     expect(prompt).toContain('application/pdf');
-    expect(prompt).toContain('Total due $2,950.00');
+    expect(prompt).toContain('Closing balance: $1,224,975.00 USD');
   });
 });

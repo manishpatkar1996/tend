@@ -13,12 +13,12 @@ export async function GET() {
   };
   const persona = 'memory-check';
   await run('reset the test user', () => store.reset([persona]));
-  await run('add', () => store.add(persona, [{ role: 'user', content: 'For vendor invoices, Rachel Kim approves anything over $50,000 and I like vendor emails short.' }, { role: 'assistant', content: 'Noted.' }]));
+  await run('add', () => store.add(persona, [{ role: 'user', content: 'For cash breaks, Rachel Kim clears anything over $1M and I like custodian queries short.' }, { role: 'assistant', content: 'Noted.' }]));
   // Mem0 extracts memories in the background; wait up to 20 seconds for them to appear.
   let found: unknown = [];
   const t0 = Date.now();
   while (Date.now() - t0 < 20000) {
-    found = await store.search(persona, 'Who approves large invoices?', 3).catch(() => []);
+    found = await store.search(persona, 'Who clears large breaks?', 3).catch(() => []);
     if (Array.isArray(found) && found.length) break;
     await new Promise((r) => setTimeout(r, 2000));
   }

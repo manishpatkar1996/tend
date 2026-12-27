@@ -25,13 +25,13 @@ export interface MemoryStore {
 export const memoryUserId = (personaId: string) => `tend-${personaId}`;
 const AGENT = 'tend-twin';
 
-/** Remove account numbers and amounts before a turn leaves for Mem0. Names stay: the demo's people and vendors are made up. */
+/** Remove account numbers and amounts before a turn leaves for Mem0. Names stay: the demo's people and counterparties are made up. */
 export function scrubForMemory(text: string) {
   return text.replace(/\$\s?\d{1,3}(?:,\d{3})+(?:\.\d+)?|\$\s?\d+(?:\.\d+)?/g, 'an amount').replace(/\b(account|acct)\s*(ending|no\.?|number)?\s*\d{3,}\b/gi, 'an account');
 }
 
-/** What Mem0 should keep: durable facts about how this person works, not the content of one invoice. */
-const INSTRUCTIONS = 'Remember durable facts about how this operations analyst works: preferences, who approves what, vendor contacts and habits, recurring rules they state. Do not store invoice amounts, account numbers or one-off findings from a single invoice.';
+/** What Mem0 should keep: durable facts about how this person works, not the content of one statement. */
+const INSTRUCTIONS = 'Remember durable facts about how this reconciliation analyst works: preferences, who approves what, custodian contacts and habits, recurring rules they state. Do not store statement amounts, account numbers or one-off findings from a single invoice.';
 
 const toRemembered = (m: { id: string; memory?: string; data?: { memory: string } | null; createdAt?: Date | string; created_at?: string; score?: number; categories?: string[] }): Remembered => ({
   id: m.id,

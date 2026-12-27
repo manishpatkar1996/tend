@@ -38,21 +38,21 @@ export function toLines(pages: string[]): Line[] {
 }
 
 const Meta = z.object({
-  kind: z.enum(['invoice', 'credit_note', 'statement', 'other']),
-  vendor: z.string().describe('The company that issued the document'),
-  po: z.string().nullable().describe('Purchase order number if printed, e.g. PO-22817'),
-  vendorKind: z.string().nullable().describe('What the vendor does, in two or three words, e.g. office supplies'),
+  kind: z.enum(['statement', 'corporate_action', 'other']),
+  vendor: z.string().describe('The custodian, broker or bank that issued the document'),
+  po: z.string().nullable().describe('The account the statement is for, if printed, e.g. Fund A USD cash account'),
+  vendorKind: z.string().nullable().describe('What the issuer is, in two or three words, e.g. prime broker'),
 });
 type Meta = z.infer<typeof Meta>;
 
-/** Without a model: the PO by pattern, the kind by keywords, the vendor from the first line or the file name. */
+/** Without a model: the account by pattern, the kind by keywords, the issuer from the first line or the file name. */
 export function guessMeta(lines: Line[], fileName: string): Meta {
   const text = lines.map((l) => l[2]).join('\n');
-  const po = /\bPO[-\s]?\d{4,6}\b/i.exec(text)?.[0].toUpperCase().replace(/\s/, '-') ?? null;
-  const kind = /credit note/i.test(text) ? 'credit_note' : /statement of account|vendor statement/i.test(text) ? 'statement' : /invoice/i.test(text) ? 'invoice' : 'other';
-  const first = lines.find((l) => !/^(tax )?invoice\b|^credit note\b|^page\b/i.test(l[2]))?.[2];
+  const po = /\bFund [A-Z] [A-Z]{3} cash account\b/.exec(text)?.[0] ?? null;
+  const kind = /corporate action|stock split|dividend notice/i.test(text) ? 'corporate_action' : /statement|opening balance|closing balance/i.test(text) ? 'statement' : 'other';
+  const first = lines.find((l) => !/^(cash )?statement\b|^corporate action\b|^page\b/i.test(l[2]))?.[2];
   const vendor = (first && first.length <= 60 ? first : fileName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ')).trim();
-  return { kind, vendor, po: po && /^PO-\d+$/.test(po) ? po : null, vendorKind: null };
+  return { kind, vendor, po, vendorKind: null };
 }
 
 async function readMeta(lines: Line[], fileName: string): Promise<Meta> {
@@ -87,11 +87,11 @@ export async function saveUpload(db: Db, personaId: string, f: { name: string; b
   if (lines.length < 3) throw new UploadError('This PDF has no text to read (it may be a scan). Tend reads PDFs with selectable text for now.');
   const fileName = cleanName(f.name);
   const meta = await readMeta(lines, fileName);
-  const kind = meta.kind === 'other' ? 'invoice' : meta.kind;
+  const kind = meta.kind === 'other' ? 'statement' : meta.kind;
   const id = `up-${crypto.randomUUID().slice(0, 8)}`;
   await db.insert(t.documents).values({
     id, kind, fileName, who: meta.vendor.slice(0, 60), vendorKind: meta.vendorKind, po: meta.po,
-    title: `${meta.vendor} ${kind === 'credit_note' ? 'credit note' : kind}`.slice(0, 80), lines, checks: [], couldnt: [],
+    title: `${meta.vendor} ${kind === 'corporate_action' ? 'corporate action' : kind}`.slice(0, 80), lines, checks: [], couldnt: [],
     personaId, fileData: Buffer.from(f.bytes).toString('base64'), mediaType: 'application/pdf',
   });
   return { id, fileName, kind, vendorKind: meta.vendorKind, uploaded: true };

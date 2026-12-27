@@ -12,7 +12,7 @@ export function clock(d: Date) {
 }
 
 export function runActivity(r: ActivityRun): string {
-  const base = r.auto ? `Checked ${r.title} automatically` : r.workflow ? `Ran ${r.workflow} on ${r.title}` : `Worked on ${r.title}`;
+  const base = r.auto ? `Matched ${r.title} on its own` : r.workflow ? `Ran ${r.workflow} on ${r.title}` : `Worked on ${r.title}`;
   if (r.status === 'needs_input') return `${base}. Waiting for an input from you`;
   if (r.status === 'failed') return `${base}. It didn\u2019t finish`;
   if (r.status === 'waiting') return `${base}. Waiting for your review`;
@@ -33,7 +33,7 @@ export function buildActivity(o: { runs: ActivityRun[]; nights: ActivityNight[];
   }
   items.sort((a, b) => b.day - a.day || b.at - a.at);
   return [
-    ...(o.treasury ? [['Wed', '06:58', 'Opened a ticket for Treasury: Halyard bank change', 'ServiceNow'] as ActivityRow] : []),
+    ...(o.treasury ? [['Wed', '06:58', 'Opened a ticket for Treasury: Halden instruction change', 'ServiceNow'] as ActivityRow] : []),
     ...items.map((x) => x.row),
     ...o.seeded,
   ];

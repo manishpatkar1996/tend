@@ -26,7 +26,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
   const live = versions.find((v) => v.version === k.liveVersion);
   const body = live?.body || `---\nname: ${k.id}\ndescription: ${k.description}\ncleared_for: ${k.clearedFor}\n---\n# ${k.name}\n...`;
   const summary = k.id === 'nda'
-    ? 'Checks an incoming vendor invoice in 15 steps against the contract, purchase order and vendor record, quotes the invoice line behind every finding, and says what to do about anything Amber or Red.' + (k.liveVersion >= 5 ? ' Changed bank details go to Treasury to verify first.' : '')
+    ? 'Matches every line on a custodian or prime broker cash statement to the fund ledger in 12 checks, quotes the statement line behind each one, and explains every break with the likely fix.' + (k.liveVersion >= 4 ? ' It checks for an FX fee before calling a break timing.' : '') + (k.liveVersion >= 5 ? ' Changed settlement instructions go to Treasury to verify first.' : '')
     : k.description;
   const good = GOOD[k.id];
   const tryHref = `/chat?skill=${k.id}`;
@@ -49,7 +49,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
       <SkillTabs
         skill={{ id: k.id, name: k.name, description: k.description, clearedFor: k.clearedFor, notFor: k.notFor, inputs: k.inputs, outcome: k.outcomeMetric, version: vs(k.liveVersion), approval: k.approvalRequired, stats: k.stats }}
         timeline={versions.filter((v) => v.status !== 'checking').map((v) => ({ n: v.version, version: vs(v.version), change: v.change, source: v.source, when: v.whenLabel, check: v.check, undone: v.status === 'undone', held: v.status === 'held', canUndo: v.status === 'live' && ['Monday', 'Tuesday', 'Wednesday', 'Thursday'].includes(v.whenLabel ?? '') }))}
-        keepers={keeperRows.map((x, i) => ({ id: x.id, label: x.label, note: i === 0 ? 'Accepted by Sarah' : x.expert ? 'Expert-checked' : 'Accepted by Mike', pinned: x.pinned }))}
+        keepers={keeperRows.map((x, i) => ({ id: x.id, label: x.label, note: i === 0 ? 'Accepted by Sarah' : x.expert ? 'Agreed by the team' : 'Accepted by Mike', pinned: x.pinned }))}
         prefs={prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, learned: p.status === 'learned' }))}
         body={body}
       />

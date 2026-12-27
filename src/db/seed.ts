@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// Loads the demo story. All data is made up. Source: src/db/seed-data.json, extracted from the prototype.
+// Loads the demo story. All data is made up. Source: src/db/seed-data.json (the v2 reconciliation story; see docs/SPEC-V2.md section 15).
 import { sql } from 'drizzle-orm';
 import data from './seed-data.json';
 import * as t from './schema';
@@ -21,9 +21,9 @@ export function workflowStepsFor(w: any): { name: string; kind: string; skillId:
   ];
 }
 
-/** True when the database holds an older demo story (before the golden invoices): it should be reloaded once. */
+/** True when the database holds an older demo story (before the reconciliation story): it should be reloaded once. */
 export async function seedOutdated(db: Db) {
-  const res: any = await db.execute(sql`select count(*)::int as n from documents where id = 'g-dup'`);
+  const res: any = await db.execute(sql`select count(*)::int as n from documents where id = 'g-dup' and kind = 'statement'`);
   return ((res.rows ?? res)[0]?.n ?? 0) === 0;
 }
 
@@ -56,11 +56,11 @@ export async function seed(db: Db) {
   const versions: any[] = [];
   for (const s of D.skills) for (const v of s.timeline) versions.push({ skillId: s.id, version: v.v, body: s.id === 'nda' && v.v === s.v ? NDA_BODY_V3 : null, change: v.change, source: v.src, check: v.check, status: v.v === s.v ? 'live' : 'superseded', whenLabel: v.when });
   await db.insert(t.skillVersions).values(versions);
-  // Keepers: accepted answers every change to the invoice skill is replayed against (the golden invoices are documents too).
+  // Saved answers: accepted answers every change to the cash skill is replayed against (the saved statements are documents too).
   const lark = D.documents.larkspur;
   await db.insert(t.keepers).values([
-    { skillId: 'nda', label: 'Brightline Consulting invoice, November', documentId: 'larkspur', expected: lark.rows.map((r: any) => ({ check: r[0], status: r[2] === 'esc' ? 'escalate' : r[2] })), pinned: false, expert: false },
-    ...GOLDEN.map((g, i) => ({ skillId: 'nda', label: g.title.replace(/ \(golden \d+\)$/, '') + ` (golden ${g.id === 'g-dup' ? '07' : g.id === 'g-rate' ? '12' : g.id === 'g-north' ? '03' : '19'})`, documentId: g.id, expected: g.checks.map((c) => ({ check: c[0], status: c[2] })), pinned: i === 0, expert: true })),
+    { skillId: 'nda', label: 'Northbridge Fund A cash statement, Friday', documentId: 'larkspur', expected: lark.rows.map((r: any) => ({ check: r[0], status: r[2] === 'esc' ? 'escalate' : r[2] })), pinned: false, expert: false },
+    ...GOLDEN.map((g, i) => ({ skillId: 'nda', label: g.title, documentId: g.id, expected: g.checks.map((c) => ({ check: c[0], status: c[2] })), pinned: i === 0, expert: true })),
   ]);
 
   // workflows
@@ -72,8 +72,8 @@ export async function seed(db: Db) {
   for (const [wid, prefs] of Object.entries(D.wfPrefs) as any) await db.insert(t.workflowPrefs).values(prefs.map((p: any) => ({ workflowId: wid, personaId: 'sarah', text: p.t, source: p.src, whenLabel: p.when || null })));
 
   // documents
-  await db.insert(t.documents).values(Object.entries(D.documents).map(([id, d]: any) => ({ id, kind: d.doc === 'credit note' ? 'credit_note' : 'invoice', fileName: d.file, who: d.who, vendorKind: d.kind, po: d.po || null, title: d.title, lines: d.clauses, checks: id === 'license' ? LICENSE_CHECKS : d.rows || [], couldnt: d.couldnt || [] })));
-  await db.insert(t.documents).values(GOLDEN.map((g) => ({ id: g.id, kind: 'invoice', fileName: g.fileName, who: g.who, vendorKind: g.vendorKind, po: g.po, title: g.title, lines: g.lines, checks: g.checks, couldnt: [] })));
+  await db.insert(t.documents).values(Object.entries(D.documents).map(([id, d]: any) => ({ id, kind: d.doc === 'corporate action' ? 'corporate_action' : 'statement', fileName: d.file, who: d.who, vendorKind: d.kind, po: d.po || null, title: d.title, lines: d.clauses, checks: id === 'license' ? LICENSE_CHECKS : d.rows || [], couldnt: d.couldnt || [] })));
+  await db.insert(t.documents).values(GOLDEN.map((g) => ({ id: g.id, kind: 'statement', fileName: g.fileName, who: g.who, vendorKind: g.vendorKind, po: g.po, title: g.title, lines: g.lines, checks: g.checks, couldnt: [] })));
 
   // tasks per persona and day
   await db.insert(t.tasks).values(D.tasks.map((k: any, position: number) => ({ id: k.id, personaId: k.persona, day: k.day, grp: k.g, type: k.type, title: k.title, meta: k.meta || null, sourceApp: k.src?.[0] || null, sourceWhere: k.src?.[1] || null, workflowId: k.wf || null, skillId: k.skill || null, documentId: k.file || null, canned: k.canned || null, action: k.act || null, coach: k.coach || null, result: k.result || null, go: k.go || null, chat: k.chat || null, cond: k.cond || null, position })));
@@ -97,17 +97,18 @@ export async function seed(db: Db) {
   }
 
   // fixtures
+  // The fund ledger's cash accounts (the purchase_orders table) and counterparties with their settlement instructions (vendors).
   await db.insert(t.purchaseOrders).values([
-    { id: 'PO-22817', vendor: 'Brightline Consulting', description: 'Data engineering (SOW 4)', remaining: 60000, costCenter: '4120' },
-    { id: 'PO-22904', vendor: 'Halyard Facilities', description: 'Office cleaning and maintenance, $12,000 a month', remaining: 36000, afterHoursPreapproved: false, costCenter: '2300' },
-    { id: 'PO-22950', vendor: 'Sable Office Supplies', description: 'Office supplies', remaining: 8000, costCenter: '2300' },
-    { id: 'PO-22750', vendor: 'Orion Data', description: 'Market data feed', remaining: 98000, costCenter: '4120' },
+    { id: 'Fund A USD cash account', vendor: 'Northbridge Custody', description: 'Fund A USD cash at Northbridge, closing balance $4,361,829.75 in the ledger', remaining: 4361830, costCenter: 'FUNDA' },
+    { id: 'Fund A prime brokerage cash account', vendor: 'Halden Prime', description: 'Fund A cash at Halden Prime, closing balance $10,208,496.42 in the ledger', remaining: 10208496, afterHoursPreapproved: false, costCenter: 'FUNDA' },
+    { id: 'Fund A EUR cash account', vendor: 'Northbridge Custody', description: 'Fund A EUR cash at Northbridge', remaining: 1204500, costCenter: 'FUNDA' },
+    { id: 'Fund C USD cash account', vendor: 'Northbridge Custody', description: 'Fund C USD cash at Northbridge', remaining: 2200000, costCenter: 'FUNDC' },
   ]);
   await db.insert(t.vendors).values([
-    { id: 'brightline', name: 'Brightline Consulting LLC', bankLast4: '2290' },
-    { id: 'halyard', name: 'Halyard Facilities Services, Inc.', bankLast4: '3381' },
-    { id: 'sable', name: 'Sable Office Supplies', bankLast4: '5512' },
-    { id: 'orion', name: 'Orion Data', bankLast4: '7730' },
+    { id: 'northbridge', name: 'Northbridge Custody', bankLast4: '4471' },
+    { id: 'halden', name: 'Halden Prime', bankLast4: '3381' },
+    { id: 'ashby', name: 'Ashby Lane Capital', bankLast4: '5512' },
+    { id: 'corvid', name: 'Corvid Bank', bankLast4: '7730' },
   ]);
   await db.insert(t.demoState).values({ id: 1, day: 0, autoRun: false });
 }

@@ -1,148 +1,147 @@
-// Fixture output for the mock model, taken from the prototype (reference/prototype/app.js: NDAS, rowsFor, CANNED, draft text).
+// Fixture output for the mock model: the reconciliation story in docs/SPEC-V2.md section 15. All names and numbers are made up.
 import type { Draft, Finding, FindingStatus } from '@/lib/runner/types';
 
 type Doc = { id: string; who: string; checks: [string, string, string, number | null, string, string | null][] };
 
 const status = (s: string): FindingStatus => (s === 'esc' ? 'escalate' : (s as FindingStatus));
 
-/** What Check a vendor invoice finds on a document at a given version (the prototype's rowsFor). */
+/** What Match and explain cash breaks finds on a statement at a given version. */
 export function findingsFixture(doc: Doc, version: number): Finding[] {
   return doc.checks.map(([check, name, st, line, note, quote]) => {
     let f: Finding = { check, name, status: status(st), note, line, quote };
-    if (doc.id === 'corvane' && check === 'rate' && version >= 4) f = { ...f, status: 'red', note: 'After-hours work needs written pre-approval under the contract, and the PO has none. Hold this $2,520 line and ask Halyard for the approval' };
-    if (doc.id === 'corvane' && check === 'bank' && version >= 5) f = { ...f, status: 'escalate', note: 'New bank details: routed to Treasury to verify by phone before anything is paid' };
+    if (doc.id === 'corvane' && check === 'fx' && version >= 4) f = { ...f, status: 'red', note: 'Not timing: Halden charged a $1,240 conversion fee (statement line 7). Book the fee and ask Halden to confirm it was agreed' };
+    if (doc.id === 'corvane' && check === 'ssi' && version >= 5) f = { ...f, status: 'escalate', note: 'New settlement instructions: routed to Treasury to verify by call-back before anything settles' };
     return f;
   });
 }
 
 const DRAFTS: Record<string, { to: string; subject: string; long: string; short: string }> = {
   larkspur: {
-    to: 'Dana Whitfield, Brightline Consulting',
-    subject: 'Invoice BL-4471',
-    short: 'Hi Dana,\n\nThanks for invoice BL-4471. Two things before we pay:\n1. Our contract terms are Net 30, so payment will go out on 31 December.\n2. Please send the receipts for the $1,850 travel line.\n\nThanks, Sarah',
-    long: 'Hi Dana,\n\nI hope this email finds you well, and thank you for sending over invoice BL-4471. We have reviewed it carefully and we are broadly comfortable with it. There are, however, a couple of points we would like to raise before we process the payment.\n\nFirst, our contract terms are Net 30 rather than Net 15, so payment will be made on 31 December. Second, could you please send the receipts for the travel expenses of $1,850, as our statement of work requires them?\n\nPlease let me know if you would like to discuss.\n\nKind regards,\nSarah',
+    to: 'Ravi Menon, Northbridge Custody',
+    subject: 'Fund A: incoming wire NB-77120',
+    short: 'Hi Ravi,\n\nOne open item on Fund A\u2019s 7 December cash statement:\n1. Incoming wire NB-77120 for $18,400 has no remitter. Could you send the sender\u2019s details?\n\nThe EUR/USD and dividend lines are explained on our side.\n\nThanks, Sarah',
+    long: 'Hi Ravi,\n\nI hope you\u2019re well, and thank you for this morning\u2019s statement for Fund A. We have been through it line by line and nearly everything is in order on our side. There is, however, one item we were hoping you could help us with.\n\nThe incoming wire with reference NB-77120, for $18,400.00, doesn\u2019t show who sent it, and we don\u2019t have an expected receipt for that amount. Could you please send us the remitter\u2019s details so that we can match it?\n\nFor completeness, the EUR/USD settlement and the Larch Mining dividend are explained on our side and need nothing from you.\n\nMany thanks in advance for your help, and do let me know if you need anything further from us.\n\nKind regards,\nSarah',
   },
   corvane: {
-    to: 'Tom Reyes, Halyard Facilities',
-    subject: 'Invoice HF-0917',
-    short: 'Hi Tom,\n\nBefore we pay HF-0917:\n1. After-hours line ($2,520): please send the written pre-approval. We\u2019re holding it until then.\n2. Please send the November callout log.\n3. New bank details: our Treasury team will call you on the number we have on file to confirm.\n\nThanks, Sarah',
-    long: 'Hi Tom,\n\nI hope you\u2019re well, and thank you for sending over invoice HF-0917. We have been through it with the team and most of it is in order. There are, however, a few points we need to raise before we can process the payment.\n\nFirst, the after-hours line of $2,520 needs written pre-approval under our contract, so we will hold that line until we receive it. Second, could you please send the November callout log? Third, our Treasury team will be in touch to confirm your new bank details.\n\nKind regards,\nSarah',
+    to: 'Tom Reyes, Halden Prime',
+    subject: 'Fund A: 8 December cash statement',
+    short: 'Hi Tom,\n\nTwo items on Fund A\u2019s 8 December statement:\n1. The EUR/USD conversion carries a $1,240 fee. Please confirm the rate and fee were agreed.\n2. Wire HP-30918 went to new settlement instructions. Our Treasury team will call you on the number we have on file to confirm.\n\nThanks, Sarah',
+    long: 'Hi Tom,\n\nI hope you\u2019re well, and thank you for the 8 December statement for Fund A. We have been through it with the team and most of it is in order. There are, however, a couple of points we need to raise.\n\nFirst, the EUR/USD conversion carries a conversion fee of $1,240.00. Could you please confirm that the rate and the fee were agreed in advance?\n\nSecond, wire HP-30918 was sent to settlement instructions that differ from the ones we hold. Our Treasury team will call you on the number we have on file to confirm them.\n\nMany thanks for your help with this.\n\nKind regards,\nSarah',
   },
 };
 
-/** The vendor email the mock model writes. Short when the person's preferences ask for it. */
+/** The custodian query the mock model writes. Short when the person's preferences ask for it. */
 export function draftFixture(doc: { id: string; who: string }, short: boolean): Draft {
   const d = DRAFTS[doc.id] ?? DRAFTS.larkspur;
   return { to: d.to, subject: d.subject, body: short ? d.short : d.long };
 }
 
-/** Single-skill answers for chats that don't run a document through a workflow (the prototype's CANNED). */
+/** Single-skill answers for chats that don't run a statement through a workflow. */
 export const CANNED: Record<string, { skill: string; title: string; body: string; next: [string, string] | null }> = {
-  markup: { skill: 'markup', title: 'Northwind Data statement, November', body: 'The statement lists 6 invoices. 4 match what we paid. Two don\u2019t:\n\u2022 ND-2231 ($4,200): we paid it on 14 November, but it shows as open. Send them the payment reference.\n\u2022 ND-2240 ($3,900): not in our system. Ask for a copy.', next: ['Email the vendor', 'reply'] },
-  reply: { skill: 'reply', title: 'Draft email to Northwind Data', body: 'Hi Lena,\n\nThanks for the November statement. Two things:\n1. ND-2231 was paid on 14 November, bank reference PAY-88120.\n2. We don\u2019t have ND-2240 on file. Could you send a copy?\n\nThanks, Sarah', next: null },
-  replyNet: { skill: 'reply', title: 'Draft email to Brightline', body: 'Hi Dana,\n\nOur contract with Brightline is Net 30, so BL-4471 will be paid on 31 December as usual. Happy to discuss early-payment terms at the renewal.\n\nThanks, Sarah', next: null },
-  replyHalyard: { skill: 'reply', title: 'Draft email to Halyard Facilities', body: 'Hi Tom,\n\nTreasury has confirmed your new bank details, so HF-0917 will be paid on Net 30 to the new account.\n\nWe\u2019re holding the after-hours line ($2,520) until we receive the written pre-approval and the November callout log.\n\nThanks, Sarah', next: null },
-  clause: { skill: 'clause', title: 'Kestrel, October invoice', body: 'Paid. Invoice KS-1022 ($7,480) went out in the 28 October payment run, and the bank confirmed it on 29 October. Bank reference PAY-87644.', next: ['Reply to Priya', 'priya'] },
-  priya: { skill: 'email', title: 'Reply to Priya', body: 'Hi Priya, yes: Kestrel\u2019s October invoice (KS-1022, $7,480) was paid on 28 October. Bank reference PAY-87644.', next: null },
-  email: { skill: 'email', title: 'Draft nudge to Pellucid Research', body: 'Hi Ravi,\n\nFollowing up on the corrected invoice for PE-551 that I asked for on Friday. Could you send it this week?\n\nThanks, Sarah', next: null },
-  ndaSable: { skill: 'nda', title: 'Sable Office Supplies invoice', body: '14 fine, 1 Amber.\n\u2022 A $45 delivery charge isn\u2019t on the PO. Small: approve it as an exception, or ask Sable to remove it.\nThe delivery note matched, and the bank details are unchanged.', next: null },
-  ndaClean: { skill: 'nda', title: 'Orion Data invoice', body: 'All 15 checks passed. $9,800 against PO-22750, same bank account, Net 30. Ready for your approval in the payment system.', next: null },
-  accrual: { skill: 'accrual', title: 'December accruals, draft', body: '3 services received but not yet billed:\n\u2022 Brightline, December data engineering: about $41,000\n\u2022 Halyard, December cleaning: $12,000\n\u2022 Northwind Data, December feed: $4,200\nDraft entries are ready for Rachel to review.', next: null },
-  notes: { skill: 'notes', title: 'Meeting notes', body: 'Decisions: renew Brightline for 12 months. Owners: Sarah drafts the renewal summary by Friday.', next: null },
+  markup: { skill: 'markup', title: 'Northbridge positions, Fund A', body: 'The file lists 86 positions. 84 match the books. Two don\u2019t:\n\u2022 Larch Mining (LRCH): Northbridge shows 24,802 shares, we hold 12,401. The 2-for-1 split isn\u2019t booked yet.\n\u2022 Corvid Bank bonds: Northbridge shows $2,000,000, we show $1,500,000. Ask for the trade that added $500,000.', next: ['Draft a custodian query', 'reply'] },
+  reply: { skill: 'reply', title: 'Draft query to Northbridge', body: 'Hi Ravi,\n\nTwo differences on Fund A\u2019s positions today:\n1. Corvid Bank bonds: you show $2,000,000 and we show $1,500,000. Could you send the trade behind the extra $500,000?\n2. Larch Mining: the split is in hand on our side.\n\nThanks, Sarah', next: null },
+  replyNet: { skill: 'reply', title: 'Draft reply to Northbridge', body: 'Hi Ravi,\n\nThanks for coming back. We still can\u2019t match wire NB-77120 ($18,400): there\u2019s no expected receipt for it on our side. Could you ask the remitting bank for the sender and the reference they used?\n\nThanks, Sarah', next: null },
+  replyHalyard: { skill: 'reply', title: 'Draft note to Halden Prime', body: 'Hi Tom,\n\nTreasury has confirmed your new settlement instructions by call-back, so wire HP-30918 is matched on our side.\n\nWe\u2019re still waiting on confirmation that the $1,240 conversion fee on the EUR/USD trade was agreed.\n\nThanks, Sarah', next: null },
+  clause: { skill: 'clause', title: 'Halden FX trade, 7 December', body: 'Settled. Trade FX-55102 (EUR 1,000,000 to USD) settled on 8 December, and Halden confirmed it the same day. Custodian reference HP-88120.', next: ['Reply to Priya', 'priya'] },
+  priya: { skill: 'email', title: 'Reply to Priya', body: 'Hi Priya, yes: the Halden FX trade (FX-55102, EUR 1,000,000) settled on 8 December. Custodian reference HP-88120.', next: null },
+  email: { skill: 'email', title: 'Draft nudge to Northbridge', body: 'Hi Ravi,\n\nFollowing up on the 2 December Larch Mining dividend I queried on Friday. It\u2019s still open on our side. Could you confirm the withholding rate this week?\n\nThanks, Sarah', next: null },
+  ndaSable: { skill: 'nda', title: 'Northbridge Custody: Fund A cash statement', body: '11 matched, 1 explained.\n\u2022 The EUR/USD settlement is $95 short. Timing: the second leg settles tomorrow.\nEvery wire used the instructions on our list.', next: null },
+  ndaClean: { skill: 'nda', title: 'Halden Prime: Fund A cash statement', body: 'All 12 lines matched. Opening and closing balances agree with the ledger, and every wire used the instructions on our list. Nothing to clear.', next: null },
+  accrual: { skill: 'accrual', title: 'December tie-out, draft', body: '6 accounts tied out. 3 items left to explain:\n\u2022 Northbridge USD: $378 dividend withholding not booked\n\u2022 Halden USD: $1,240 FX conversion fee\n\u2022 Northbridge EUR: \u20ac85 custody fee booked twice\nA summary is ready for Rachel to review.', next: null },
+  notes: { skill: 'notes', title: 'Meeting notes', body: 'Decisions: move the Halden FX fee question to the broker review. Owners: Sarah drafts the summary by Friday.', next: null },
   summarize: { skill: 'summarize', title: 'Summary', body: 'A short summary with the key points and open questions.', next: null },
 };
 
-/** Check a vendor invoice v1.3, as it reads before this week's changes. The check ids keep live answers comparable with keepers. */
+/** Match and explain cash breaks v1.3, as it reads before this week's changes. The check ids keep live answers comparable with saved answers. */
 export const NDA_CHECKS: [string, string][] = [
-  ['vendor', 'Approved vendor'], ['entity', 'Billed to the right entity'], ['dup', 'Not a duplicate'], ['po', 'Matches a purchase order'],
-  ['rate', 'Rates match the contract'], ['qty', 'Hours or quantities match the timesheet or delivery note'], ['math', 'Totals add up'], ['tax', 'Tax is right'],
-  ['terms', 'Payment terms'], ['bank', 'Bank details unchanged'], ['extra', 'Extra charges'], ['period', 'Within the contract period'],
-  ['curr', 'Currency'], ['approve', 'Who approves'], ['code', 'Cost center'],
+  ['opening', 'Opening balance'], ['subs', 'Subscriptions and redemptions'], ['trades', 'Trade settlements'], ['fx', 'FX settlements'],
+  ['fees', 'Custody fees, financing and other fees'], ['income', 'Dividends and interest'], ['margin', 'Margin and collateral'], ['wires', 'Wires'],
+  ['ssi', 'Settlement instructions unchanged'], ['dup', 'No duplicate entries'], ['closing', 'Closing balance'], ['stmts', 'All statements in'],
 ];
 export const NDA_BODY_V3 = `---
-name: check-vendor-invoice
-description: Check an incoming vendor invoice against the contract, purchase order and vendor record before it's approved. Use when an invoice arrives and someone asks whether it's OK to pay.
-not_for: payroll, taxes, or invoices already paid
-inputs_required: [the invoice, purchase order, timesheet or delivery note]
-cleared_for: Vendor invoices and contracts. Confidential data, not MNPI.
-outcome_metric: days from invoice received to approved
+name: match-explain-cash-breaks
+description: Match every line on a custodian or prime broker cash statement to the fund's cash ledger, and explain each break with the likely fix. Use when the morning statements arrive.
+not_for: breaks over $1M (escalate), or anything that moves cash
+inputs_required: [the statement, the cash ledger, FX rates, settlement instruction list]
+cleared_for: Cash statements and the fund ledger. Confidential data, not MNPI.
+outcome_metric: hours to clear the morning's breaks
 version: 1.3
 ---
-# Check a vendor invoice
+# Match and explain cash breaks
 
-1. Read the invoice and run the checks below. Use these check ids exactly; leave out a check only if it can't apply to this invoice.
+1. Read the statement and run the checks below. Use these check ids exactly; leave out a check only if it can't apply to this statement.
 ${NDA_CHECKS.map(([id, name]) => `   - ${id}: ${name}`).join('\n')}
-2. For each check, quote the invoice line and mark it fine, amber or red. Use escalate only when someone else must decide before anything is paid. Use couldnt when an input is missing.
-3. For every amber and red, say what to do: pay, hold the line, or ask the vendor.
+2. For each check, quote the statement line and mark it fine (matched), amber (a break you can explain) or red (a break you can't explain). Use escalate only when someone else must decide before anything settles. Use couldnt when an input is missing.
+3. For every amber and red, say what to do: book an entry, wait for it to clear, or query the custodian.
 4. List anything you couldn't check.
 
 ## Rules
-- Rates: must match the contract or statement of work.
-- Payment terms: pay on the contract's terms, not the invoice's.
-- Delivery charges under $50 count as fine.
-- Duplicate invoice numbers are red: never pay twice.
+- Call a break timing only if it clears within 2 business days.
+- Dividends are matched net of withholding.
+- Differences under $5 on an FX settlement count as fine.
+- An entry booked twice is red: reverse one.
 `;
 
 type GoldenDoc = { id: string; fileName: string; who: string; vendorKind: string; po: string; title: string; lines: [number, string, string][]; checks: [string, string, string, number | null, string, string | null][] };
 
-/** Small invoices with answers experts agreed on. They are the keepers every skill change is replayed against, and the live eval set. */
+/** Small statements with answers the team agreed on. They are the saved answers every skill change is replayed against, and the live eval set. */
 export const GOLDEN: GoldenDoc[] = [
   {
-    id: 'g-dup', fileName: 'Golden_07_Kestrel_KS-1022.pdf', who: 'Kestrel Analytics', vendorKind: 'Data provider', po: 'PO-22750', title: 'Invoice KS-1022 from Kestrel Analytics (golden 07)',
-    lines: [[1, 'Vendor', 'Kestrel Analytics Ltd'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number KS-1022. Invoice date 2 December 2026. Service period October 2026.'], [4, 'Purchase order', 'PO-22750'], [5, 'Services', 'Market data feed, October 2026: $7,480.00'], [6, 'Payment terms', 'Net 30']],
-    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Kestrel Analytics is in the vendor list', 'Kestrel Analytics Ltd'], ['entity', 'Billed to the right entity', 'fine', 2, 'Ashby Lane Capital US LLC', 'Ashby Lane Capital US LLC'], ['dup', 'Not a duplicate', 'red', 3, 'KS-1022 was already paid on 28 October. Don\u2019t pay it again', 'Invoice number KS-1022'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+    id: 'g-dup', fileName: 'Saved_07_Northbridge_EUR_fee.pdf', who: 'Northbridge Custody', vendorKind: 'Custodian', po: 'Fund A EUR cash account', title: 'Northbridge EUR statement, duplicate fee (saved answer 07)',
+    lines: [[1, 'Opening balance', 'Opening balance: \u20ac1,204,500.00'], [2, 'Custody fee', 'Custody fee, November: \u20ac85.00'], [3, 'Closing balance', 'Closing balance: \u20ac1,204,415.00'], [4, 'Account', 'Fund A EUR cash account at Northbridge Custody']],
+    checks: [['opening', 'Opening balance', 'fine', 1, 'Matches the ledger', 'Opening balance: \u20ac1,204,500.00'], ['fees', 'Custody fees, financing and other fees', 'fine', 2, 'Matches the November fee', 'Custody fee, November: \u20ac85.00'], ['dup', 'No duplicate entries', 'red', 2, 'The \u20ac85 fee is booked twice in the ledger. Reverse one', 'Custody fee, November: \u20ac85.00'], ['closing', 'Closing balance', 'amber', 3, 'Differs by the duplicate fee', 'Closing balance: \u20ac1,204,415.00']],
   },
   {
-    id: 'g-rate', fileName: 'Golden_12_Pellucid_PE-551.pdf', who: 'Pellucid Research', vendorKind: 'Consultancy', po: 'PO-22817', title: 'Invoice PE-551 from Pellucid Research (golden 12)',
-    lines: [[1, 'Vendor', 'Pellucid Research LLC'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number PE-551. Service period November 2026.'], [4, 'Services', 'Research support: 40 hours at $210/hour = $8,400.00'], [5, 'Contract rate', 'Statement of work rate: $180/hour'], [6, 'Payment terms', 'Net 30']],
-    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Pellucid Research is in the vendor list', 'Pellucid Research LLC'], ['rate', 'Rates match the contract', 'red', 4, '$210 an hour, but the contract rate is $180. Ask for a corrected invoice', '40 hours at $210/hour'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+    id: 'g-rate', fileName: 'Saved_12_Halden_FX_timing.pdf', who: 'Halden Prime', vendorKind: 'Prime broker', po: 'Fund A prime brokerage cash account', title: 'Halden statement, FX timing (saved answer 12)',
+    lines: [[1, 'Opening balance', 'Opening balance: $7,100,000.00'], [2, 'FX conversion', 'FX conversion EUR 200,000.00 to USD at 1.0850, first leg: $108,500.00'], [3, 'Closing balance', 'Closing balance: $7,208,500.00'], [4, 'Note', 'Second leg value date 10 December']],
+    checks: [['opening', 'Opening balance', 'fine', 1, 'Matches the ledger', 'Opening balance: $7,100,000.00'], ['fx', 'FX settlements', 'amber', 2, 'Second leg not yet settled. Timing: value date 10 December', 'first leg: $108,500.00'], ['closing', 'Closing balance', 'fine', 3, 'Matches the ledger after the open leg', 'Closing balance: $7,208,500.00']],
   },
   {
-    id: 'g-north', fileName: 'Golden_03_Northwind_ND-2250.pdf', who: 'Northwind Data', vendorKind: 'Data provider', po: 'PO-22950', title: 'Invoice ND-2250 from Northwind Data (golden 03)',
-    lines: [[1, 'Vendor', 'Northwind Data Inc.'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number ND-2250. Service period November 2026.'], [4, 'Services', 'Data feed, November 2026: $4,200.00'], [5, 'Remit to', 'Chase, account ending 1180, as on file'], [6, 'Payment terms', 'Net 30']],
-    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Northwind Data is in the vendor list', 'Northwind Data Inc.'], ['dup', 'Not a duplicate', 'fine', 3, 'ND-2250 hasn\u2019t been seen before', 'Invoice number ND-2250'], ['bank', 'Bank details unchanged', 'fine', 5, 'Same account as the vendor record', 'account ending 1180'], ['terms', 'Payment terms', 'fine', 6, 'Net 30, as contracted', 'Net 30']],
+    id: 'g-north', fileName: 'Saved_03_Northbridge_clean.pdf', who: 'Northbridge Custody', vendorKind: 'Custodian', po: 'Fund A USD cash account', title: 'Northbridge USD statement, all matched (saved answer 03)',
+    lines: [[1, 'Opening balance', 'Opening balance: $3,950,000.00'], [2, 'Securities settlements', 'Securities settlements, 12 items: net $-410,200.00'], [3, 'Outgoing wire', 'Outgoing wire to beneficiary account ending 4471: $50,000.00'], [4, 'Closing balance', 'Closing balance: $3,489,800.00']],
+    checks: [['opening', 'Opening balance', 'fine', 1, 'Matches the ledger', 'Opening balance: $3,950,000.00'], ['trades', 'Trade settlements', 'fine', 2, '12 settlements, each matched', 'Securities settlements, 12 items'], ['ssi', 'Settlement instructions unchanged', 'fine', 3, 'Same instructions as our list', 'beneficiary account ending 4471'], ['closing', 'Closing balance', 'fine', 4, 'Matches the ledger', 'Closing balance: $3,489,800.00']],
   },
   {
-    id: 'g-bank', fileName: 'Golden_19_Sable_SB-310.pdf', who: 'Sable Office Supplies', vendorKind: 'Supplies', po: 'PO-22904', title: 'Invoice SB-310 from Sable Office Supplies (golden 19)',
-    lines: [[1, 'Vendor', 'Sable Office Supplies Co.'], [2, 'Bill to', 'Ashby Lane Capital US LLC'], [3, 'Invoice', 'Invoice number SB-310. Invoice date 3 December 2026.'], [4, 'Goods', 'Office supplies: $1,240.00'], [5, 'Delivery', 'Delivery charge: $45.00'], [6, 'Remit to', 'Please pay our new account: First Republic, account ending 7731']],
-    checks: [['vendor', 'Approved vendor', 'fine', 1, 'Sable Office Supplies is in the vendor list', 'Sable Office Supplies Co.'], ['extra', 'Extra charges', 'fine', 5, 'Delivery under $50 counts as fine', 'Delivery charge: $45.00'], ['bank', 'Bank details unchanged', 'amber', 6, 'New bank account. Confirm with the vendor before paying', 'Please pay our new account']],
+    id: 'g-bank', fileName: 'Saved_19_Halden_new_SSI.pdf', who: 'Halden Prime', vendorKind: 'Prime broker', po: 'Fund A prime brokerage cash account', title: 'Halden statement, new instructions (saved answer 19)',
+    lines: [[1, 'Opening balance', 'Opening balance: $6,400,000.00'], [2, 'Outgoing wire', 'Outgoing wire, ref HP-29001: $120,000.00. Beneficiary: Corvid Bank, account ending 7731'], [3, 'Closing balance', 'Closing balance: $6,280,000.00']],
+    checks: [['opening', 'Opening balance', 'fine', 1, 'Matches the ledger', 'Opening balance: $6,400,000.00'], ['wires', 'Wires', 'fine', 2, 'Matches the wire booked yesterday', 'ref HP-29001: $120,000.00'], ['ssi', 'Settlement instructions unchanged', 'amber', 2, 'New instructions on this wire. Confirm with Treasury before matching', 'Corvid Bank, account ending 7731']],
   },
 ];
 
-/** Payments the ERP fixture knows about (read-only). */
+/** Settlements the ledger fixture knows about (read-only). invoice is the trade or wire reference; vendor is the counterparty. */
 export const PAYMENTS = [
-  { invoice: 'KS-1022', vendor: 'Kestrel Analytics', amount: 7480, paidOn: '28 October 2026', bankConfirmed: '29 October 2026', reference: 'PAY-87644', run: '28 October payment run' },
-  { invoice: 'ND-2231', vendor: 'Northwind Data', amount: 4200, paidOn: '14 November 2026', bankConfirmed: '15 November 2026', reference: 'PAY-88120', run: '14 November payment run' },
-  { invoice: 'BL-4398', vendor: 'Brightline Consulting', amount: 43200, paidOn: '30 November 2026', bankConfirmed: '1 December 2026', reference: 'PAY-88311', run: '30 November payment run' },
+  { invoice: 'FX-55102', vendor: 'Halden Prime', amount: 1084960, paidOn: '8 December 2026', bankConfirmed: '8 December 2026', reference: 'HP-88120', run: 'EUR 1,000,000 to USD conversion' },
+  { invoice: 'NB-77120', vendor: 'Northbridge Custody', amount: 18400, paidOn: '7 December 2026', bankConfirmed: 'not yet', reference: 'NB-77120', run: 'Incoming wire, remitter unknown' },
+  { invoice: 'HP-30918', vendor: 'Halden Prime', amount: 250000, paidOn: '8 December 2026', bankConfirmed: '8 December 2026', reference: 'HP-30918', run: 'Outgoing wire to new instructions' },
 ];
 
-/** What Check a credit note finds on the Brightline credit note (9 invoice checks that apply, plus 3 of its own). */
+/** What Match corporate action breaks finds on the Larch Mining split (kept checks from the cash skill, plus its own). */
 export const LICENSE_CHECKS: [string, string, string, number | null, string, string | null][] = [
-  ['vendor', 'Approved vendor', 'fine', 1, 'Brightline Consulting LLC is in the vendor list', 'Brightline Consulting LLC'],
-  ['dup', 'Not a duplicate', 'fine', 2, 'CN-118 hasn\u2019t been seen before', 'Credit note CN-118'],
-  ['original', 'Matches the original invoice', 'fine', 3, 'BL-4398 was paid on 30 November (PAY-88311), so there is something to credit', 'Credits invoice BL-4398'],
-  ['amount', 'Amount is right', 'fine', 4, '5 hours at the $240 contract rate is $1,200', 'Credit of $1,200.00 for 5 hours billed twice'],
-  ['refund', 'How the money comes back', 'amber', 5, 'Offset against the next payment: note it on Brightline\u2019s December invoice so it isn\u2019t missed', 'To be offset against your next payment'],
-  ['period', 'Within the contract period', 'fine', 6, 'SOW 4 runs to June 2027', 'statement of work 4'],
-  ['curr', 'Currency', 'fine', 4, 'USD, as contracted', '$1,200.00'],
+  ['event', 'Event is on the corporate actions calendar', 'fine', 3, 'Larch Mining 2-for-1 split is on the calendar for 8 December', 'Larch Mining Ltd (LRCH): 2-for-1 stock split'],
+  ['dup', 'Not booked twice', 'fine', 2, 'CA-2207 hasn\u2019t been booked before', 'Notice CA-2207'],
+  ['original', 'Position before the event matches', 'fine', 4, 'The books show 12,401 shares before the split', 'Fund A holding before the split: 12,401 shares'],
+  ['amount', 'New quantity is right', 'fine', 4, '12,401 \u00d7 2 = 24,802 shares', 'After: 24,802 shares'],
+  ['refund', 'Booked in the ledger', 'amber', 3, 'The split isn\u2019t booked yet, so positions break by 12,401 shares. Book it with effect from 8 December', 'effective 8 December 2026'],
+  ['period', 'Cash in lieu', 'fine', 5, 'No fractions, so no cash to expect', 'No fractions: no cash in lieu'],
+  ['curr', 'Account', 'fine', 6, 'Fund A custody account, as in the books', 'Fund A custody account at Northbridge Custody'],
 ];
 
 export const LICENSE_BODY = `---
-name: check-credit-note
-description: Check a vendor credit note against the original invoice, the amount, and how the money comes back. Forked from Check a vendor invoice.
-not_for: credit notes already applied
-inputs_required: [the credit note, the original invoice]
-cleared_for: Vendor credit notes. Confidential data, not MNPI.
+name: match-corporate-action-breaks
+description: Match a corporate action notice against the fund's positions: the event, the position before and after, cash in lieu, and whether it is booked. Forked from Match and explain cash breaks.
+not_for: corporate actions already booked
+inputs_required: [the notice, the position before the event]
+cleared_for: Custodian notices and the fund's books. Confidential data, not MNPI.
 version: 1.1
 ---
-# Check a credit note
+# Match corporate action breaks
 
-1. Read the credit note and run these checks (ids exactly): vendor, dup, original, amount, refund, period, curr.
-2. For each, quote the credit note line and mark it fine, amber or red.
-3. Kept from Check a vendor invoice: vendor, duplicates, contract period, currency.
-4. Added: the original invoice exists and was paid; the amount matches the contract rate; how the money comes back.
+1. Read the notice and run these checks (ids exactly): event, dup, original, amount, refund, period, curr.
+2. For each, quote the notice line and mark it fine, amber or red.
+3. Kept from Match and explain cash breaks: duplicates, the account, quoting every line.
+4. Added: the event is on the calendar; the position before and after; cash in lieu; whether it is booked.
 
 ## Rules
-- Never apply a credit: the person does it in Coupa.
-- A credit offset against a future payment is amber until it is noted on that invoice.
+- Never book the corporate action: the person does it in the ledger.
+- A split that isn't booked is amber until it is.
 `;

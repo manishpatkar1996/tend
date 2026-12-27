@@ -7,10 +7,10 @@ export type Fact = { id: number; text: string; source: string; when: string | nu
 export type ActivityRow = [string, string, string, string];
 
 const ACCESS: [string, string, string][] = [
-  ['outlook', 'Outlook', 'Your mail and the AP inbox. Read and draft, never send'],
+  ['outlook', 'Outlook', 'Your mail and the custodian statements inbox. Read and draft, never send'],
   ['teams', 'Teams', 'Messages that mention you. Read only'],
   ['sharepoint', 'SharePoint', 'Contracts and statements. Read only'],
-  ['coupa', 'Coupa', 'Purchase orders and receipts. Read only'],
+  ['coupa', 'Fund ledger', 'Fund A cash and positions. Read only'],
   ['erp', 'ERP payments', 'Payment runs and bank confirmations. Read only'],
   ['cal', 'Calendar', 'Your meetings and the close checklist'],
 ];
@@ -66,7 +66,7 @@ export function TwinView({ memories, work, everywhere, rightNow, workflows, acce
             <div className="list">{workflows.map((w) => (
               <Link key={w.id} className="lrow" style={{ width: '100%', textAlign: 'left', borderBottom: '1px solid var(--line)' }} href={`/workflows/${w.id}`}><span className="t"><b>{w.name}</b><br /><small>{w.prefs} preference{w.prefs === 1 ? '' : 's'}</small></span><span className="desc">Open</span></Link>
             ))}</div></section>
-          <div className="callout warn"><b>Never stored</b><span>Document text, bank account numbers, invoice amounts, anything that could be material non-public information, and facts about other people beyond the names you work with.</span></div>
+          <div className="callout warn"><b>Never stored</b><span>Document text, account numbers, statement amounts, anything that could be material non-public information, and facts about other people beyond the names you work with.</span></div>
         </div>
       )}
 
@@ -76,7 +76,7 @@ export function TwinView({ memories, work, everywhere, rightNow, workflows, acce
             <div className="lrow" key={k}><span className="t"><b>{name}</b><br /><small>{what}</small></span>
               <button className={'switch' + (access[k] ? ' on' : '')} role="switch" aria-checked={!!access[k]} aria-label={name} disabled={pending} onClick={() => start(() => setAccess(k, !access[k]))}><i></i> {access[k] ? 'On' : 'Off'}</button></div>
           ))}</div>
-          <div className="callout" style={{ marginTop: 14 }}><b>What it can never do</b><span>Approve or pay an invoice, send an email, change a vendor record, or see another person’s data. Each action is logged under Activity.</span></div>
+          <div className="callout" style={{ marginTop: 14 }}><b>What it can never do</b><span>Clear a break, move cash, send an email, change settlement instructions, or see another person’s data. Each action is logged under Activity.</span></div>
         </div>
       )}
 

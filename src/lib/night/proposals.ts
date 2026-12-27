@@ -18,32 +18,32 @@ export async function acceptProposal(db: Db, personaId: string, id: string) {
   if (p.apply === 'coupa') {
     const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
     await db.update(t.twins).set({ access: { ...tw.access, coupa: true } }).where(eq(t.twins.personaId, personaId));
-    result = 'Done. Your twin can look up purchase orders in Coupa, read only.';
+    result = 'Done. Tend can read the Fund A cash ledger, read only.';
   } else if (p.apply === 'copy') {
     await addPref('Copy the budget owner when a line is held', 'Accepted from a suggestion');
-    result = 'Added to your Vendor invoices preferences.';
+    result = 'Added to your Daily cash breaks preferences.';
   } else if (p.apply === 'p120') {
-    await addPref('Vendor emails: under 120 words, no opening pleasantry', 'Learned from 3 edited drafts');
-    result = 'Added to your Vendor invoices preferences.';
+    await addPref('Custodian queries: under 120 words, no opening pleasantry', 'Learned from 3 edited drafts');
+    result = 'Added to your Daily cash breaks preferences.';
   } else if (p.apply === 'skill') {
     const d = p.diff as { skillId: string; versions: number[] };
     const r = p.replay ?? { pass: 0, total: 0 };
-    await applyChain(db, d.skillId, d.versions, `Checked against ${r.total} past answers: ${r.pass === r.total ? 'all still right' : `${r.pass} still right`}`);
+    await applyChain(db, d.skillId, d.versions, `Checked against ${r.total} saved answers: ${r.pass === r.total ? 'all still right' : `${r.pass} still right`}`);
     await db.update(t.skillVersions).set({ source: `Overnight, from your feedback. Accepted by ${personaId === 'sarah' ? 'Sarah' : personaId}` }).where(and(eq(t.skillVersions.skillId, d.skillId), eq(t.skillVersions.createdBy, 'night')));
     const top = d.versions[d.versions.length - 1];
     chatId = await rerunWithLiveSkill(db, personaId, 'corvane');
-    result = `Applied as v1.${top}.` + (chatId ? ' The Halyard invoice was re-run and the bank change went to Treasury.' : '');
-    await db.insert(t.proposals).values({ id: `${p.id}-mike`, personaId: 'mike', kind: 'changed', title: 'Check a vendor invoice improved: after-hours charges need written pre-approval, and changed bank details go to Treasury.', detail: `From a colleague\u2019s correction. Checked against ${r.total} past answers.`, status: 'info', day: state?.day ?? 0 }).onConflictDoNothing();
+    result = `Applied as v1.${top}.` + (chatId ? ' The Halden statement was re-run and the instruction change went to Treasury.' : '');
+    await db.insert(t.proposals).values({ id: `${p.id}-mike`, personaId: 'mike', kind: 'changed', title: 'Match and explain cash breaks improved: it checks for an FX fee before calling a break timing, and changed settlement instructions go to Treasury.', detail: `From a colleague\u2019s correction. Checked against ${r.total} saved answers.`, status: 'info', day: state?.day ?? 0 }).onConflictDoNothing();
   } else if (p.apply === 'w-ts') {
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
-    await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/timesheet|callout|delivery note/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
-    result = 'The timesheet is now a required input. Tend asks for it before checking.';
+    await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/eur statement/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
+    result = 'The EUR statement is now a required input. Tend waits for it, until 07:30, before matching.';
   } else if (p.apply === 'w-tre') {
     await addTreasuryStep(db);
     result = 'Added the Treasury step after your review.';
   } else if (p.apply === 'w-stmt') {
     await db.update(t.workflows).set({ autoRun: true }).where(eq(t.workflows.id, 'stmt'));
-    result = 'Vendor statements now start the match as soon as a statement arrives.';
+    result = 'Position breaks now starts the match as soon as a position file arrives.';
   }
   await db.update(t.proposals).set({ status: 'accepted', result }).where(eq(t.proposals.id, id));
   await db.insert(t.events).values({ type: 'proposal_accepted', data: { id, personaId, apply: p.apply } });
@@ -67,15 +67,15 @@ export async function undoProposal(db: Db, personaId: string, id: string) {
   const d = p.diff as { skillId: string; versions: number[] };
   let back = 0;
   for (const v of [...d.versions].reverse()) back = await undoVersion(db, d.skillId, v);
-  await db.update(t.proposals).set({ status: 'undone', result: `Undone. Check a vendor invoice is back to v1.${back}.` }).where(eq(t.proposals.id, id));
+  await db.update(t.proposals).set({ status: 'undone', result: `Undone. Match and explain cash breaks is back to v1.${back}.` }).where(eq(t.proposals.id, id));
 }
 
-/** The Treasury step: after review, only when bank details changed. */
+/** The Treasury step: after review, only when settlement instructions changed. */
 export async function addTreasuryStep(db: Db) {
   const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, 'nda')).orderBy(desc(t.workflowSteps.position));
   if (steps.some((s) => /treasury/i.test(s.name))) return;
   const review = steps.find((s) => s.kind === 'you' && /review/i.test(s.name));
   const at = (review?.position ?? 2) + 1;
   for (const s of steps.filter((x) => x.position >= at)) await db.update(t.workflowSteps).set({ position: s.position + 1 }).where(eq(t.workflowSteps.id, s.id));
-  await db.insert(t.workflowSteps).values({ workflowId: 'nda', position: at, name: 'Treasury verifies changed bank details', kind: 'tend', description: 'Opens a ServiceNow ticket so Treasury can call the vendor on the number already on file.', whenText: 'Only when bank details changed', produces: 'A ticket for Treasury', gate: false });
+  await db.insert(t.workflowSteps).values({ workflowId: 'nda', position: at, name: 'Treasury verifies changed settlement instructions', kind: 'tend', description: 'Opens a ServiceNow ticket so Treasury can call the broker back on the number already on file.', whenText: 'Only when settlement instructions changed', produces: 'A ticket for Treasury', gate: false });
 }

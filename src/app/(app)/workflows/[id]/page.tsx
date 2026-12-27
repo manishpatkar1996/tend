@@ -36,7 +36,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const openProps = props.filter((p) => p.status === 'open');
   const tsReq = props.some((p) => p.id === 'w-ts' && p.status === 'accepted');
   const nda = skills.nda;
-  const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed bank details go to Treasury to verify (from v1.5)'] : []);
+  const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed settlement instructions go to Treasury to verify (from v1.5)'] : []);
   const coupa = !!s.access.coupa;
 
   return (
@@ -90,8 +90,8 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         {gather && w.inputs.length > 0 && (
                           <div className="finputs">
                             {w.inputs.map((inp) => {
-                              const r = tsReq && /Timesheet/.test(inp.name) ? 'Required' : inp.required;
-                              return <span key={inp.name} className={'inchip' + (r === 'Required' ? ' req' : '')} title={inp.from}><b>{inp.name}</b> {inp.format}. {r}{inp.name === 'Purchase order' && !coupa ? ', asks you (no Coupa)' : ''}</span>;
+                              const r = tsReq && /EUR statement/.test(inp.name) ? 'Required' : inp.required;
+                              return <span key={inp.name} className={'inchip' + (r === 'Required' ? ' req' : '')} title={inp.from}><b>{inp.name}</b> {inp.format}. {r}{inp.name === 'Cash ledger' && !coupa ? ', asks you (ledger not connected)' : ''}</span>;
                             })}
                             <span className="desc" style={{ fontSize: 12.5, width: '100%' }}>Missing something required? It stops and asks you. Something optional? It carries on and marks what it couldn’t check.</span>
                           </div>

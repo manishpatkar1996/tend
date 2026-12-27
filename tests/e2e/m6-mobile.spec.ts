@@ -18,7 +18,7 @@ async function noSideScroll(page: Page) {
 test('Phone: pages fit the screen and the menu opens and closes', async ({ page }) => {
   await signIn(page);
   await expect(page.locator('.top')).toContainText('Sarah, Monday');
-  for (const [url, heading] of [['/', 'Good morning, Sarah'], ['/chat', /What\u2019s next/], ['/workflows', 'Workflows'], ['/workflows/nda', 'Vendor invoices'], ['/skills/nda', 'Check a vendor invoice'], ['/twin', 'Your twin'], ['/adoption?tab=people', 'Adoption']] as [string, string | RegExp][]) {
+  for (const [url, heading] of [['/', 'Good morning, Sarah'], ['/chat', /What\u2019s next/], ['/workflows', 'Workflows'], ['/workflows/nda', 'Daily cash breaks'], ['/skills/nda', 'Match and explain cash breaks'], ['/twin', 'Your twin'], ['/adoption?tab=people', 'Adoption']] as [string, string | RegExp][]) {
     await page.goto(url);
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await noSideScroll(page);

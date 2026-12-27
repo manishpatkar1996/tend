@@ -1,12 +1,12 @@
 # Tend: rules for building this repo
 
-Tend is a demo: workflows that get better every night. An operations analyst (Sarah) runs vendor-invoice workflows; skills do the steps; an overnight run proposes fixes that are replayed against accepted answers before they go live. All data is made up.
+Tend is a demo: workflows that get better every day. A reconciliation analyst (Sarah) clears Fund A's daily cash breaks; skills do the steps; Tend learns from her corrections and proposes fixes that are replayed against saved answers before they go live. All data is made up.
 
 ## Read first, every session
-1. `docs/SPEC.md`: the build spec (stack, data model, runner, learning loops, milestones). `docs/ARCHITECTURE.md` is what is built today; update it when you change how context, tools or the runner work. `docs/MEMORY.md` and `docs/TOOLS.md` cover memory and tools.
+1. `docs/SPEC-V2.md`: the v2 product spec (the reconciliation story, IA, Home, workflow page, Lantern, adoption engine). `docs/SPEC.md` is the original build spec (stack, data model, runner, learning loops). `docs/ARCHITECTURE.md` is what is built today; update it when you change how context, tools or the runner work. `docs/MEMORY.md` and `docs/TOOLS.md` cover memory and tools.
 2. `BACKLOG.md`: the ordered work list. Take the top unchecked item.
 3. `PROGRESS.md`: what the last session did and anything left open.
-4. `reference/prototype/`: the clickable prototype (`app.js`, `styles.css`). It is the visual and behavioural reference. Match its copy, layout and story.
+4. `reference/prototype/`: the v1 clickable prototype (vendor invoices). History only: v2 follows `docs/SPEC-V2.md`, not the prototype.
 
 ## Next.js 16 is not the Next.js you know
 - Read the guide in `node_modules/next/dist/docs/` before using an API you are unsure of.
@@ -18,7 +18,7 @@ Tend is a demo: workflows that get better every night. An operations analyst (Sa
 ## Database
 - Drizzle schema in `src/db/schema.ts`. After changing it: `npm run db:generate`, commit the new file in `drizzle/`.
 - Local and CI use PGlite (in-process Postgres, set up and seeded on first request). Production uses Neon (`DATABASE_URL`); `scripts/db-setup.ts` migrates and seeds during `npm run build`.
-- Seed data comes from `src/db/seed-data.json`, extracted from the prototype by `npm run seed:extract`. Change story data in the prototype first, then re-extract, so the two never drift.
+- Seed data lives in `src/db/seed-data.json` (story data) and `src/lib/skills/fixtures.ts` (mock model answers, saved answers). Edit them directly; `docs/SPEC-V2.md` section 15 is the story they follow.
 - Reset (sidebar) truncates and reseeds.
 
 ## Models

@@ -33,21 +33,21 @@ beforeEach(() => { store = new Recorder(); setMemoryStore(store); });
 describe('memory', () => {
   it('uses the local stand-in without a Mem0 key, and scrubs amounts and accounts', () => {
     expect(memoryMode()).toBe('local');
-    expect(scrubForMemory('Pay $2,520 to account ending 7714 for Halyard')).toBe('Pay an amount to an account for Halyard');
+    expect(scrubForMemory('Halden sent $250,000 to account ending 7714')).toBe('Halden sent an amount to an account');
   });
 
   it('a chat turn is saved, and the next question gets the memory in the prompt', async () => {
-    const id = await chat.startChat(db, 'sarah', 0, { text: 'Rachel Kim approves any invoice over $50,000, so loop her in on those.' });
+    const id = await chat.startChat(db, 'sarah', 0, { text: 'Rachel Kim clears any break over $1,000,000, so loop her in on those.' });
     await replyToChat(db, 'sarah', id);
     expect(store.sent[0]).toMatchObject({ personaId: 'sarah', metadata: { kind: 'chat' } });
-    expect(store.sent[0].turns[0].content).toBe('Rachel Kim approves any invoice over an amount, so loop her in on those.');
+    expect(store.sent[0].turns[0].content).toBe('Rachel Kim clears any break over an amount, so loop her in on those.');
 
-    const id2 = await chat.startChat(db, 'sarah', 0, { text: 'Who approves a big invoice?' });
+    const id2 = await chat.startChat(db, 'sarah', 0, { text: 'Who clears a big break?' });
     const model = new MockLanguageModelV4({ doGenerate: async () => ({ content: [{ type: 'text', text: 'Rachel Kim.' }], finishReason: { unified: 'stop', raw: undefined }, usage, warnings: [] }) });
     const m = await replyToChat(db, 'sarah', id2, { model: model as never });
     const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
     expect(prompt).toContain('Remembered from earlier chats');
-    expect(prompt).toContain('Rachel Kim approves any invoice');
+    expect(prompt).toContain('Rachel Kim clears any break');
     expect((m!.payload as { remembered: string[] }).remembered).toHaveLength(1);
     const ev = await db.select().from(schema.events).where(eq(schema.events.type, 'memory_search'));
     expect(ev.at(-1)?.data).toMatchObject({ store: 'local', found: 1 });
@@ -57,11 +57,11 @@ describe('memory', () => {
     const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
     const rv = await last(id, 'review');
-    await chat.setFindingStatus(db, 'mike', id, rv.id, 'rate', 'red');
-    await chat.flagFinding(db, 'mike', id, rv.id, 'bank', 'Should have escalated');
+    await chat.setFindingStatus(db, 'mike', id, rv.id, 'fx', 'red');
+    await chat.flagFinding(db, 'mike', id, rv.id, 'ssi', 'Should have escalated');
     await chat.acceptReview(db, 'mike', id, rv.id);
     const sent = store.sent.find((x) => x.metadata?.kind === 'review')!;
-    expect(sent.turns[0].content).toMatch(/^I reviewed the Halyard Facilities invoice check\. I changed "Rates match the contract" to red: .* I flagged "Bank details unchanged" as "Should have escalated"\.$/);
+    expect(sent.turns[0].content).toMatch(/^I reviewed the Halden Prime statement match\. I changed "FX settlements" to red: .* I flagged "Settlement instructions unchanged" as "Should have escalated"\.$/);
     expect(sent.turns[0].content).not.toMatch(/\$\d/);
 
     const before = store.sent.length;
@@ -71,12 +71,12 @@ describe('memory', () => {
     expect(store.sent.length).toBe(before);
   });
 
-  it('a skill step in a run gets the person\u2019s memories about that vendor', async () => {
-    await store.add('mike', [{ role: 'user', content: 'Halyard Facilities always sends the callout log a day late.' }]);
+  it('a skill step in a run gets the person\u2019s memories about that custodian', async () => {
+    await store.add('mike', [{ role: 'user', content: 'Halden Prime always sends the EUR statement last.' }]);
     const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
     const ev = (await db.select().from(schema.events).where(eq(schema.events.type, 'memory_search'))).filter((e) => e.runId);
-    expect(ev.at(-1)?.data).toMatchObject({ found: 1, memories: ['Halyard Facilities always sends the callout log a day late.'] });
+    expect(ev.at(-1)?.data).toMatchObject({ found: 1, memories: ['Halden Prime always sends the EUR statement last.'] });
   });
 
   it('a Mem0 failure never breaks a reply', async () => {

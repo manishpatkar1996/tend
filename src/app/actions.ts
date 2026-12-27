@@ -33,7 +33,7 @@ export async function login(_: unknown, form: FormData) {
   redirect(safeNext(String(form.get('next') || '')));
 }
 
-/** Sarah's answer to "Run Check a vendor invoice automatically?" on Home. */
+/** Sarah's answer to "Let Daily cash breaks run on its own?" on Home. */
 export async function answerAutoRun(yes: boolean) {
   const db = await getDb();
   await db.update(demoState).set(yes ? { autoRun: true, autoRunAsked: true } : { autoRunAsked: true }).where(eq(demoState.id, 1));
@@ -119,7 +119,7 @@ export async function undoSkillVersion(skillId: string, version: number) {
   refresh();
 }
 
-/** Change a skill by describing it: Haiku writes the rule, the keepers are replayed, then it applies or is held. */
+/** Change a skill by describing it: Haiku writes the rule, the saved answers are replayed, then it applies or is held. */
 export async function changeSkill(skillId: string, text: string) {
   const { draftRule, updateSkill } = await import('@/lib/skills/update');
   const db = await getDb();
