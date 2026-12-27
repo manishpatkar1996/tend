@@ -98,7 +98,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks }: { initi
                   </tr>
                 ))}
               </tbody></table></div>
-              {log.length <= 1 && <p className="note" style={{ marginTop: 8 }}>Run the story as Sarah (Monday and Tuesday, then Run overnight) to see changes appear here.</p>}
+              {log.length <= 1 && <p className="note" style={{ marginTop: 8 }}>Run the story as Sarah (Monday and Tuesday, then Next day) to see changes appear here.</p>}
             </section>
           </div>
         </div>

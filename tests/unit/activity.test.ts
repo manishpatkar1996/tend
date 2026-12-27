@@ -22,9 +22,9 @@ describe('twin activity', () => {
       seeded: [['Mon', '07:40', 'Read 6 new emails', 'Outlook']],
     });
     expect(rows.map((r) => r[2])).toEqual([
-      'Overnight run: 2 suggestions for you in Things to improve',
+      'Learned from the day: 2 suggestions for you in What Tend learned',
       'Ran Daily cash breaks on Halden Prime statement',
-      'Overnight run: nothing to change for you',
+      'Learned from the day: nothing to change for you',
       'Ran Daily cash breaks on Northbridge Custody statement',
       'Read 6 new emails',
     ]);

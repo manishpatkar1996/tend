@@ -1,5 +1,4 @@
-// Numbers for Home ("This week with AI") and the Workflows page. Pure functions, ported from the prototype
-// (skillStatus, wfCoverage, Impact). Sample figures are made up; the parts that move come from this week's runs.
+// Numbers for Home (Your progress) and the Workflows page. Pure functions. Sample figures are made up; the parts that move come from this week's runs.
 
 export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu'];
 
@@ -105,4 +104,18 @@ export function impact(o: {
 /** Bar height in pixels for a day's hours (0 means the day hasn't happened yet). */
 export function barHeight(h: number | undefined) {
   return h ? Math.min(46, Math.round((h / 3) * 46) + 4) : 4;
+}
+
+/** The four numbers on Home that move with adoption (spec section 12). Private to the person. */
+export type Progress = { minutes: number; usual: number; inUse: number; workflows: number; fixes: number; percentile: number | null };
+
+export function progress(o: { persona: string; day: number; week: Week; workflows: { id: string; perWeek: number; coverage: [number, number] | null; firstSkill: string | null }[]; fixes: number }): Progress {
+  const sarah = o.persona === 'sarah';
+  const others = Object.values(o.week.skillRuns).reduce((a, b) => a + b, 0);
+  const minutes = sarah ? 14 + 6 * o.week.statementRuns + 3 * others + 4 * o.day : 31;
+  const usual = sarah ? 24 : 28;
+  const inUse = o.workflows.filter((w) => coverage(w, o.week)[0] > 0).length;
+  // Shown only in the top half of Operations; below that, nothing (her own trend shows instead).
+  const percentile = minutes >= 40 ? 10 : minutes >= 30 ? 25 : minutes >= usual ? 40 : null;
+  return { minutes, usual, inUse, workflows: o.workflows.length, fixes: o.fixes, percentile };
 }

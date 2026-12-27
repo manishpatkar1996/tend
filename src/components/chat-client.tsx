@@ -119,7 +119,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       const sources = p.sources as { url: string; title: string }[] | undefined;
       const mem = p.memory as { kind: 'saved' | 'forgot'; text: string }[] | undefined;
       return <div className="a"><div style={{ whiteSpace: 'pre-wrap' }}>{p.text as string}</div>
-        {mem?.length ? <div className="ui memchg">{mem.map((c, i) => <p key={i}><Icon name="mem" /> {c.kind === 'saved' ? 'Saved to memory' : 'Deleted from memory'}: {c.text}</p>)}<Link href="/twin">See what Tend remembers</Link></div> : null}
+        {mem?.length ? <div className="ui memchg">{mem.map((c, i) => <p key={i}><Icon name="mem" /> {c.kind === 'saved' ? 'Saved to memory' : 'Deleted from memory'}: {c.text}</p>)}<Link href="/access?tab=knows">See what Tend remembers</Link></div> : null}
         {sources?.length ? <div className="ui srcs"><b>Sources from the web</b>{sources.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.title}<small>{hostOf(x.url)}</small></a>)}</div> : null}
       </div>;
     }

@@ -3,104 +3,159 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
-import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, helpedBy, composerData } from '@/lib/queries';
-import { impact } from '@/lib/stats';
+import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
+import { coverage, progress } from '@/lib/stats';
+import { nextLesson } from '@/lib/lessons';
+import { WorkCloud, type CloudItem } from '@/components/work-cloud';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
-import { chats as chatsTable, skills as skillsTable } from '@/db/schema';
-import { and as andOp, eq as eqOp } from 'drizzle-orm';
-import { Impact } from '@/components/impact';
+import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable } from '@/db/schema';
+import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
 const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
-const GROUPS: [string, string][] = [['needs', 'Needs you'], ['ready', 'Ready for you'], ['waiting', 'Waiting on others']];
+
+// The work cloud: what Tend understands of Sarah's work. Effort and cadence are made up; share comes from this week's runs.
+const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cadenceLabel: string; cluster: string; insight: string }> = {
+  nda: { effort: 15, cadence: 'daily', cadenceLabel: 'Every business day', cluster: 'Cash', insight: 'Your biggest piece of work. Fixes here help the whole cash cluster.' },
+  stmt: { effort: 13, cadence: 'daily', cadenceLabel: 'Every business day', cluster: 'Positions', insight: 'Priya\u2019s Match position breaks skill fits this. 6 people in Operations use it.' },
+  payq: { effort: 6, cadence: 'daily', cadenceLabel: 'About 8 a week', cluster: 'Desk and brokers', insight: 'Most questions are \u201cdid it settle?\u201d: Look up a settlement answers them.' },
+  accr: { effort: 3, cadence: 'monthly', cadenceLabel: 'Once a month', cluster: 'Cash', insight: 'Shares statements and the ledger with Daily cash breaks.' },
+  lic: { effort: 2, cadence: 'rare', cadenceLabel: 'A few times a month', cluster: 'Positions', insight: 'No skill yet. Forking Match and explain cash breaks covers most of it.' },
+  notes: { effort: 3, cadence: 'weekly', cadenceLabel: 'Every Friday', cluster: 'Cash', insight: 'Uses the breaks Daily cash breaks leaves open.' },
+  vsetup: { effort: 2, cadence: 'monthly', cadenceLabel: 'Seen 3 times this month', cluster: 'Cash', insight: 'Spotted in your email. Tend can draft this workflow for you.' },
+  trueup: { effort: 3, cadence: 'monthly', cadenceLabel: 'Seen twice this week', cluster: 'Desk and brokers', insight: 'Spotted in your email. Check broker commissions could do the checking.' },
+};
+const STATE: Record<string, [string, string]> = { needs: ['Needs you', 'needs'], ready: ['Ready', 'ready'], waiting: ['Waiting', 'waiting'] };
+const ORDER = ['ready', 'needs', 'waiting'];
 
 async function HomeView() {
   const s = await getSession();
-  const [tasks, wf, sk, props, week, wfs, helped, composer] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), helpedBy(s.db, s.personaId), composerData(s.db, s.personaId, s.toolkit)]);
+  const [tasks, wf, sk, props, week, wfs, composer] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), composerData(s.db, s.personaId, s.toolkit)]);
   const sarah = s.personaId === 'sarah';
   const alex = s.personaId === 'alex';
-  // Asked once Sarah has reviewed a few checks (from Wednesday), until she answers.
+  // Asked once Sarah has reviewed a few matches (from Wednesday), until she answers.
   const askAuto = sarah && s.day >= 2 && !s.autoRun && !s.autoRunAsked;
-  const imp = alex ? null : impact({ persona: s.personaId, day: s.day, toolkit: s.toolkit, autoRun: s.autoRun, week, helped, workflows: wfs });
-  const nextTask = imp?.nextSkill ? tasks.find((x) => x.skillId === imp.nextSkill) ?? null : null;
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
-  const first = tasks.find((x) => x.grp === 'needs');
+  const picked = tasks.filter((x) => x.grp !== 'waiting' && (x.workflowId || x.skillId)).length;
+  const first = tasks.find((x) => x.grp === 'ready') ?? tasks.find((x) => x.grp === 'needs');
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
-  const openCount = improve.filter((p) => p.status === 'open' || (p.kind === 'ask' && p.status === 'open')).length;
-  const [halyard] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(andOp(eqOp(chatsTable.personaId, s.personaId), eqOp(chatsTable.documentId, 'corvane')));
-  const halyardChat = halyard?.id ?? null;
+  const openCount = improve.filter((p) => p.status === 'open').length;
+  const [halden] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(andOp(eqOp(chatsTable.personaId, s.personaId), eqOp(chatsTable.documentId, 'corvane')));
   // Core AI's pick for this person's team (set on Adoption by Alex).
   const pickId = alex ? '' : s.picks[s.persona.team] ?? '';
   const [pick] = pickId ? await s.db.select({ id: skillsTable.id, name: skillsTable.name, description: skillsTable.description }).from(skillsTable).where(eqOp(skillsTable.id, pickId)) : [];
   const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs') ?? null : null;
+
+  // Adoption numbers, the next lesson and the work cloud (Sarah and Mike; Alex's team view comes later).
+  const allProps = alex ? [] : await s.db.select({ kind: proposalsTable.kind, status: proposalsTable.status }).from(proposalsTable).where(eqOp(proposalsTable.personaId, s.personaId));
+  const fixes = allProps.filter((p) => p.kind === 'skill_change' && p.status === 'accepted').length + (sarah ? (await s.db.select({ id: skillVersionsTable.id }).from(skillVersionsTable).where(andOp(eqOp(skillVersionsTable.skillId, 'nda'), eqOp(skillVersionsTable.status, 'live'), likeOp(skillVersionsTable.source, 'Sarah%')))).length : 0);
+  const prog = alex ? null : progress({ persona: s.personaId, day: s.day, week, workflows: wfs, fixes });
+  const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
+  const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
+  const lesson = alex ? null : nextLesson({ day: s.day, ranToday: week.statementRuns > 0, lastChat: lastChat?.id ?? null, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), autoRun: s.autoRun });
+  const spotted = props.filter((p) => p.kind === 'new_workflow' && p.status === 'open');
+  const cloud: CloudItem[] = alex ? [] : [
+    ...wfs.map((w) => {
+      const c = coverage(w, week);
+      const meta = CLOUD[w.id] ?? { effort: 2, cadence: 'monthly' as const, cadenceLabel: w.perLabel ?? `${w.perWeek} a week`, cluster: 'Cash', insight: '' };
+      const skillId = w.firstSkill && skillIds.has(w.firstSkill) ? w.firstSkill : null;
+      // A teammate's shared skill she hasn't picked up yet shows a team badge (Priya's Match position breaks).
+      const status: CloudItem['skill'] = !skillId ? 'none' : w.id === 'stmt' && !s.toolkit.includes(skillId) ? 'team' : 'mine';
+      return { id: w.id, name: w.name, href: `/workflows/${w.id}`, effort: meta.effort, steps: w.steps.length, cadence: meta.cadence, cadenceLabel: meta.cadenceLabel, share: c[1] ? c[0] / c[1] : 0, skill: status, skillName: skillId ? sk[skillId] ?? null : null, insight: status === 'none' || w.id !== 'lic' ? meta.insight : 'Uses your forked corporate action skill.', cluster: meta.cluster };
+    }),
+    ...spotted.map((p) => ({ id: p.apply ?? p.id, name: p.title, href: `/workflows/new?from=${p.apply}`, effort: CLOUD[p.apply ?? '']?.effort ?? 2, steps: ((p.diff as { steps?: unknown[] } | null)?.steps ?? []).length || 4, cadence: CLOUD[p.apply ?? '']?.cadence ?? 'monthly', cadenceLabel: CLOUD[p.apply ?? '']?.cadenceLabel ?? 'Spotted', share: 0, skill: 'spotted' as const, skillName: null, insight: CLOUD[p.apply ?? '']?.insight ?? p.detail ?? '', cluster: CLOUD[p.apply ?? '']?.cluster ?? 'Cash' })),
+  ];
+  const firstWeek = s.day === 0 && !alex;
+  const sentence = alex
+    ? `${needs} thing${needs === 1 ? '' : 's'} to act on across Operations.`
+    : `${needs + ready ? `${needs + ready} thing${needs + ready === 1 ? '' : 's'} today` : 'Nothing needs you right now'}.${picked ? ` Tend has the right workflow ready for ${picked === needs + ready ? 'all of them' : `${picked} of them`}.` : ''}${ready ? ` ${ready} already matched on its own.` : ''}`;
+
+  const today = (
+    <section className="today" aria-label="Today">
+      <div className="qh"><h2>{alex ? 'Where to act' : 'Today'}</h2><span className="desc">{tasks.length} item{tasks.length === 1 ? '' : 's'}</span></div>
+      {tasks.length === 0 ? (
+        <div className="panel"><h3>You&rsquo;re all caught up</h3><p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p></div>
+      ) : (
+        <div className="list todaylist">
+          {tasks.slice().sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp)).map((it) => (
+            <div key={it.id} className={'qrow' + (it.grp === 'waiting' ? ' muted' : '')} data-task={it.id} data-state={it.grp}>
+              <span className="qi"><Icon name={TYPE_ICON[it.type] || 'file'} /></span>
+              <div className="qbody">
+                <div className="qsrc"><span className={'state ' + (STATE[it.grp]?.[1] ?? '')}>{STATE[it.grp]?.[0] ?? it.grp}</span><SrcTag app={it.sourceApp} where={it.sourceWhere} /><span className="desc">{it.meta}</span></div>
+                <div className="qt">{it.title}{it.result && <span className="pill" style={{ marginLeft: 4 }}>{it.result}</span>}</div>
+                {(it.workflowId || it.skillId) && (
+                  <div className="qx">
+                    {it.workflowId && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}
+                    {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}</span>}
+                    {!it.skillId && it.workflowId === 'lic' && <span className="mini gapmini">No skill yet</span>}
+                  </div>
+                )}
+                {it.coach && <div className="coach">{it.coach}</div>}
+              </div>
+              {it.action && (it.go && GO[it.go] ? <Link className={'btn' + (it === first ? ' pri' : '')} href={GO[it.go]}>{it.action}</Link> : <TaskButton taskId={it.id} label={it.action} primary={it === first} />)}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
+  const learned = !alex && (
+    <section className="panel" id="learned" aria-label="What Tend learned">
+      <div className="qh" style={{ margin: '0 0 4px' }}><h2>What Tend learned</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>
+      <p className="desc" style={{ fontSize: 13, marginBottom: 4 }}><span className="tnum">{s.day === 0 ? 'Mon, setup' : `${DAYS[s.day].slice(0, 3)}, 06:00`}</span> {s.day === 0 ? 'From setting up your workflows.' : 'From yesterday\u2019s work.'} Nothing changes until you accept.</p>
+      {improve.length ? improve.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result, apply: x.apply }} chatId={x.apply === 'skill' ? halden?.id ?? null : null} />)
+        : <p className="desc" style={{ fontSize: 13.5 }}>Tend reads each day&rsquo;s work and suggests fixes here: a skill fix, a preference, an input to add.</p>}
+    </section>
+  );
+
+  const lessonCard = lesson && (
+    <section className="panel lesson" aria-label="Next lesson">
+      <div className="qh" style={{ margin: '0 0 6px' }}><h2>Next lesson</h2><span className="desc tnum">{lesson.done} of 8</span></div>
+      <div className="lessonbar"><i style={{ width: `${(lesson.done / 8) * 100}%` }} /></div>
+      <span className="kicker" style={{ display: 'block', marginTop: 10 }}>{lesson.kind}</span>
+      <h3 style={{ margin: '4px 0 4px' }}>{lesson.title}</h3>
+      <p className="desc" style={{ fontSize: 13.5 }}>{lesson.why}</p>
+      {lesson.action && <div style={{ marginTop: 10 }}>{lesson.action.taskId && tasks.some((x) => x.id === lesson.action!.taskId) ? <TaskButton taskId={lesson.action.taskId} label={lesson.action.label} /> : lesson.action.href ? <Link className="btn" href={lesson.action.href}>{lesson.action.label}</Link> : null}</div>}
+    </section>
+  );
+
+  const progressRow = prog && (
+    <section className="progress" aria-label="Your progress">
+      <div className="qh"><h2>Your progress</h2><span className="desc">Only you see these</span></div>
+      <div className="ptiles">
+        <div className="ptile"><b className="num">{prog.minutes} min</b><span>with Tend today</span><small>{prog.minutes >= prog.usual ? `Above your usual ${prog.usual} min` : `Your usual is ${prog.usual} min`}</small></div>
+        <div className="ptile"><b className="num">{prog.inUse} of {prog.workflows}</b><span>workflows in use this week</span><small>Run at least once</small></div>
+        <div className="ptile"><b className="num">{prog.fixes}</b><span>fix{prog.fixes === 1 ? '' : 'es'} you taught Tend</span><small>{prog.fixes ? 'Now part of the skill for everyone' : 'Correct a result to teach one'}</small></div>
+        <div className="ptile"><b className={prog.percentile ? 'num' : undefined}>{prog.percentile ? `Top ${prog.percentile}%` : 'Getting started'}</b><span>{prog.percentile ? 'most active in Operations this week' : 'where you stand shows here'}</span><small>{prog.percentile ? 'Private to you' : 'Once you\u2019re in the top half'}</small></div>
+      </div>
+    </section>
+  );
+
   return (
     <div className="scrollarea"><div className="wrap wide">
       <header className="dothero"><DotField />
-      <p className="kicker">{DAYS[s.day]} · {s.persona.role}</p>
-      <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
-      <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p></header>
+        <p className="kicker">{DAYS[s.day]} · {s.persona.role}</p>
+        <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
+        <p className="sub">{sentence}{lesson?.action ? ` Next lesson: ${lesson.title.charAt(0).toLowerCase() + lesson.title.slice(1)}.` : ''}</p>
+      </header>
       {!s.onboarded && <section className="panel trustask" style={{ marginTop: 14 }}><h2>Set up Tend for your work</h2><p className="desc" style={{ margin: '6px 0 10px' }}>Four short steps: connect, check the work Tend found, the skills for each step, and how it works. About two minutes.</p><Link className="btn pri" href="/onboarding">Set up my workflows</Link></section>}
+      <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
+      {firstWeek && cloud.length > 0 && <WorkCloud items={cloud} />}
       <div className="homelay">
-        <div className="homemain">
-          <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
-          {tasks.length === 0 && (
-            <section className="panel" style={{ marginTop: 18 }} aria-label="Nothing to do">
-              <h2>You’re all caught up</h2>
-              <p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p>
-            </section>
-          )}
-          {GROUPS.map(([g, label]) => {
-            const items = tasks.filter((x) => x.grp === g);
-            if (!items.length) return null;
-            return (
-              <section className="qsec" key={g}>
-                <div className="qh"><h2>{label}</h2><span className="desc">{items.length}</span></div>
-                <div className="list">
-                  {items.map((it) => (
-                    <div key={it.id} className={'qrow' + (g === 'waiting' ? ' muted' : '')} data-task={it.id}>
-                      <span className="qi"><Icon name={TYPE_ICON[it.type] || 'file'} /></span>
-                      <div className="qbody">
-                        <div className="qsrc"><SrcTag app={it.sourceApp} where={it.sourceWhere} /><span className="desc">{it.meta}</span></div>
-                        <div className="qt">{it.title}{it.result && <span className="pill" style={{ marginLeft: 4 }}>{it.result}</span>}</div>
-                        {(it.workflowId || it.skillId) && (
-                          <div className="qx">
-                            {it.workflowId && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}
-                            {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}</span>}
-                            {!it.skillId && it.workflowId === 'lic' && <span className="mini gapmini">No skill yet</span>}
-                          </div>
-                        )}
-                        {it.coach && <div className="coach">{it.coach}</div>}
-                      </div>
-                      {it.action && (it.go && GO[it.go] ? <Link className={'btn' + (it === first ? ' pri' : '')} href={GO[it.go]}>{it.action}</Link> : <TaskButton taskId={it.id} label={it.action} primary={it === first} />)}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        <div className="homemain">{today}</div>
         <aside className="homerail">
           {sarah && <AutoRunAsk ask={askAuto} />}
-          {!alex && (improve.length ? (
-            <section className="panel">
-              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2><span className="desc">{openCount ? `${openCount} to review` : 'All reviewed'}</span></div>
-              <p className="desc" style={{ fontSize: 13, marginBottom: 4 }}>{s.day === 0 ? 'From setting up your workflows.' : 'From last night\u2019s run.'} Nothing changes until you accept.</p>
-              {improve.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result, apply: x.apply }} chatId={x.apply === 'skill' ? halyardChat : null} />)}
-            </section>
-          ) : (
-            <section className="panel">
-              <div className="qh" style={{ margin: '0 0 4px' }}><h2>Things to improve</h2></div>
-              <p className="desc" style={{ fontSize: 13.5 }}>Tonight’s run looks at the day’s work across your workflows and suggests improvements here: a skill fix, a preference, an input to add. Nothing changes until you accept.</p>
-            </section>
-          ))}
+          {lessonCard}
+          {learned}
           {pick && (
             <section className="panel featured" aria-label={`Featured for ${s.persona.team}`}>
               <div className="qh" style={{ margin: '0 0 4px' }}><h2>Featured for {s.persona.team}</h2><span className="desc">Picked by Core AI</span></div>
@@ -122,7 +177,8 @@ async function HomeView() {
           )}
         </aside>
       </div>
-      {imp && <Impact imp={imp} day={s.day} nextSkill={imp.nextSkill ? { id: imp.nextSkill, name: sk[imp.nextSkill] } : null} nextTask={nextTask ? { id: nextTask.id, title: nextTask.title } : null} />}
+      {progressRow}
+      {!firstWeek && cloud.length > 0 && <WorkCloud items={cloud} />}
       {!alex && <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, the fund ledger and ServiceNow. Sample data: the Northbridge statement (Monday), Halden statement (Tuesday) and Larch Mining corporate action (Wednesday) run end to end.</p>}
     </div></div>
   );

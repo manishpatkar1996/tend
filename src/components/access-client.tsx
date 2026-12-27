@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { confirmFact, forgetFact, clearRightNow, setAccess, forgetMemory } from '@/app/actions';
 
 export type Fact = { id: number; text: string; source: string; when: string | null; used: number | null; expires: string | null; conflict: string | null; learned: boolean };
@@ -9,9 +10,9 @@ export type ActivityRow = [string, string, string, string];
 const ACCESS: [string, string, string][] = [
   ['outlook', 'Outlook', 'Your mail and the custodian statements inbox. Read and draft, never send'],
   ['teams', 'Teams', 'Messages that mention you. Read only'],
-  ['sharepoint', 'SharePoint', 'Contracts and statements. Read only'],
+  ['sharepoint', 'SharePoint', 'Procedures and break reports. Read only'],
   ['coupa', 'Fund ledger', 'Fund A cash and positions. Read only'],
-  ['erp', 'ERP payments', 'Payment runs and bank confirmations. Read only'],
+  ['erp', 'Settlements', 'Settlement records and custodian confirmations. Read only'],
   ['cal', 'Calendar', 'Your meetings and the close checklist'],
 ];
 
@@ -28,19 +29,22 @@ function Row({ x, pending, start }: { x: Fact; pending: boolean; start: (fn: () 
   );
 }
 
-export function TwinView({ memories, work, everywhere, rightNow, workflows, access, activity }: { memories: { mode: 'mem0' | 'local'; items: { id: string; text: string; createdAt: string | null; categories?: string[] }[]; failed: boolean }; work: Fact[]; everywhere: Fact[]; rightNow: Fact[]; workflows: { id: string; name: string; prefs: number }[]; access: Record<string, boolean>; activity: ActivityRow[] }) {
-  const [tab, setTab] = useState('knows');
+export type Stage = { id: string; name: string; stage: 'With you' | 'On its own' | 'Draft'; sources: string[] };
+
+export function AccessView({ stages, memories, work, everywhere, rightNow, workflows, access, activity }: { stages: Stage[]; memories: { mode: 'mem0' | 'local'; items: { id: string; text: string; createdAt: string | null; categories?: string[] }[]; failed: boolean }; work: Fact[]; everywhere: Fact[]; rightNow: Fact[]; workflows: { id: string; name: string; prefs: number }[]; access: Record<string, boolean>; activity: ActivityRow[] }) {
+  const initial = useSearchParams().get('tab');
+  const [tab, setTab] = useState(initial && ['connections', 'permissions', 'knows', 'activity'].includes(initial) ? initial : 'connections');
   const [pending, startT] = useTransition();
   const start = (fn: () => Promise<void>) => startT(fn);
   const pend = [...work, ...everywhere, ...rightNow].filter((x) => x.learned);
   const empty = (t: string) => <div className="memi"><span className="desc">{t}</span></div>;
   return (
     <div className="scrollarea"><div className="wrap" style={pending ? { opacity: 0.8 } : undefined}>
-      <div className="pagehead"><h1>Your twin</h1></div>
-      <p className="sub" style={{ maxWidth: '66ch' }}>Your twin knows how you work and acts only with the access you give it. It checks and drafts; it never approves, pays or sends for you. Preferences for a specific workflow live on that workflow.</p>
-      <div className="callout" style={{ marginTop: 12, maxWidth: '72ch' }}><b>Only you can give it work</b><span>Colleagues can’t ask your twin for anything or see what it knows. To share how you work, share a workflow: they get its steps and skills, not your preferences. Work for a whole team goes to a team teammate.</span></div>
+      <div className="pagehead"><h1>Access</h1></div>
+      <p className="sub" style={{ maxWidth: '66ch' }}>What Tend can see, what it may do, and what it has done. It reads and drafts; it never sends, approves or pays.</p>
+      <div className="callout" style={{ marginTop: 12, maxWidth: '72ch' }}><b>Only you can give Tend work</b><span>Colleagues can use workflows you share, never your preferences or what Tend knows about you.</span></div>
       <div className="tabs" role="tablist">
-        {[['knows', 'What it knows'], ['access', 'Access'], ['activity', 'Activity']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+        {[['connections', 'Connections'], ['permissions', 'Permissions'], ['knows', 'What Tend knows'], ['activity', 'Activity']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
       {tab === 'knows' && (
@@ -70,19 +74,33 @@ export function TwinView({ memories, work, everywhere, rightNow, workflows, acce
         </div>
       )}
 
-      {tab === 'access' && (
+      {tab === 'connections' && (
         <div style={{ marginTop: 4 }}>
           <div className="list">{ACCESS.map(([k, name, what]) => (
-            <div className="lrow" key={k}><span className="t"><b>{name}</b><br /><small>{what}</small></span>
+            <div className="lrow" key={k} data-connection={k}><span className="t"><b>{name}</b><br /><small>{what}</small>{stages.some((w) => w.sources.includes(k)) && <><br /><small>Used by {stages.filter((w) => w.sources.includes(k)).map((w) => w.name).join(', ')}</small></>}</span>
               <button className={'switch' + (access[k] ? ' on' : '')} role="switch" aria-checked={!!access[k]} aria-label={name} disabled={pending} onClick={() => start(() => setAccess(k, !access[k]))}><i></i> {access[k] ? 'On' : 'Off'}</button></div>
           ))}</div>
-          <div className="callout" style={{ marginTop: 14 }}><b>What it can never do</b><span>Clear a break, move cash, send an email, change settlement instructions, or see another person’s data. Each action is logged under Activity.</span></div>
+        </div>
+      )}
+
+      {tab === 'permissions' && (
+        <div style={{ marginTop: 4 }} aria-label="Permissions" role="region">
+          <div className="levels">
+            {([['Read', 'Statements, the ledger, your mail and chats you connected', 'on'], ['Draft', 'Matches, explanations and custodian queries for you to check and send', 'on'], ['Never', 'Send, approve, pay, clear a break, move cash or change settlement instructions. Fixed: nobody can turn this on', 'never']] as const).map(([l, d, c]) => (
+              <div className={'level ' + c} key={l}><b>{l}</b><span>{d}</span></div>
+            ))}
+          </div>
+          <h2 style={{ margin: '22px 0 8px' }}>Each workflow</h2>
+          <div className="list">{stages.map((w) => (
+            <Link key={w.id} className="lrow" href={`/workflows/${w.id}`} data-stage={w.id}><span className="t"><b>{w.name}</b><br /><small>{w.stage === 'On its own' ? 'Runs when work arrives. You still review and clear every break.' : w.stage === 'Draft' ? 'Not on yet: it has a step with no skill.' : 'Runs when you start it. You review the result.'}</small></span><span className={'pill' + (w.stage === 'On its own' ? ' on' : '')}>{w.stage}</span></Link>
+          ))}</div>
+          <p className="desc" style={{ marginTop: 10 }}>A workflow can run on its own once 95% of its last 20 runs were accepted as is, with no missed breaks in 14 days.</p>
         </div>
       )}
 
       {tab === 'activity' && (
         <div style={{ marginTop: 4 }}>
-          <p className="desc" style={{ marginBottom: 10 }}>Everything your twin did, newest first. Kept for audit.</p>
+          <p className="desc" style={{ marginBottom: 10 }}>Everything Tend did, newest first. Kept for audit.</p>
           <div className="list">{activity.map(([d, t, what, where], i) => <div className="lrow" key={i}><span className="desc" style={{ width: 84, flex: 'none' }}>{d} {t}</span><span className="t">{what}</span><span className="pill">{where}</span></div>)}</div>
         </div>
       )}

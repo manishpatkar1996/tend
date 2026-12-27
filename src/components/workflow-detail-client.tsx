@@ -51,7 +51,7 @@ export function PrefsPanel({ workflowId, own, skillPrefs }: { workflowId: string
       ))}
       {skillPrefs.map((x) => (
         <div className="memi" style={row} key={'s' + x.id}>
-          <div>{x.text}<small>For {x.skill}. {x.source}{x.learned ? '. Waiting for your OK' : ''}</small>{x.conflict && <small style={{ color: 'var(--amber)' }}>May conflict with “{x.conflict}” in your twin. This one wins here.</small>}</div>
+          <div>{x.text}<small>For {x.skill}. {x.source}{x.learned ? '. Waiting for your OK' : ''}</small>{x.conflict && <small style={{ color: 'var(--amber)' }}>May conflict with “{x.conflict}” in What Tend knows. This one wins here.</small>}</div>
           {x.learned
             ? <button className="btn pri" disabled={pending} onClick={() => start(() => confirmFact(x.id))} aria-label={`Confirm “${x.text}”`}>Confirm</button>
             : <button className="btn ghost" disabled={pending} onClick={() => start(() => forgetFact(x.id))} aria-label={`Delete “${x.text}”`}>Delete</button>}

@@ -85,7 +85,7 @@ export function mockMemoryModel(text: string, remembered: Remembered[]): Languag
   const r = /^\s*(?:please\s+)?remember(?:\s+that)?\s+(.{3,300}?)[.\s]*$/i.exec(text);
   if (r) {
     const fact = r[1].charAt(0).toUpperCase() + r[1].slice(1);
-    return mockToolModel([{ toolName: 'remember', input: { fact } }], `Saved. I\u2019ll remember that ${r[1]}. You can see it, or delete it, on Your twin.`);
+    return mockToolModel([{ toolName: 'remember', input: { fact } }], `Saved. I\u2019ll remember that ${r[1]}. You can see it, or delete it, in Access › What Tend knows.`);
   }
   if (/^\s*(?:please\s+)?forget\b/i.test(text)) {
     if (!remembered.length) return mockModel('I don\u2019t have anything saved about that, so there\u2019s nothing to forget.');

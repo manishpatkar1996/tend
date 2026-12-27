@@ -27,7 +27,7 @@ export function buildActivity(o: { runs: ActivityRun[]; nights: ActivityNight[];
     items.push({ day: r.day, at: r.startedAt.getTime(), row: [DAY_SHORT[r.day] ?? '', clock(r.startedAt), runActivity(r), 'Tend'] });
   }
   for (const n of o.nights) {
-    const what = n.suggestions ? `Overnight run: ${n.suggestions} suggestion${n.suggestions > 1 ? 's' : ''} for you in Things to improve` : 'Overnight run: nothing to change for you';
+    const what = n.suggestions ? `Learned from the day: ${n.suggestions} suggestion${n.suggestions > 1 ? 's' : ''} for you in What Tend learned` : 'Learned from the day: nothing to change for you';
     // A night belongs to the evening of the day it read; it sorts after that day's work.
     items.push({ day: n.day + 0.5, at: n.startedAt.getTime(), row: [DAY_SHORT[n.day] ?? '', 'Night', what, 'Tend'] });
   }
