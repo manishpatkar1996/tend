@@ -196,3 +196,10 @@
 - To turn on tracing: create a free Arize AX account, then in Vercel (Settings > Environment Variables, Production) add `ARIZE_SPACE_ID` and `ARIZE_API_KEY` from Arize's Settings > API keys, and redeploy. `/api/health` then shows `tracing: arize`.
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
 - The backlog is done. Add new items to BACKLOG.md, or pause the scheduled build task.
+
+## 2026-12-27: M8 design refresh (Vercel and Mem0 cues)
+- Tokens are now monochrome (black and white, neutral greys) with one violet accent kept for what Tend did; primary buttons are ink on paper.
+- Corners tightened (6, 8, 10 px); the content area sits on a 20 px dot grid; sidebar and section labels are mono, uppercase, in brackets.
+- New `src/components/dot-field.tsx`: a canvas dot matrix that waves in from the left, then a few violet points pulse. Used behind the Home header (dots weighted to the right, away from the text) and the sign-in page (weighted to the edges). Respects reduced motion.
+- Tested: typecheck, lint, 78 unit, 28 e2e. Fixed a phone overflow from the header's negative margin.
+- Next: M9 (reconciliation data).
