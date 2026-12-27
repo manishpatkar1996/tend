@@ -19,6 +19,6 @@ describe('tracing', () => {
   });
   it('sends the keys in the headers Arize reads, trimmed', () => {
     process.env.ARIZE_SPACE_ID = ' space \n'; process.env.ARIZE_API_KEY = 'key\n';
-    expect(arizeHeaders()).toEqual({ space_id: 'space', api_key: 'key', 'arize-space-id': 'space', 'arize-api-key': 'key' });
+    expect(arizeHeaders()).toEqual({ authorization: 'Bearer key', space_id: 'space', api_key: 'key', 'arize-space-id': 'space', 'arize-api-key': 'key', 'arize-interface': 'otel' });
   });
 });
