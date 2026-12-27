@@ -1,6 +1,7 @@
 import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, helpedBy, composerData } from '@/lib/queries';
 import { impact } from '@/lib/stats';
@@ -42,8 +43,10 @@ async function HomeView() {
   const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs') ?? null : null;
   return (
     <div className="scrollarea"><div className="wrap wide">
+      <header className="dothero"><DotField />
+      <p className="kicker">{DAYS[s.day]} · {s.persona.role}</p>
       <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
-      <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p>
+      <p className="sub">{DAYS[s.day]}. {needs ? `${needs} thing${needs > 1 ? 's' : ''} need${needs > 1 ? '' : 's'} you today` : 'Nothing needs you right now'}{ready ? `, ${ready} ready for review` : ''}.</p></header>
       {!s.onboarded && <section className="panel trustask" style={{ marginTop: 14 }}><h2>Set up Tend for your work</h2><p className="desc" style={{ margin: '6px 0 10px' }}>Four short steps: connect, check the work Tend found, the skills for each step, and how it works. About two minutes.</p><Link className="btn pri" href="/onboarding">Set up my workflows</Link></section>}
       <div className="homelay">
         <div className="homemain">

@@ -81,6 +81,8 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [x] Dark-first tokens with a true light theme (Light theme / Dark theme in the sidebar, kept in the browser)
 - [x] Geist Sans and Geist Mono (local package, no font requests); numbers in mono
 - [x] The ring component (share Tend did), on the workflow list
+- [x] Vercel-like refresh: monochrome with one violet accent, ink primary buttons, squarer corners, faint dot grid behind every page, bracketed mono labels
+- [x] Dot field that assembles on load behind the Home header and sign-in page (still when reduced motion is on)
 - [ ] Ring and mono numbers on the workflow page header and Home (with M10 and M11)
 
 ## M9: Reconciliation data, two personas
