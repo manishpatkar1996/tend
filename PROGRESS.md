@@ -133,6 +133,11 @@
 - Production check for PR #17: Vercel status on the merge commit was success; `/api/health` not opened this run (fetch permission timed out).
 - Tests: unit (`tests/unit/activity.test.ts`); the overnight story test checks Monday's and Tuesday's runs, Wednesday's re-run, a night and the Treasury ticket on the Activity tab.
 
+## 2026-12-27: live eval attempted; backlog otherwise done
+- Dispatched the "Live eval" action on main (run 52032433194). It stopped at once with "live-eval: set ANTHROPIC_API_KEY": the repository secret is still not set, so nothing was sent to the model and nothing was spent. M6's last item stays open.
+- Production check for PR #18: Vercel status on the merge commit was success. `/api/health` not opened: the fetch permission timed out and the shell's network allowlist refuses the host.
+- Every other backlog item is ticked. Until the secret is added, scheduled runs have nothing left to build.
+
 ## Next
 - M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Recording the video itself is for Manish (script in `docs/VIDEO.md`).
 
@@ -140,4 +145,6 @@
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
-- To run the live eval: add `ANTHROPIC_API_KEY` as a GitHub repository secret (Settings > Secrets and variables > Actions), then run the "Live eval" action.
+- To run the live eval: add `ANTHROPIC_API_KEY` as a GitHub repository secret (Settings > Secrets and variables > Actions), then run the "Live eval" action (or let the next scheduled run dispatch it; checked 27 Dec: still missing).
+- Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
+- The backlog is done apart from the live eval. Add new items to BACKLOG.md, or pause the scheduled build task.
