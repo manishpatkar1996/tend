@@ -18,7 +18,7 @@ export function RecentRuns({ runs }: { runs: RunRow[] }) {
         return (
           <div className={'runitem' + (isOpen ? ' open' : '')} key={r.id}>
             <button className="runhead" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}>
-              <span className={'dot ' + o[1]} /><span className="rt"><b>{r.title}</b><small>{r.when}{r.auto ? ', on its own' : ''}. {r.result}</small></span><span className="desc" style={{ fontSize: 12.5 }}>{o[0]}</span>
+              <span className={'dot ' + o[1]} /><span className="rt"><b>{r.title}</b><small>{[r.when + (r.auto ? ', on its own' : ''), r.result].filter((x) => x.trim()).join('. ')}</small></span><span className="desc" style={{ fontSize: 12.5 }}>{o[0]}</span>
             </button>
             {isOpen && (
               <div className="runbody">

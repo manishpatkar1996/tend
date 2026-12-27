@@ -845,7 +845,7 @@ h2{letter-spacing:-.02em}
 .chipbtn{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
 .chipbtn.on{border-color:var(--ink);background:var(--ink);color:var(--paper)}
 .lantern{border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--amber) 8%,var(--card)),var(--card) 40%);border-radius:10px;padding:14px 16px;font-size:13.5px;animation:lanin .4s ease-out}
-@media (min-width:1280px){.lantern{position:fixed;right:20px;top:20px;width:340px;max-height:calc(100dvh - 40px);overflow:auto;z-index:20;box-shadow:0 12px 40px rgba(0,0,0,.35)}}
+@media (min-width:1280px){.lantern{position:fixed;right:20px;top:76px;width:340px;max-height:calc(100dvh - 96px);overflow:auto;z-index:20;box-shadow:0 12px 40px rgba(0,0,0,.35)}}
 .lanh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .lanmark{width:12px;height:12px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px color-mix(in srgb,var(--amber) 25%,transparent),0 0 16px var(--amber)}
 .lantern h4{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;font-weight:500}
