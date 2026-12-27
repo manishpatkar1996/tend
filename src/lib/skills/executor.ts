@@ -91,11 +91,27 @@ export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; cont
     missing.length ? `# Not attached\n${missing.join(', ')}. Mark the checks that need these as couldnt or amber, and say so.` : '',
   ].filter(Boolean).join('\n');
   const live = o.live ?? (llmMode() === 'live' && !o.model);
-  const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: findingsFixture(doc, c.version) })));
-  const call = () => generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${o.skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: FindingsSchema }) });
+  const fixture = doc.fileData && !doc.checks.length ? uploadFixture(doc) : findingsFixture(doc, c.version);
+  const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: fixture })));
+  // An uploaded PDF goes along with its text: Claude reads the layout, and quotes come from the numbered lines.
+  const messages = doc.fileData
+    ? [{ role: 'user' as const, content: [{ type: 'text' as const, text: `${prompt}\n\nThe original PDF is attached. Quote from the numbered lines above, not from the PDF.` }, { type: 'file' as const, data: doc.fileData, mediaType: doc.mediaType ?? 'application/pdf', filename: doc.fileName }] }]
+    : [{ role: 'user' as const, content: prompt }];
+  const call = () => generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${o.skillId}` }, system: instructionsFor(c), messages, output: Output.object({ schema: FindingsSchema }) });
   // A malformed structured answer gets one more try before the step fails.
   const res = await call().catch((e) => { if (live) return call(); throw e; });
   return { findings: quoteCheck(res.output.findings, doc.lines), usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
+}
+
+/** Mock mode on an uploaded PDF: show what was read, and say the checks themselves need the live model. */
+export function uploadFixture(doc: Doc): Finding[] {
+  const pages = new Set(doc.lines.map((l) => l[1])).size;
+  const [n, , first] = doc.lines[0] ?? [1, '', ''];
+  return [
+    { check: 'read', name: 'Read the PDF', status: 'fine', note: `Read ${doc.lines.length} lines across ${pages} page${pages === 1 ? '' : 's'}`, line: n, quote: first.slice(0, 60) || null },
+    { check: 'po', name: 'Purchase order', status: doc.po ? 'fine' : 'amber', note: doc.po ? `The invoice quotes ${doc.po}` : 'No purchase order number on the invoice', line: null, quote: null },
+    { check: 'live', name: 'The other checks', status: 'couldnt', note: 'This demo is in mock mode, which reads uploaded PDFs but doesn\u2019t check them. With the live model, every check runs on them', line: null, quote: null },
+  ];
 }
 
 /** Run one skill step. `model` overrides the provider (tests). */

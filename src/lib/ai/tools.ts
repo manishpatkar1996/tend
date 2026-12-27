@@ -6,6 +6,8 @@ import { z } from 'zod';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { PAYMENTS } from '@/lib/skills/fixtures';
+import { anthropic } from '@ai-sdk/anthropic';
+import { memory, scrubForMemory } from '@/lib/ai/memory';
 
 export function readOnlyTools(db: Db, personaId: string) {
   return {
@@ -53,3 +55,58 @@ export function readOnlyTools(db: Db, personaId: string) {
     }),
   };
 }
+
+export type MemoryChange = { kind: 'saved' | 'forgot'; text: string };
+
+/** Memory on purpose: the person says "remember…" or "forget…". Backed by Mem0 (or the local stand-in); every change
+ *  is reported back so the chat can show it, and it shows on Your twin. Amounts and account numbers are removed first. */
+export function memoryTools(personaId: string, changes: MemoryChange[]) {
+  return {
+    remember: tool({
+      description: 'Save one lasting fact about how this person works, when they ask you to remember something. Write it as a short third-person sentence, e.g. "Dana at Brightline prefers a call before any bank change". Never include amounts or account numbers.',
+      inputSchema: z.object({ fact: z.string().min(3).max(300) }),
+      execute: async ({ fact }) => {
+        const text = scrubForMemory(fact).trim();
+        await memory().addFact(personaId, text);
+        changes.push({ kind: 'saved', text });
+        return { saved: text };
+      },
+    }),
+    recall: tool({
+      description: 'Find what you remember about this person that matches a topic. Returns each memory with its id (use the id with forget).',
+      inputSchema: z.object({ topic: z.string() }),
+      execute: async ({ topic }) => {
+        const found = await memory().search(personaId, topic, 8);
+        return found.length ? found.map((m) => ({ id: m.id, text: m.text })) : { result: `Nothing remembered about ${topic}` };
+      },
+    }),
+    forget: tool({
+      description: 'Delete memories when the person asks you to forget something. Pass the ids from recall or from "Remembered from earlier chats". Only delete what they asked about.',
+      inputSchema: z.object({ ids: z.array(z.string()).min(1).max(10) }),
+      execute: async ({ ids }) => {
+        const mine = new Map((await memory().list(personaId)).map((m) => [m.id, m.text]));
+        const removed: string[] = [];
+        for (const id of ids) {
+          const text = mine.get(id);
+          if (!text) continue; // not this person's memory
+          await memory().remove(id);
+          removed.push(text);
+          changes.push({ kind: 'forgot', text });
+        }
+        return removed.length ? { forgot: removed } : { result: 'None of those ids are memories of this person' };
+      },
+    }),
+  };
+}
+
+/** Anthropic's web search and web fetch, run on Anthropic's side. Live mode only (mock models can't search).
+ *  Web fetch only opens URLs that already appear in the conversation. */
+export function webTools() {
+  return {
+    webSearch: anthropic.tools.webSearch_20250305({ maxUses: 3 }),
+    webFetch: anthropic.tools.webFetch_20250910({ maxUses: 3, citations: { enabled: true }, maxContentTokens: 8000 }),
+  };
+}
+
+/** US list price for Anthropic web search: $10 per 1,000 searches. Web fetch has no extra charge. */
+export const WEB_SEARCH_COST = 0.01;

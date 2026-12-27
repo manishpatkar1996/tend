@@ -80,7 +80,7 @@ describe('memory', () => {
   });
 
   it('a Mem0 failure never breaks a reply', async () => {
-    const broken: MemoryStore = { kind: 'mem0', add: async () => { throw new Error('down'); }, search: async () => { throw new Error('down'); }, list: async () => [], remove: async () => {}, reset: async () => {} };
+    const broken: MemoryStore = { kind: 'mem0', add: async () => { throw new Error('down'); }, search: async () => { throw new Error('down'); }, addFact: async () => { throw new Error('down'); }, list: async () => [], remove: async () => {}, reset: async () => {} };
     setMemoryStore(broken);
     const id = await chat.startChat(db, 'sarah', 0, { text: 'What can you do?' });
     const m = await replyToChat(db, 'sarah', id);

@@ -56,11 +56,11 @@ export function TwinView({ memories, work, everywhere, rightNow, workflows, acce
             <div className="list mem">{rightNow.length ? rightNow.map((x) => <Row key={x.id} x={x} pending={pending} start={start} />) : empty('Nothing right now.')}</div></section>
           <section className="sec" aria-label="Remembered from your chats">
             <h2>Remembered from your chats</h2>
-            <p className="desc" style={{ margin: '-6px 0 10px' }}>{memories.mode === 'mem0' ? 'Picked up by Mem0 from what you say in chats and how you correct checks. Account numbers and amounts are removed before anything is sent.' : 'Kept on this server only (Mem0 isn\u2019t connected). Picked up from what you say in chats and how you correct checks.'}</p>
+            <p className="desc" style={{ margin: '-6px 0 10px' }}>{memories.mode === 'mem0' ? 'Picked up by Mem0 from what you say in chats and how you correct checks, or saved when you ask Tend to remember something. Account numbers and amounts are removed before anything is sent.' : 'Kept on this server only (Mem0 isn\u2019t connected). Picked up from what you say in chats and how you correct checks, or saved when you ask Tend to remember something.'}</p>
             <div className="list mem">{memories.failed ? empty('Couldn\u2019t reach Mem0 just now. Try again in a moment.') : memories.items.length ? memories.items.map((x) => (
               <div className="lrow" key={x.id}><span className="t">{x.text}<br /><small>{[memories.mode === 'mem0' ? 'Mem0' : 'This server', x.categories?.join(', '), x.createdAt ? new Date(x.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : null].filter(Boolean).join(' \u00b7 ')}</small></span>
                 <button className="btn ghost" disabled={pending} onClick={() => start(() => forgetMemory(x.id))} aria-label={`Delete memory \u201c${x.text}\u201d`}>Delete</button></div>
-            )) : empty('Nothing yet. Tell Tend something about how you work in a chat, like who approves what.')}</div>
+            )) : empty('Nothing yet. Tell Tend how you work in a chat, or say \u201cremember that\u2026\u201d.')}</div>
           </section>
           <section className="sec" aria-label="Preferences in your workflows"><h2>Preferences in your workflows</h2>
             <div className="list">{workflows.map((w) => (

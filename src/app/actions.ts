@@ -239,6 +239,22 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[] }
 /** Delete one memory from the person's twin (Mem0). */
 export async function forgetMemory(id: string) {
   const { memory } = await import('@/lib/ai/memory');
-  await memory().remove(id);
+  const personaId = await getPersonaId();
+  if ((await memory().list(personaId)).some((m) => m.id === id)) await memory().remove(id); // only this person's memories
   refresh();
+}
+
+/** Upload a PDF to check or ask about. Returns the new document for the composer, or a message to show. */
+export async function uploadDocument(form: FormData): Promise<{ doc: import('@/lib/documents/upload').UploadedDoc } | { error: string }> {
+  const { saveUpload, UploadError } = await import('@/lib/documents/upload');
+  const file = form.get('file');
+  if (!(file instanceof File)) return { error: 'Choose a PDF to upload.' };
+  const personaId = await getPersonaId();
+  try {
+    return { doc: await saveUpload(await getDb(), personaId, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }) };
+  } catch (e) {
+    if (e instanceof UploadError) return { error: e.message };
+    console.error('upload failed', e);
+    return { error: 'The upload didn\u2019t work. Try again in a moment.' };
+  }
 }

@@ -30,13 +30,16 @@ Browser (Next.js pages, React)
 
 | Call | Tools | What the code puts in the prompt | Output |
 |---|---|---|---|
-| Check a vendor invoice (skill step) | None | Invoice lines (numbered), the purchase order record, the vendor record, which inputs are missing, the 15 check ids | Structured: findings `{check, name, status, note, line, quote}` |
+| Check a vendor invoice (skill step) | None | Invoice lines (numbered), the purchase order record, the vendor record, which inputs are missing, the 15 check ids; for an uploaded PDF, the PDF itself too | Structured: findings `{check, name, status, note, line, quote}` |
 | Email the vendor (skill step) | None | The findings that aren't Fine (with the person's edits), the vendor | Structured: `{to, subject, body}` |
-| Chat reply (free text) | Read-only (`src/lib/ai/tools.ts`): `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`; up to 5 steps | The chat turned into text, plus the document lines | Plain text |
+| Chat reply (free text) | `src/lib/ai/tools.ts`. Read-only lookups: `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`. Memory: `remember`, `recall`, `forget` (Mem0). Web, live only: Anthropic `webSearch` (max 3) and `webFetch` (max 3, only links already in the chat). Up to 6 steps | The chat turned into text, plus the document lines (and the PDF, for an upload) | Plain text, plus web sources and memory changes shown under it |
+| Read an upload (live only) | None | The first 60 lines of an uploaded PDF | `{kind, vendor, po, vendorKind}` from Haiku; heuristics in mock mode |
 | Unknown "Only when" (live only) | None | The condition and the run state | `{run, why}` from Haiku, logged as `condition_model` |
 | Update the skill: draft the rule | None | The correction and a suggested wording | `{rule}` from Haiku |
 
-Skill steps get their records in the prompt (one call per step, comparable answers for replay). Chat gets tools because its questions are open-ended ("has Kestrel been paid?"). No tool can change anything; nothing can send, approve or pay.
+Skill steps get their records in the prompt (one call per step, comparable answers for replay), so they have no web access. Chat gets tools because its questions are open-ended ("has Kestrel been paid?", "is this vendor real?"). The only tools that change anything are `remember` and `forget`, which change the person's own memories; nothing can send, approve or pay. See `docs/TOOLS.md`.
+
+**Uploaded PDFs** (`src/lib/documents/upload.ts`): + > Upload a PDF (up to 4 MB, 20 pages, selectable text). The text is extracted with `unpdf` into numbered lines (`Page n`), so checks quote lines and the quote check still works; the file is kept (`documents.file_data`, base64) and sent to Claude with the text. Uploads belong to the person who uploaded them (`documents.persona_id`) and are offered in their composer only. Mock mode reads the PDF but returns placeholder findings.
 
 ## How context is built
 
@@ -58,8 +61,9 @@ The user message carries the document, the PO and vendor records and the missing
 - With `MEM0_API_KEY` set, the twin's long-term memory is Mem0's hosted platform (`mem0ai` SDK, `MemoryClient`). Without it (tests, CI, local) a small in-process store with the same interface stands in.
 - **Writes:** each answered chat turn (the person's words + Tend's answer, saved after the reply is shown with `after()`), and each accepted review that had edits or flags ("I changed Rates to red: ...", "I flagged Bank as ..."). Amounts and account numbers are removed first; names stay (the demo's people are made up). Mem0 is told to keep durable facts about how the person works, not one invoice's contents. Memories are filed under `user_id = tend-<persona>`, `agent_id = tend-twin`.
 - **Reads:** before a chat reply, the 5 memories most relevant to the question go into the assistant prompt ("Remembered from earlier chats"); before a skill step in a run, up to 4 about that vendor and skill go into the skill's instructions. Replays and the eval never use memories, so a skill change is judged on the skill alone.
-- **Control:** Your twin > What it knows lists the memories with Delete; Reset clears them. Memory never changes skills or workflows: those still go through Things to improve.
-- **Safety:** every Mem0 call has a 6 second limit and a fallback; a failure is logged (`memory_error`) and the reply carries on. Events: `memory_search` (found, ms, the memories used), `memory_add`.
+- **On purpose:** in chat, "remember that…" calls `remember`, which saves the sentence as written (Mem0 `infer: false`); "forget…" calls `recall`/`forget`, which only deletes that person's memories. A turn that used these tools isn't also sent for extraction, so a forgotten fact doesn't come back. The reply shows "Saved to memory" / "Deleted from memory".
+- **Control:** Your twin > What it knows lists the memories with Delete (checked against the person's own memories); Reset clears them. Memory never changes skills or workflows: those still go through Things to improve.
+- **Safety:** every Mem0 call has a 6 second limit and a fallback; a failure is logged (`memory_error`) and the reply carries on. Events: `memory_search` (found, ms, the memories used), `memory_add`, `memory_remember`, `memory_forget`. Chat replies log `searches` and web search cost ($10 per 1,000 searches).
 - `/api/health` shows `memory: mem0|local`; `/api/memory-check` (password gate) adds, finds, lists and deletes a test memory for a test user and reports each step.
 
 ## The runner (`src/lib/runner`)

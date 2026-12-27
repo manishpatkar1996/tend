@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Icon } from './icon';
+import { uploadDocument } from '@/app/actions';
 
 export type ComposerData = {
   workflows: { id: string; name: string; steps: string[] }[];
   skills: { id: string; name: string; description: string }[];
-  documents: { id: string; fileName: string; vendorKind: string | null; kind: string }[];
+  documents: { id: string; fileName: string; vendorKind: string | null; kind: string; uploaded?: boolean }[];
 };
 export type ComposerInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
 
@@ -17,6 +18,10 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const [wfId, setWf] = useState<string | null>(initial?.workflowId ?? null);
   const [menu, setMenu] = useState<null | 'plus' | 'skills' | 'wfs'>(null);
   const [pending, start] = useTransition();
+  const [uploads, setUploads] = useState<ComposerData['documents']>([]);
+  const [upMsg, setUpMsg] = useState<string | null>(null);
+  const [uploading, startUpload] = useTransition();
+  const fileInput = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -36,14 +41,26 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const focus = () => setTimeout(() => input.current?.focus(), 0);
   const pickSkill = (id: string) => { setSkill(id); setWf(null); clearAt(); setMenu(null); focus(); };
   const pickWf = (id: string) => { setWf(id); setSkill(null); clearAt(); setMenu(null); focus(); };
-  const ready = !!(t.trim() || file || skillId || wfId) && !pending;
+  const ready = !!(t.trim() || file || skillId || wfId) && !pending && !uploading;
   const go = () => {
     if (!ready) return;
     const payload = { text: t.trim(), documentId: file, skillId, workflowId: wfId };
     start(async () => { await onSend(payload); setT(''); setFile(null); setSkill(null); setWf(null); });
   };
   const hint = !file && !skillId && !wfId && /\b(invoice|bill|statement)/i.test(t);
-  const doc = data.documents.find((d) => d.id === file);
+  const docs = [...uploads.filter((u) => !data.documents.some((d) => d.id === u.id)), ...data.documents];
+  const doc = docs.find((d) => d.id === file);
+  const upload = (f: File | undefined) => {
+    if (!f) return;
+    setMenu(null); setUpMsg(null);
+    if (f.size > 4 * 1024 * 1024) return setUpMsg('That PDF is over 4 MB. Try a smaller file.');
+    const fd = new FormData(); fd.append('file', f);
+    startUpload(async () => {
+      const r = await uploadDocument(fd);
+      if ('error' in r) return setUpMsg(r.error);
+      setUploads((u) => [r.doc, ...u]); setFile(r.doc.id); focus();
+    });
+  };
   const wf = data.workflows.find((w) => w.id === wfId);
   const sk = data.skills.find((s) => s.id === skillId);
 
@@ -64,17 +81,21 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
             if (showAt) { if (atW.length) pickWf(atW[0].id); else pickSkill(atS[0].id); } else go();
           }
         }} />
+      {uploading && <p className="note" style={{ margin: '2px 6px 0' }}>Reading the PDF\u2026</p>}
+      {upMsg && <p className="note" role="alert" style={{ margin: '2px 6px 0' }}>{upMsg}</p>}
+      <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Vendor invoices. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the invoice with +.</p>}
       <div className="comprow">
         <button className="iconbtn" aria-label="Attach, run a workflow or add a skill" onClick={() => setMenu(menu ? null : 'plus')}><Icon name="plus" /></button>
         <button className="iconbtn" aria-label="Run a workflow or pick a skill" style={{ fontWeight: 600 }} onClick={() => setMenu(menu === 'skills' ? null : 'skills')}>@</button>
-        <span className="demo">Sample documents are made up</span>
+        <span className="demo">Sample documents are made up. Don’t upload real invoices</span>
         <button className="send" aria-label="Send" disabled={!ready} onClick={go}><Icon name="send" /></button>
       </div>
       {menu === 'plus' && (
         <div className="attachmenu">
           <div className="mh">Attach a file</div>
-          {data.documents.map((d) => <button key={d.id} onClick={() => { setFile(d.id); setMenu(null); }}><Icon name="file" /><span>{d.fileName}<small>{d.vendorKind ?? d.kind}</small></span></button>)}
+          <button onClick={() => fileInput.current?.click()}><Icon name="plus" /><span>Upload a PDF<small>An invoice or credit note, up to 4 MB</small></span></button>
+          {docs.map((d) => <button key={d.id} onClick={() => { setFile(d.id); setMenu(null); }}><Icon name="file" /><span>{d.fileName}<small>{d.uploaded ? 'Uploaded' : d.vendorKind ?? d.kind}</small></span></button>)}
           <div className="mh">Run a workflow</div>
           <button onClick={() => setMenu('wfs')}><Icon name="flow" /><span>Your workflows<small>{data.workflows.length} workflows, every step in one go</small></span></button>
           <div className="mh">Use one skill</div>

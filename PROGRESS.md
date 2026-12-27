@@ -174,6 +174,12 @@
 - `/api/memory-check` to verify Mem0 on production (this workspace can't reach api.mem0.ai).
 - Manish set `MEM0_API_KEY` in Vercel on 27 Dec.
 
+## 2026-12-27: Web search and fetch, memory tools, PDF uploads (built with Manish)
+- Chat replies get Anthropic's web search and web fetch in live mode (max 3 each per reply; fetch only opens links already in the chat). Sources show under the answer; searches are counted in the reply's cost. Skill steps stay without tools.
+- `remember`, `recall`, `forget` tools on Mem0: "remember that…" saves the sentence as written; "forget…" deletes only the person's own memories. Turns that use them aren't also sent for extraction. Mock mode handles both, so the e2e test covers them. Fixed: Delete on Your twin now checks the memory is the person's own.
+- PDF uploads (`src/lib/documents/upload.ts`, migration 0003): text extracted with `unpdf` into numbered lines, the PDF kept and sent to Claude with them. Haiku reads vendor, kind and PO (heuristics in mock). The inputs check says when the PO isn't in Coupa or the vendor is new. Mock mode returns placeholder findings.
+- Not checked live from this workspace (no key): web search/fetch calls and a live check on an uploaded PDF. Try both on production.
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 

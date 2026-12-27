@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { and, asc, eq } from 'drizzle-orm';
 import { getSession } from '@/lib/session';
-import { composerData } from '@/lib/queries';
+import { docMeta, composerData } from '@/lib/queries';
 import * as t from '@/db/schema';
 import { ChatView, type ChatMsg, type DocInfo, type SkillInfo } from '@/components/chat-client';
 
@@ -28,7 +28,7 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const [rows, skills, docs, wfs, chats, data] = await Promise.all([
     s.db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, id)).orderBy(asc(t.chatMessages.id)),
     s.db.select().from(t.skills),
-    s.db.select().from(t.documents),
+    s.db.select(docMeta).from(t.documents),
     s.db.select().from(t.workflows),
     s.db.select().from(t.chats).where(eq(t.chats.personaId, s.personaId)),
     composerData(s.db, s.personaId, s.toolkit),

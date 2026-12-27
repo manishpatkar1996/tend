@@ -70,16 +70,20 @@ async function beginDocument(db: Db, personaId: string, day: number, chatId: str
   const coupa = !!twin?.access?.coupa;
   const po = (d.po ?? '').split(',')[0];
   const has = (name: string) => !!st.inputs?.[name];
+  // An uploaded invoice's PO may not be in Coupa, and its vendor may be new.
+  const uploaded = !!d.personaId;
+  const poFound = !uploaded || (!!po && (await db.select().from(t.purchaseOrders).where(eq(t.purchaseOrders.id, po))).length > 0);
+  const vendorFound = !uploaded || (await db.select().from(t.vendors)).some((v) => d.who.toLowerCase().startsWith(v.name.toLowerCase().split(' ')[0]));
   const rows: [string, string, boolean, string][] = [
     ['The invoice', 'PDF', has('The invoice'), d.fileName],
-    ['Purchase order', 'Coupa record', has('Purchase order'), coupa ? `Found ${po} in Coupa` : 'Coupa isn\u2019t connected, so I\u2019ll ask you'],
-    ['Timesheet or callout log', 'PDF or Excel', has('Timesheet or delivery note'), has('Timesheet or delivery note') ? 'Approved November timesheet' : 'Mentioned on the invoice but not attached'],
-    ['Vendor record', 'Vendor list', has('Vendor record'), 'Found, bank details on file'],
+    ['Purchase order', 'Coupa record', has('Purchase order') && poFound, !coupa ? 'Coupa isn\u2019t connected, so I\u2019ll ask you' : poFound ? `Found ${po} in Coupa` : po ? `${po} isn\u2019t in Coupa, so I\u2019ll ask you` : 'No PO number on the invoice, so I\u2019ll ask you'],
+    ['Timesheet or callout log', 'PDF or Excel', has('Timesheet or delivery note'), uploaded ? 'Only needed if the invoice bills hours' : has('Timesheet or delivery note') ? 'Approved November timesheet' : 'Mentioned on the invoice but not attached'],
+    ['Vendor record', 'Vendor list', has('Vendor record') && vendorFound, vendorFound ? 'Found, bank details on file' : `${d.who} isn\u2019t in the vendor list: treat it as a new vendor`],
   ];
   const note = st.missingOptional?.length ? 'The callout log is optional for this workflow, so I\u2019ll carry on and mark the hours I can\u2019t check. You can make it required in the workflow\u2019s inputs.' : 'Everything required is here.';
   await add(db, chatId, personaId, 'inputs', { rows, note });
   const facts = await db.select().from(t.twinFacts).where(eq(t.twinFacts.personaId, personaId));
-  await add(db, chatId, personaId, 'form', { docId: documentId, known: facts.some((f) => /billed to/i.test(f.text)), entity: ENTITY, po: d.po, vendorKind: d.vendorKind, coupa, done: false });
+  await add(db, chatId, personaId, 'form', { docId: documentId, known: facts.some((f) => /billed to/i.test(f.text)), entity: ENTITY, po: d.po, vendorKind: d.vendorKind, coupa: coupa && poFound, done: false });
 }
 
 async function canned(db: Db, personaId: string, chatId: string, key: string) {

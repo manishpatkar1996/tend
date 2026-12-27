@@ -65,6 +65,10 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 
 ## M7: Observability and tools (added 27 Dec with Manish)
 - [x] Arize AX tracing behind `ARIZE_SPACE_ID` / `ARIZE_API_KEY`; `functionId` per model call; `tracing` on /api/health
+- [x] Mem0 long-term memory for the twin
+- [x] Chat tools: web search and web fetch (live), remember / recall / forget
+- [x] PDF uploads: + > Upload a PDF, checks and replies read it
+- [ ] Actions that need approval (Treasury ticket, Outlook draft), after a consent framework (Manish to define)
 - [ ] Pivot to reconciliation (cash breaks), one skill per piece of work, renames, onboarding pass (waiting on Manish's answers)
 - [ ] Reference data for the invoice check, then re-run the live eval
 

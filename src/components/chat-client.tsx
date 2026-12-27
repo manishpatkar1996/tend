@@ -9,6 +9,8 @@ import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
 import { money } from '@/lib/format';
 
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
@@ -113,7 +115,14 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         {p.text && <span>{p.text}</span>}
       </div>;
     }
-    case 'assistant': return <div className="a">{p.text}</div>;
+    case 'assistant': {
+      const sources = p.sources as { url: string; title: string }[] | undefined;
+      const mem = p.memory as { kind: 'saved' | 'forgot'; text: string }[] | undefined;
+      return <div className="a"><div style={{ whiteSpace: 'pre-wrap' }}>{p.text as string}</div>
+        {mem?.length ? <div className="ui memchg">{mem.map((c, i) => <p key={i}><Icon name="mem" /> {c.kind === 'saved' ? 'Saved to memory' : 'Deleted from memory'}: {c.text}</p>)}<Link href="/twin">See what Tend remembers</Link></div> : null}
+        {sources?.length ? <div className="ui srcs"><b>Sources from the web</b>{sources.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.title}<small>{hostOf(x.url)}</small></a>)}</div> : null}
+      </div>;
+    }
     case 'note': return <p className="note">{p.text}</p>;
     case 'steps': return <div className="steps">{(p.items as string[]).map((t, i) => <div key={i}><Icon name="check" /> {t.startsWith('Using ') ? <span className="skillchip"><Icon name="leaf" /> {t.replace('Using ', '')}</span> : t}</div>)}</div>;
     case 'wfstart': {
@@ -133,8 +142,8 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       return <div className="a"><p>{done ? 'Thanks. Checking it now.' : 'Two quick questions before I check it:'}</p>
         <div className="formcard" style={{ marginTop: 10 }}>
           {!p.known ? <label>Which of our entities is billed?<select disabled={done} defaultValue={p.entity}><option>{p.entity}</option><option>Ashby Lane Capital (UK) LLP</option></select></label> : <p className="note">Billed entity from your twin: {p.entity}</p>}
-          <label>{p.coupa ? 'Purchase order, found in Coupa' : 'Which purchase order? Coupa isn\u2019t connected'}<select disabled={done}><option>{p.po}</option><option>Another PO</option></select></label>
-          <label>Vendor type<select disabled={done}><option>{p.vendorKind}</option><option>Other</option></select></label>
+          <label>{p.coupa ? 'Purchase order, found in Coupa' : 'Which purchase order?'}<select disabled={done}><option>{p.po ?? 'No PO on the invoice'}</option><option>Another PO</option></select></label>
+          <label>Vendor type<select disabled={done}><option>{p.vendorKind ?? 'Not sure'}</option><option>Other</option></select></label>
           {!done && <div><button className="btn pri" disabled={pending} onClick={() => run(() => act.submitFormAction(ctx.chatId, m.id))}>{pending ? 'Checking\u2026' : 'Check the invoice'}</button></div>}
         </div></div>;
     }
