@@ -138,6 +138,13 @@
 - Production check for PR #18: Vercel status on the merge commit was success. `/api/health` not opened: the fetch permission timed out and the shell's network allowlist refuses the host.
 - Every other backlog item is ticked. Until the secret is added, scheduled runs have nothing left to build.
 
+## 2026-12-27: live eval recorded. M6 done.
+- Manish added the `ANTHROPIC_API_KEY` repository secret; the "Live eval" action ran on main (run 52057920675). Results in `docs/eval/live-eval-2026-12-27.md`.
+- 17 of 44 checks match (39%), 0 quote failures, $0.17 for six invoices, about 15 s each.
+- Most misses are "couldnt" because the check prompt lacks reference data: vendor records for three golden vendors, past invoices or payments (duplicate check), the company's entities, contract rates and standard terms. Production chat uses the same prompt, so live checks will say "couldn't check" on these too.
+- Real differences in judgment: new bank details come back red, not amber; Halyard's PO, tax and extra charges come back amber, not fine.
+- Possible follow-up (not in the backlog): give the check the reference data (vendor records for every vendor, past invoices from the payments fixture, entities, contract rates, standard terms), then re-run the eval.
+
 ## Next
 - M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Recording the video itself is for Manish (script in `docs/VIDEO.md`).
 
@@ -145,6 +152,5 @@
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
-- To run the live eval: add `ANTHROPIC_API_KEY` as a GitHub repository secret (Settings > Secrets and variables > Actions), then run the "Live eval" action (or let the next scheduled run dispatch it; checked 27 Dec: still missing).
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
-- The backlog is done apart from the live eval. Add new items to BACKLOG.md, or pause the scheduled build task.
+- The backlog is done. Add new items to BACKLOG.md, or pause the scheduled build task.
