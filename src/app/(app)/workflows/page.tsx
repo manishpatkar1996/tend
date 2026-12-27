@@ -34,6 +34,8 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
       sub: (w.perLabel || (w.perWeek ? `About ${w.perWeek} a week` : '')) + (apps.length ? ', from ' + apps.join(' and ') : ''),
       health: health(w.outcomes),
       coverage: `${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}`,
+      done: c[0],
+      total: c[1],
       steps: w.steps.map((st) => {
         const sk = st.skillId ? byId[st.skillId] : null;
         const [label, cls] = sk ? status(sk.id) : ['', ''];

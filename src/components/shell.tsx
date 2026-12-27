@@ -4,6 +4,7 @@ import { recentChats } from '@/lib/queries';
 import { Icon } from './icon';
 import { PersonaSwitch, ResetButton, SideFrame } from './shell-client';
 import { RunOvernight } from './improve-client';
+import { ThemeToggle } from './theme-toggle';
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const s = await getSession();
@@ -23,6 +24,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <div className="story">
           <div className="row"><span>Demo day: <b>{DAYS[s.day]}</b></span><ResetButton /></div>
           <RunOvernight day={s.day} />
+          <div className="row" style={{ marginTop: 6 }}><ThemeToggle /></div>
         </div>
       </div>
     </>

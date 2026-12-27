@@ -180,7 +180,13 @@
 - PDF uploads (`src/lib/documents/upload.ts`, migration 0003): text extracted with `unpdf` into numbered lines, the PDF kept and sent to Claude with them. Haiku reads vendor, kind and PO (heuristics in mock). The inputs check says when the PO isn't in Coupa or the vendor is new. Mock mode returns placeholder findings.
 - Not checked live from this workspace (no key): web search/fetch calls and a live check on an uploaded PDF. Try both on production.
 
+## 2026-12-27: v2 spec and M8 visual system (built with Manish)
+- Wrote the v2 spec with Manish over several iterations: docs/SPEC-V2.md (also the "V2 spec" tab of the spec doc). Milestones M8 to M15 in BACKLOG.md.
+- M8: dark-first theme (tokens in tend.css are light-dark(light, dark); html defaults to data-theme=dark; Light theme / Dark theme toggle in the sidebar, saved in localStorage and applied before paint). Geist Sans and Mono from the geist package (no Google Fonts requests). Numbers in mono. The Ring component (class tendring: Tailwind already has a ring utility) on the workflow list.
+
 ## Next
+- M9: reconciliation data. This is the big one: the seed, fixtures and the e2e story all change. The prototype is the source of story data today; for v2 the seed can be written directly in src/db (note it in CLAUDE.md when done).
+
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 
 ## Production

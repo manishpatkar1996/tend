@@ -69,6 +69,51 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] Chat tools: web search and web fetch (live), remember / recall / forget
 - [x] PDF uploads: + > Upload a PDF, checks and replies read it
 - [ ] Actions that need approval (Treasury ticket, Outlook draft), after a consent framework (Manish to define)
-- [ ] Pivot to reconciliation (cash breaks), one skill per piece of work, renames, onboarding pass (waiting on Manish's answers)
-- [ ] Reference data for the invoice check, then re-run the live eval
+- [x] Pivot to reconciliation (cash breaks), one skill per piece of work, renames, onboarding pass: decided 27 Dec, now M9 to M15 below
+- [ ] Reference data for the invoice check, then re-run the live eval (superseded by the reconciliation data in M9)
 
+
+# v2 (spec: docs/SPEC-V2.md, also the "V2 spec" tab of the spec doc)
+
+Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home is for adoption; Today with actions in place; the adoption engine (Next lesson); Lantern (the Guide); feedback on every run; the work cloud; a workflow is one skill with one checkpoint at the end; the flow spine; Prepare ahead; Next day in the demo bar instead of Run overnight; two personas (Sarah, Alex); the percentile is private. Teams come later.
+
+## M8: Visual system, dark first
+- [x] Dark-first tokens with a true light theme (Light theme / Dark theme in the sidebar, kept in the browser)
+- [x] Geist Sans and Geist Mono (local package, no font requests); numbers in mono
+- [x] The ring component (share Tend did), on the workflow list
+- [ ] Ring and mono numbers on the workflow page header and Home (with M10 and M11)
+
+## M9: Reconciliation data, two personas
+- [ ] New seed for Sarah, reconciliation analyst for Fund A: 8 pieces of work (daily cash breaks, position breaks, desk questions, aged breaks review, broker commissions, month-end cash tie-out, corporate action breaks, spotted settlement instruction changes); statements and breaks as documents; one skill per workflow; saved answers; past runs
+- [ ] Mock fixtures: match and explain cash breaks, the FX fee wrongly called timing, the SSI change, the missing EUR statement
+- [ ] Remove Mike (his runs become team data for Alex); Alex's team data for Operations
+- [ ] e2e story rewritten for the reconciliation story (spec section 15)
+
+## M10: IA and Home
+- [ ] Sidebar: Home, Workflows, Access; Your twin becomes Access (Connections, Permissions, What Tend knows, Activity)
+- [ ] Next day in the demo bar replaces Run overnight; learning shows in What Tend learned and inside workflows
+- [ ] Home: digest; Today with in-place actions (review in a side sheet, run, copy draft, chase, snooze); Next lesson card; What Tend learned; Your progress (minutes with Tend, workflows in use, fixes taught, private percentile)
+- [ ] The work cloud (size effort, segments steps, rhythm, fill share, outline skill status, distance similarity) with Lanes and Week views; first-week layout (map first) and everyday layout (Today first)
+- [ ] Alex's Home at team scope
+
+## M11: Workflow page
+- [ ] Flow spine on the left; right pane tabs Overview, Runs, Improve, Settings, and step details
+- [ ] One skill per workflow; one checkpoint at the end; autonomy path in the header
+- [ ] Editable input rules (stored per workflow, checked before the skill), suggested rules from runs
+- [ ] Accepted improvements land in the spine, marked New for 7 days; Undo
+- [ ] Prepare ahead setting; run timeline
+
+## M12: Feedback and Lantern
+- [ ] Feedback bar on every run Sarah touched (Yes, Partly, No, reasons), stored with the trace, labelled by cause
+- [ ] Lantern panel: triggers in code, cached Haiku diagnosis (mock in tests), what happened, what to do, why, learn more, Ask about this run
+- [ ] Closing the loop: the person who flagged is told when the fix ships
+
+## M13: Creating a workflow
+- [ ] Spotted work to draft; upload an SOP to draft; try on past examples; turn on
+
+## M14: Onboarding story
+- [ ] Screens 0 to 5 with the reveal animation
+
+## M15: Adoption engine
+- [ ] Lessons (five kinds, first eight), levels, lessons done as a metric; Prepare ahead as lesson 7
+- [ ] Alex: lessons by step, where people get stuck, team adoption numbers

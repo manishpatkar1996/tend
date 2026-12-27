@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { dismissSuggestedWorkflow } from '@/app/actions';
 import type { Health } from '@/lib/stats';
 import { Icon } from './icon';
+import { Ring } from './ring';
 
 export type WfStepData = { name: string; kind: string; skillId: string | null; cls: string; note: string };
-export type WfCardData = { id: string; name: string; isNew: boolean; sub: string; health: Health; coverage: string; steps: WfStepData[] };
+export type WfCardData = { id: string; name: string; isNew: boolean; sub: string; health: Health; coverage: string; done: number; total: number; steps: WfStepData[] };
 export type SkillRowData = { id: string; name: string; description: string; team: string; clearedFor: string; isNew: boolean; approval: boolean; uses: number; accept: number; trend: string; learned: number; myRuns: number };
 export type SuggestedWfData = { id: string; name: string; ev: string; steps: string[] };
 
@@ -24,7 +25,7 @@ export function WfCard({ w }: { w: WfCardData }) {
         </div>
         <div className="wfmeta">
           <span className={'health ' + w.health.cls}>{w.health.label}</span>
-          <span className="desc" style={{ fontSize: 12.5 }}>{w.coverage}</span>
+          <span className="desc" style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Ring done={w.done} total={w.total} size={18} />{w.coverage}</span>
         </div>
         <Link className="btn" href={`/workflows/${w.id}`} aria-label={`Open ${w.name}`}>Open</Link>
         <Link className="btn ghost" href={`/chat?workflow=${w.id}`} aria-label={`Run ${w.name}`}>Run</Link>
