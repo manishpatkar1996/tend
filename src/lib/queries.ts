@@ -1,4 +1,4 @@
-import { and, eq, desc, lte, gte, asc, ne } from 'drizzle-orm';
+import { and, eq, desc, lte, gte, asc, ne, getTableColumns } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import type { Week } from './stats';
@@ -88,16 +88,20 @@ export async function workflowDetail(db: Db, id: string, personaId: string, day:
   return { w, steps, skills: Object.fromEntries(skillRows.map((s) => [s.id, s])), runs, prefs, facts, props };
 }
 
+/** Every document column except the uploaded file itself, for lists that don't need the bytes. */
+export const docMeta = Object.fromEntries(Object.entries(getTableColumns(t.documents)).filter(([k]) => k !== 'fileData')) as Omit<ReturnType<typeof getTableColumns<typeof t.documents>>, 'fileData'>;
+
 /** What the composer offers: the person's workflows (first), their skills, and the sample documents. */
 export async function composerData(db: Db, personaId: string, toolkit: string[]) {
   let ws = await workflowsWithSteps(db, personaId);
   if (!ws.length) ws = (await workflowsWithSteps(db)).filter((w) => w.ownerId === 'sarah').slice(0, 2);
   const skills = (await db.select().from(t.skills)).filter((s) => toolkit.includes(s.id));
-  const docs = await db.select().from(t.documents).orderBy(asc(t.documents.id));
+  const docs = await db.select(docMeta).from(t.documents).orderBy(asc(t.documents.id));
   const order = ['larkspur', 'corvane', 'license'];
+  const uploads = docs.filter((d) => d.personaId === personaId).reverse().slice(0, 5);
   return {
     workflows: ws.map((w) => ({ id: w.id, name: w.name, steps: w.steps.filter((s) => s.kind === 'skill').map((s) => s.name) })),
     skills: toolkit.map((id) => skills.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ id: s.id, name: s.name, description: s.description })),
-    documents: docs.filter((d) => order.includes(d.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind })),
+    documents: [...uploads, ...docs.filter((d) => order.includes(d.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))].map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind, uploaded: !!d.personaId })),
   };
 }

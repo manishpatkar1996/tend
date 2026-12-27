@@ -4,8 +4,9 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { generateText, stepCountIs, type LanguageModel, type ModelMessage } from 'ai';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
-import { costOf, llmMode, liveModel, mockModel } from '@/lib/ai/models';
-import { readOnlyTools } from '@/lib/ai/tools';
+import { docMeta } from '@/lib/queries';
+import { costOf, llmMode, liveModel, mockModel, mockToolModel } from '@/lib/ai/models';
+import { memoryTools, readOnlyTools, webTools, WEB_SEARCH_COST, type MemoryChange } from '@/lib/ai/tools';
 import { memory, safely, type Remembered } from '@/lib/ai/memory';
 import { assistantSystem } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
@@ -46,7 +47,7 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>):
 /** The chat as model messages: the person's words as user turns, everything Tend showed as assistant turns. */
 export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMessage[]> {
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id));
-  const docs = new Map((await db.select().from(t.documents)).map((d) => [d.id, d]));
+  const docs = new Map((await db.select(docMeta).from(t.documents)).map((d) => [d.id, d]));
   const out: ModelMessage[] = [];
   const push = (role: 'user' | 'assistant', text: string) => {
     const last = out[out.length - 1];
@@ -79,8 +80,22 @@ function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; h
   return 'I can explain the checks, summarise where this stands, or tell you which workflow fits. To run work, type @ for a workflow or skill, or press + to attach a document.';
 }
 
+/** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */
+export function mockMemoryModel(text: string, remembered: Remembered[]): LanguageModel | null {
+  const r = /^\s*(?:please\s+)?remember(?:\s+that)?\s+(.{3,300}?)[.\s]*$/i.exec(text);
+  if (r) {
+    const fact = r[1].charAt(0).toUpperCase() + r[1].slice(1);
+    return mockToolModel([{ toolName: 'remember', input: { fact } }], `Saved. I\u2019ll remember that ${r[1]}. You can see it, or delete it, on Your twin.`);
+  }
+  if (/^\s*(?:please\s+)?forget\b/i.test(text)) {
+    if (!remembered.length) return mockModel('I don\u2019t have anything saved about that, so there\u2019s nothing to forget.');
+    return mockToolModel([{ toolName: 'forget', input: { ids: [remembered[0].id] } }], `Done. I\u2019ve forgotten that ${remembered[0].text.charAt(0).toLowerCase() + remembered[0].text.slice(1)}`);
+  }
+  return null;
+}
+
 /** Answer the person's last message, if it's still waiting for a reply. Safe to call twice: only one call answers. */
-export async function replyToChat(db: Db, personaId: string, chatId: string, o: { model?: LanguageModel; defer?: (f: () => Promise<unknown>) => void } = {}) {
+export async function replyToChat(db: Db, personaId: string, chatId: string, o: { model?: LanguageModel; web?: boolean; defer?: (f: () => Promise<unknown>) => void } = {}) {
   const claimed = await db.update(t.chatMessages)
     .set({ payload: sql`${t.chatMessages.payload} - 'awaitingReply'` })
     .where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.personaId, personaId), sql`${t.chatMessages.payload} ->> 'awaitingReply' = 'true'`))
@@ -94,31 +109,48 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), eq(t.twinFacts.status, 'ok')))).filter((f) => f.section !== 'skill').map((f) => f.text);
   const cd = await composerData(db, personaId, twin?.toolkit ?? []);
   const asked0 = String((asked.payload as { text?: string }).text ?? '');
+  const live = llmMode() === 'live' && !o.model;
+  const web = o.web ?? live;
   const logErr = (msg: string) => db.insert(t.events).values({ type: 'memory_error', data: { personaId, chatId, msg } });
   const t0 = Date.now();
   const remembered: Remembered[] = await safely('search', () => memory().search(personaId, asked0, 5), [], logErr);
   await db.insert(t.events).values({ type: 'memory_search', data: { personaId, chatId, store: memory().kind, found: remembered.length, ms: Date.now() - t0, memories: remembered.map((m) => m.text) } });
-  const system = assistantSystem({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, today: DAYS[state?.day ?? 0], remembered: remembered.map((m) => m.text) });
+  const system = assistantSystem({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, today: DAYS[state?.day ?? 0], remembered: remembered.map((m) => ({ id: m.id, text: m.text })), web });
   const messages = await chatMessagesFor(db, chatId);
   if (chat?.documentId) {
     const [d] = await db.select().from(t.documents).where(eq(t.documents.id, chat.documentId));
-    if (d) messages.unshift({ role: 'user', content: `(The document in this chat, ${d.fileName}:)\n${d.lines.map(([n, h, x]) => `Line ${n}. ${h}: ${x}`).join('\n')}` }, { role: 'assistant', content: 'Noted.' });
+    if (d) {
+      const text = `(The document in this chat, ${d.fileName}:)\n${d.lines.map(([n, h, x]) => `Line ${n}. ${h}: ${x}`).join('\n')}`;
+      // An uploaded PDF goes to the model too, so it can read the layout; line numbers refer to the text above.
+      messages.unshift({ role: 'user', content: d.fileData ? [{ type: 'text', text }, { type: 'file', data: d.fileData, mediaType: d.mediaType ?? 'application/pdf', filename: d.fileName }] : text }, { role: 'assistant', content: 'Noted.' });
+    }
   }
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
   const text = String((asked.payload as { text?: string }).text ?? '');
-  const model = o.model ?? (llmMode() === 'live' ? liveModel('skill') : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
+  const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered) ?? mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
   let answer: string;
+  const changes: MemoryChange[] = [];
+  let sources: { url: string; title: string }[] = [];
+  let toolsUsed: string[] = [];
   try {
-    const res = await generateText({ model, telemetry: { isEnabled: true, functionId: 'chat-reply' }, system, messages, maxOutputTokens: 800, tools: readOnlyTools(db, personaId), stopWhen: stepCountIs(5) });
+    const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
+    const res = await generateText({ model, telemetry: { isEnabled: true, functionId: 'chat-reply' }, system, messages, maxOutputTokens: 1200, tools, stopWhen: stepCountIs(6) });
     answer = res.text.trim() || 'I don\u2019t have an answer for that.';
     const usage = res.totalUsage ?? res.usage;
-    const toolsUsed = res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName));
-    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, cost: costOf('skill', usage), tools: toolsUsed } });
+    toolsUsed = res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName));
+    const seen = new Set<string>();
+    sources = res.sources.flatMap((x) => (x.sourceType === 'url' && !seen.has(x.url) && seen.add(x.url) ? [{ url: x.url, title: x.title ?? new URL(x.url).hostname }] : [])).slice(0, 6);
+    const searches = toolsUsed.filter((n) => n === 'webSearch').length;
+    const cost = (costOf('skill', usage) ?? 0) + searches * WEB_SEARCH_COST;
+    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, cost, tools: toolsUsed, searches, sources: sources.length } });
+    for (const c of changes) await db.insert(t.events).values({ type: c.kind === 'saved' ? 'memory_remember' : 'memory_forget', data: { personaId, chatId, store: memory().kind, text: c.text } });
   } catch (e) {
     answer = `I couldn\u2019t answer that: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`;
   }
-  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: answer, remembered: remembered.map((r) => r.text) } }).returning();
+  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: answer, remembered: remembered.map((r) => r.text), ...(sources.length ? { sources } : {}), ...(changes.length ? { memory: changes } : {}) } }).returning();
+  // A turn that saved or deleted memories on purpose isn't also sent for extraction: "forget X" must not bring X back.
+  if (toolsUsed.some((n) => n === 'remember' || n === 'forget' || n === 'recall')) return m;
   // Save the turn to memory after the answer is shown (Mem0 extracts what's worth keeping).
   const save = async () => {
     await safely('add', () => memory().add(personaId, [{ role: 'user', content: asked0 }, { role: 'assistant', content: answer }], { chatId, kind: 'chat' }), undefined, logErr);

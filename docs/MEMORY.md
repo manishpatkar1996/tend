@@ -24,7 +24,8 @@ Overnight, signals (6) become suggestions; accepted ones land in preferences (4)
 | `add(messages, { userId, agentId, metadata, customInstructions })` | After a chat answer is shown (`after()`), and when a review with edits or flags is accepted | Amounts and account numbers removed first. Mem0 is asked to keep lasting facts about how the person works, not one invoice. Extraction happens in the background, so a memory can take a few seconds to be findable. |
 | `search(query, { filters: { user_id }, topK })` | Before a chat reply (question as query) and a skill step in a run (vendor + skill name) | Results go into the prompt under "Remembered from earlier chats", separate from twin facts. |
 | `getAll({ filters: { user_id } })` | Your twin > What it knows | Listed with Delete. |
-| `delete(id)`, `deleteAll({ userId })` | Delete, and Reset (all three personas) | |
+| `add([fact], { infer: false })` | The person says "remember that…" (the `remember` tool) | Saved as written, no extraction. The turn isn't also sent to `add`. |
+| `delete(id)`, `deleteAll({ userId })` | Delete on Your twin, the `forget` tool, and Reset (all three personas) | Only the person's own memory ids are deleted. |
 
 Every call has a 6 second limit and falls back to "nothing remembered"; failures are logged as `memory_error`. Events `memory_search` (found, ms, the memories used) and `memory_add` show what happened. Without `MEM0_API_KEY`, a local in-process store with the same interface stands in (tests, CI, local).
 

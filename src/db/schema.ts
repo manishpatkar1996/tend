@@ -128,6 +128,10 @@ export const documents = pgTable('documents', {
   lines: jsonb('lines').$type<[number, string, string][]>().notNull(),
   checks: jsonb('checks').$type<[string, string, string, number | null, string, string | null][]>().notNull().default([]),
   couldnt: jsonb('couldnt').$type<string[]>().notNull().default([]),
+  // Uploaded PDFs: whose upload it is (null for the sample documents), the file as base64, and its media type.
+  personaId: text('persona_id'),
+  fileData: text('file_data'),
+  mediaType: text('media_type'),
 });
 
 export const tasks = pgTable('tasks', {

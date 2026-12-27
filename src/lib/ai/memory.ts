@@ -13,6 +13,8 @@ export type Turn = { role: 'user' | 'assistant'; content: string };
 export interface MemoryStore {
   kind: 'mem0' | 'local';
   add(personaId: string, turns: Turn[], metadata?: Record<string, unknown>): Promise<void>;
+  /** Save one fact as written, when the person asks Tend to remember it (no extraction). */
+  addFact(personaId: string, fact: string): Promise<void>;
   search(personaId: string, query: string, topK?: number): Promise<Remembered[]>;
   list(personaId: string): Promise<Remembered[]>;
   remove(id: string): Promise<void>;
@@ -48,6 +50,9 @@ class Mem0Store implements MemoryStore {
     if (!messages.length) return;
     await this.client.add(messages, { userId: memoryUserId(personaId), agentId: AGENT, metadata: { app: 'tend', ...metadata }, customInstructions: INSTRUCTIONS });
   }
+  async addFact(personaId: string, fact: string) {
+    await this.client.add([{ role: 'user', content: scrubForMemory(fact).slice(0, 500) }], { userId: memoryUserId(personaId), agentId: AGENT, metadata: { app: 'tend', kind: 'remember' }, infer: false });
+  }
   async search(personaId: string, query: string, topK = 5) {
     const r = await this.client.search(query, { filters: { user_id: memoryUserId(personaId) }, topK });
     return (r.results ?? []).map(toRemembered).filter((m) => m.text);
@@ -71,6 +76,9 @@ export class LocalStore implements MemoryStore {
       if (text.length < 12 || /^\(|^check this|^can you summar/i.test(text)) continue;
       this.rows.push({ id: `local-${this.rows.length + 1}`, personaId, text, createdAt: new Date().toISOString() });
     }
+  }
+  async addFact(personaId: string, fact: string) {
+    this.rows.push({ id: `local-${this.rows.length + 1}`, personaId, text: scrubForMemory(fact).trim(), createdAt: new Date().toISOString() });
   }
   async search(personaId: string, query: string, topK = 5) {
     const words = new Set(query.toLowerCase().match(/[a-z]{4,}/g) ?? []);

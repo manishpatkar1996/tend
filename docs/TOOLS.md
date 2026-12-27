@@ -1,7 +1,11 @@
 # Tools: today and next (27 Dec 2026)
 
 ## Today
-- **Chat replies:** read-only `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill` (`src/lib/ai/tools.ts`), up to 5 steps.
+- **Chat replies** (`src/lib/ai/tools.ts`), up to 6 steps:
+  - Read-only lookups: `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill`.
+  - Web (live mode only): Anthropic `webSearch_20250305` (max 3 per reply) and `webFetch_20250910` (max 3, citations on, 8K tokens, only URLs already in the chat). Sources show under the answer. The prompt forbids amounts, account numbers, invoice text or the person's name in a query.
+  - Memory: `remember` (saves one sentence as written), `recall` (finds memories with ids), `forget` (deletes by id, only the person's own). Changes show under the answer and on Your twin.
+- **PDF uploads**: + > Upload a PDF. The text becomes numbered lines; the PDF goes to Claude alongside them for checks and chat replies.
 - **Skill steps:** no tools. Records go in the prompt, one call per step, so answers stay comparable for re-tests.
 - Nothing can send, approve or pay.
 
@@ -20,4 +24,4 @@
 | Actions with approval | Treasury ticket, Outlook draft | Write tools behind AI SDK tool approval | Never send, approve or pay; shown first | Medium |
 | Ask the person | One question mid-task | Tool that pauses with a question card | One per step | Small |
 
-Recommended order: web search + fetch as "Check a new vendor"; memory tools; real PDFs; actions with approval; code execution and contract search.
+Status (27 Dec): web search and fetch, memory tools and PDF uploads are built. Actions with approval wait for a consent framework. Code execution and contract search aren't planned for now.

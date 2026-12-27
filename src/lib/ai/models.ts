@@ -38,3 +38,14 @@ export function mockModel(text: string): LanguageModel {
     }),
   }) as unknown as LanguageModel;
 }
+
+/** A mock model that first calls tools, then answers with this text (mock mode's remember and forget). */
+export function mockToolModel(calls: { toolName: string; input: unknown }[], text: string): LanguageModel {
+  const u = usage(200, 40);
+  return new MockLanguageModelV4({
+    doGenerate: [
+      { content: calls.map((c, i) => ({ type: 'tool-call' as const, toolCallId: `mock-${i}`, toolName: c.toolName, input: JSON.stringify(c.input) })), finishReason: { unified: 'tool-calls', raw: undefined }, usage: u, warnings: [] },
+      { content: [{ type: 'text', text }], finishReason: { unified: 'stop', raw: undefined }, usage: u, warnings: [] },
+    ],
+  }) as unknown as LanguageModel;
+}
