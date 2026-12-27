@@ -60,5 +60,5 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 
 ## M6: Polish, live eval, video
 - [x] Mobile pass, empty and error states, loading states
-- [ ] Live eval recorded on production; findings quality notes in PROGRESS.md
+- [x] Live eval recorded on production; findings quality notes in PROGRESS.md
 - [x] Video script and a demo reset link
