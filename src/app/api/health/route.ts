@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { llmMode, MODEL_IDS } from '@/lib/ai/models';
+import { tracingMode } from '@/lib/ai/tracing';
 
 // Public check: which database the app is using and whether the seed loaded.
 export async function GET() {
@@ -20,6 +21,8 @@ export async function GET() {
       llm: llmMode(),
       models: llmMode() === 'live' ? MODEL_IDS : null,
       keySet: !!process.env.ANTHROPIC_API_KEY,
+      // Where model calls are traced: arize when ARIZE_SPACE_ID and ARIZE_API_KEY are set.
+      tracing: tracingMode(),
       personas: await count('personas'),
       workflows: await count('workflows'),
       tasks: await count('tasks'),

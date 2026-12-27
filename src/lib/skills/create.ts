@@ -18,6 +18,7 @@ export async function draftSkillBody(name: string, what: string, o: { model?: La
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ body: templateSkill(name, what) })));
   const res = await generateText({
     model,
+    telemetry: { functionId: 'draft-skill' },
     system: 'You write SKILL.md files for an operations team\u2019s AI assistant. Front matter: name (kebab-case), description (when to use it), not_for, cleared_for, version: 1.1. Then numbered steps and a short "## Rules" list. The skill only reads and drafts: it never sends, approves or pays. Plain English, under 250 words.',
     prompt: `Skill name: ${name}\nWhat it should do: ${what}`,
     output: Output.object({ schema: z.object({ body: z.string() }) }),
