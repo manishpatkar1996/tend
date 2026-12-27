@@ -4,12 +4,19 @@
 import type { ExportResult } from '@opentelemetry/core';
 import type { ReadableSpan, SpanExporter, SpanProcessor } from '@opentelemetry/sdk-trace-base';
 
-export const ARIZE_ENDPOINT = process.env.ARIZE_OTLP_ENDPOINT || 'https://otlp.arize.com/v1/traces'; // override only to test locally
+// US by default. EU accounts (app.eu-west-1a.arize.com) set ARIZE_OTLP_ENDPOINT=https://otlp.eu-west-1a.arize.com/v1/traces
+export const ARIZE_ENDPOINT = (process.env.ARIZE_OTLP_ENDPOINT || 'https://otlp.arize.com/v1/traces').trim();
 
 export const tracingMode = (): 'arize' | 'off' => (process.env.ARIZE_SPACE_ID && process.env.ARIZE_API_KEY ? 'arize' : 'off');
 export const tracingProject = () => process.env.ARIZE_PROJECT_NAME || 'tend';
-/** Arize's OTLP headers (its docs name them arize-space-id and arize-api-key). Values are trimmed: a pasted newline breaks auth. */
-export const arizeHeaders = () => ({ 'arize-space-id': (process.env.ARIZE_SPACE_ID ?? '').trim(), 'arize-api-key': (process.env.ARIZE_API_KEY ?? '').trim() });
+/** Arize's OTLP auth headers. Its docs use both spellings (space_id/api_key and arize-space-id/arize-api-key), so send both.
+ *  Values are trimmed, and surrounding quotes removed: a pasted newline or quotes break auth. */
+const clean = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim();
+export const arizeHeaders = () => {
+  const space = clean(process.env.ARIZE_SPACE_ID);
+  const key = clean(process.env.ARIZE_API_KEY);
+  return { space_id: space, api_key: key, 'arize-space-id': space, 'arize-api-key': key };
+};
 
 export type LastExport = { at: string; spans: number; ok: boolean; error?: string };
 // Shared across bundles (instrumentation and routes are built separately), so kept on globalThis.
