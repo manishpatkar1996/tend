@@ -27,7 +27,7 @@ export async function draftRule(o: { skillName: string; correction: string; sugg
   const model = o.model ?? (live ? liveModel('fast') : mockModel(JSON.stringify({ rule: o.suggested })));
   const res = await generateText({
     model,
-    telemetry: { functionId: 'draft-rule' },
+    telemetry: { isEnabled: true, functionId: 'draft-rule' },
     system: 'You turn a person\u2019s correction of an AI check into one rule for the skill\u2019s instructions. The rule must apply to any vendor, not just this one: no vendor names, amounts or line numbers. One sentence, plain English, starting with the thing it covers, e.g. "After-hours or overtime: ...".',
     prompt: `Skill: ${o.skillName}\nCorrection: ${o.correction}\nA suggested wording: ${o.suggested}`,
     output: Output.object({ schema: z.object({ rule: z.string() }) }),

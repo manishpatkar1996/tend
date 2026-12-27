@@ -65,7 +65,7 @@ The user message carries the document, the PO and vendor records and the missing
 ## Tracing and cost
 - `events`: every step start, skip, gate, skill result (with quote failures), condition decision, failure, chat reply (with tokens).
 - `run_steps.tokens_in / tokens_out / cost` per skill step, priced from `PRICES` in `src/lib/ai/models.ts` (Sonnet 5.5 $2/$10, Haiku 5.5 $0.10/$0.50 per million tokens). The review card shows the check's tokens and cost. Chat replies log tokens, cost and tools used.
-- **Arize AX tracing** (`src/lib/ai/tracing.ts`, started from `src/instrumentation.ts`): when `ARIZE_SPACE_ID` and `ARIZE_API_KEY` are set, the AI SDK's OpenTelemetry integration sends a span for every model call and tool call to Arize (project `ARIZE_PROJECT_NAME`, default `tend`). Each call carries a `functionId`: `skill-<id>`, `chat-reply`, `draft-rule`, `draft-skill`, `night-sort`, `only-when`. Off in tests and CI.
+- **Arize AX tracing** (`src/lib/ai/tracing.ts`, started from `src/instrumentation.ts`): when `ARIZE_SPACE_ID` and `ARIZE_API_KEY` are set, the AI SDK's OpenTelemetry integration sends a span for every model call and tool call to Arize (project `ARIZE_PROJECT_NAME`, default `tend`). Each call carries a `functionId`: `skill-<id>`, `chat-reply`, `draft-rule`, `draft-skill`, `night-sort`, `only-when`. Off in tests and CI. `/api/trace-check` (behind the password gate) sends a test span and reports whether Arize accepted it; `/api/health` shows the last export's result.
 - `/api/health` (public): database (neon or pglite), model mode (live or mock), whether a key is set (never the key), tracing (arize or off), seeded counts, deployed commit.
 
 ## Learning loops: built and not yet built

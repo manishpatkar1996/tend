@@ -156,6 +156,13 @@
 - `/api/health` shows `tracing: arize|off`.
 - Checked locally: with fake keys and a local collector, a mock model call exported 3 requests carrying the `space_id` and `api_key` headers. Unit test: tracing stays off without both keys.
 
+## 2026-12-27: Arize headers fixed; trace check
+- No traces reached Arize: the exporter sent the keys as `space_id` / `api_key`, but Arize reads `arize-space-id` / `arize-api-key`. Fixed, and values are trimmed (a pasted newline breaks auth).
+- `/api/trace-check` (behind the password gate): sends one span from a mock model (no Anthropic cost), waits for the export, and says whether Arize accepted it, or the error it gave.
+- `/api/health` shows `tracingLastExport` (time, spans, ok, error) for the server that answers.
+- Every model call sets `telemetry.isEnabled` explicitly.
+- Checked locally against a fake collector that accepts only the new headers: accepted case and refused case (shows "Unauthorized").
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 
