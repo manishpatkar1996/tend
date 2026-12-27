@@ -9,6 +9,7 @@ import * as t from '@/db/schema';
 import type { Draft, Finding, RunContext, RunnerDeps, SkillOutput, Step } from '@/lib/runner/types';
 import { llmMode, liveModel, mockModel } from '@/lib/ai/models';
 import { draftFixture, findingsFixture, NDA_CHECKS } from './fixtures';
+import { memory, safely } from '@/lib/ai/memory';
 
 export const FindingsSchema = z.object({
   findings: z.array(z.object({
@@ -25,7 +26,7 @@ export const DraftSchema = z.object({ to: z.string(), subject: z.string(), body:
 /** Skills whose output is a list of findings on a document. */
 const FINDINGS_SKILLS = new Set(['nda', 'license']);
 
-export type SkillContext = { skillId: string; version: number; name: string; body: string; prefs: string[]; facts: string[] };
+export type SkillContext = { skillId: string; version: number; name: string; body: string; prefs: string[]; facts: string[]; remembered?: string[] };
 
 export async function skillContext(db: Db, skillId: string, workflowId: string | null, personaId: string, version?: number): Promise<SkillContext> {
   const [skill] = await db.select().from(t.skills).where(eq(t.skills.id, skillId));
@@ -44,6 +45,7 @@ export function instructionsFor(c: SkillContext) {
     c.body,
     c.prefs.length ? `## How this person likes this workflow done\n${c.prefs.map((p) => `- ${p}`).join('\n')}` : '',
     c.facts.length ? `## About this person\n${c.facts.map((p) => `- ${p}`).join('\n')}` : '',
+    c.remembered?.length ? `## Remembered from this person's earlier chats\n${c.remembered.map((p) => `- ${p}`).join('\n')}\nUse these only where they bear on this document.` : '',
     '## Limits\n- You only read. You never send, approve or pay anything.\n- Quote the document exactly. If you cannot find words to quote, set quote and line to null.',
   ].filter(Boolean).join('\n\n');
 }
@@ -102,6 +104,10 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
   const skillId = step.skillId!;
   const c = await skillContext(db, skillId, run.workflowId, run.personaId);
   const [doc] = run.documentId ? await db.select().from(t.documents).where(eq(t.documents.id, run.documentId)) : [];
+  // Memories about this vendor and kind of work (Mem0), for this person's run only.
+  const q = `${doc?.who ?? ''} ${c.name}`.trim();
+  c.remembered = (await safely('search', () => memory().search(run.personaId, q, 4), [], (msg) => db.insert(t.events).values({ runId: run.id, type: 'memory_error', data: { msg } }))).map((m) => m.text);
+  if (c.remembered.length) await db.insert(t.events).values({ runId: run.id, type: 'memory_search', data: { query: q, found: c.remembered.length, memories: c.remembered } });
   const live = llmMode() === 'live' && !o.model;
 
   if (FINDINGS_SKILLS.has(skillId)) {

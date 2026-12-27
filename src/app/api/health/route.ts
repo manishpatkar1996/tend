@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { llmMode, MODEL_IDS } from '@/lib/ai/models';
+import { memoryMode } from '@/lib/ai/memory';
 import { lastExport, tracingMode } from '@/lib/ai/tracing';
 
 // Public check: which database the app is using and whether the seed loaded.
@@ -23,6 +24,8 @@ export async function GET() {
       keySet: !!process.env.ANTHROPIC_API_KEY,
       // Where model calls are traced: arize when ARIZE_SPACE_ID and ARIZE_API_KEY are set.
       tracing: tracingMode(),
+      // Where the twin's long-term memory lives: mem0 when MEM0_API_KEY is set.
+      memory: memoryMode(),
       // Whether Arize accepted the last batch of spans this server sent (null until a model call is traced).
       tracingLastExport: lastExport(),
       personas: await count('personas'),

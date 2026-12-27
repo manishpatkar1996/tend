@@ -16,7 +16,7 @@ const BANK = 'Changed bank details: never mark them amber and pay; escalate to T
 
 /** Remove vendor names, amounts and account numbers from a signal before it is used across people. */
 export function scrub(text: string, vendors: string[]) {
-  let out = text.replace(/\$\s?[\d,]+(\.\d+)?/g, 'an amount').replace(/\b(account|acct)\s*(ending|no\.?|number)?\s*\d{3,}\b/gi, 'an account').replace(/\b[A-Z]{2,3}-\d{3,5}\b/g, 'an invoice');
+  let out = text.replace(/\$\s?\d{1,3}(?:,\d{3})+(?:\.\d+)?|\$\s?\d+(?:\.\d+)?/g, 'an amount').replace(/\b(account|acct)\s*(ending|no\.?|number)?\s*\d{3,}\b/gi, 'an account').replace(/\b[A-Z]{2,3}-\d{3,5}\b/g, 'an invoice');
   for (const v of vendors) if (v) out = out.replace(new RegExp(v.split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'a vendor');
   return out;
 }

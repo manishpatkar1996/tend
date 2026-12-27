@@ -8,6 +8,7 @@ import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus
 import { runnerDeps } from '@/lib/skills/executor';
 import { CANNED, LICENSE_BODY } from '@/lib/skills/fixtures';
 import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
+import { memory, safely } from '@/lib/ai/memory';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -270,6 +271,7 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
     flags: Object.entries(p.flags).map(([check, reason]) => ({ check, reason })),
   });
   if (p.pinned) await db.update(t.keepers).set({ pinned: true }).where(eq(t.keepers.runId, p.runId));
+  await rememberDecision(db, personaId, chatId, p);
   const r = await advanceUntilStopped(db, p.runId, runnerDeps());
   const d = await doc(db, p.docId);
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, p.runId));
@@ -417,4 +419,16 @@ export async function ensureCreditNoteSkill(db: Db, personaId: string, day: numb
   const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
   if (tw && !tw.toolkit.includes('license')) await db.update(t.twins).set({ toolkit: [...tw.toolkit, 'license'] }).where(eq(t.twins.personaId, personaId));
   await db.update(t.workflowSteps).set({ kind: 'skill', skillId: 'license' }).where(and(eq(t.workflowSteps.workflowId, 'lic'), eq(t.workflowSteps.name, 'Check the credit note')));
+}
+
+/** A review with corrections tells Mem0 how this person judges invoices (names stay, amounts and accounts go). */
+async function rememberDecision(db: Db, personaId: string, chatId: string, p: ReviewPayload) {
+  const edits = Object.entries(p.edits);
+  const flags = Object.entries(p.flags).filter(([k]) => !p.edits[k]);
+  if (!edits.length && !flags.length) return;
+  const d = await doc(db, p.docId);
+  const name = (k: string) => p.findings.find((f) => f.check === k)?.name ?? k;
+  const text = [`I reviewed the ${d.who} ${d.kind === 'credit_note' ? 'credit note' : 'invoice'} check.`, ...edits.map(([k, to]) => `I changed "${name(k)}" to ${to}: ${p.findings.find((f) => f.check === k)?.note ?? ''}`), ...flags.map(([k, why]) => `I flagged "${name(k)}" as "${why}".`)].join(' ');
+  await safely('add', () => memory().add(personaId, [{ role: 'user', content: text }], { chatId, kind: 'review' }), undefined, (msg) => db.insert(t.events).values({ type: 'memory_error', data: { personaId, msg } }));
+  await db.insert(t.events).values({ type: 'memory_add', data: { personaId, chatId, store: memory().kind, kind: 'review' } });
 }

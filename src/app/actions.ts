@@ -17,6 +17,9 @@ export async function setPersona(id: string) {
 
 export async function resetStory() {
   await resetDemo(await getDb());
+  // Memories go too, so the story starts clean (failures don't block the reset).
+  const { memory, safely } = await import('@/lib/ai/memory');
+  await safely('reset', () => memory().reset(['sarah', 'mike', 'alex']), undefined);
   (await cookies()).set('tend_persona', 'sarah', { path: '/', sameSite: 'lax' });
   revalidatePath('/', 'layout');
   redirect('/');
@@ -231,4 +234,11 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[] }
   await db.update(twins).set({ onboarded: true }).where(eq(twins.personaId, personaId));
   revalidatePath('/', 'layout');
   redirect('/');
+}
+
+/** Delete one memory from the person's twin (Mem0). */
+export async function forgetMemory(id: string) {
+  const { memory } = await import('@/lib/ai/memory');
+  await memory().remove(id);
+  refresh();
 }

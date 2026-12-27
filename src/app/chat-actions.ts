@@ -1,5 +1,6 @@
 'use server';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { refresh, revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
 import * as chat from '@/lib/chat/service';
@@ -98,7 +99,7 @@ export async function cannedNextAction(chatId: string, key: string) {
 /** Answer the last message if it's waiting for the model. The chat page calls this after the message shows. */
 export async function replyAction(chatId: string) {
   const { db, personaId } = await ctx();
-  await replyToChat(db, personaId, chatId);
+  await replyToChat(db, personaId, chatId, { defer: (f) => after(f) });
   refresh();
 }
 
