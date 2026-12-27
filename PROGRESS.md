@@ -145,6 +145,11 @@
 - Real differences in judgment: new bank details come back red, not amber; Halyard's PO, tax and extra charges come back amber, not fine.
 - Possible follow-up (not in the backlog): give the check the reference data (vendor records for every vendor, past invoices from the payments fixture, entities, contract rates, standard terms), then re-run the eval.
 
+## 2026-12-27: onboarding icons fixed
+- Manish's screenshot: on onboarding's Connect step the Email icon filled the whole card. Icons inside list rows had no size rule, so the SVG grew to the row's width. `Icon` now carries a 1em default size (CSS rules that size an icon still win), and list-row titles size their icon to 16 px.
+- e2e: the onboarding story checks that no icon on Connect or Your work is wider than 32 px.
+- Proposed to Manish, waiting on his answers: reconciliation (cash breaks) as Sarah's core job, one skill per piece of work, "My work" for Workflows, "Learn from today" for Run overnight, a richer onboarding.
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 

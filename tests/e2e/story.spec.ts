@@ -190,8 +190,13 @@ test('Onboarding, then Wednesday: fork the credit note skill, edit steps, create
   await reset(page);
   // Onboarding from the Home card.
   await page.getByRole('link', { name: 'Set up my workflows' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome to Tend, Sarah' })).toBeVisible();
+  // Icons stay icon-sized (an unsized SVG once filled the whole Connect card).
+  const biggestIcon = () => page.locator('main svg, .scrollarea svg').evaluateAll((els) => Math.max(0, ...els.map((e) => e.getBoundingClientRect().width)));
+  expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
   await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByLabel('Add work Tend missed').fill('Vendor bank detail changes');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'That\u2019s my work' }).click();
