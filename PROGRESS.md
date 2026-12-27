@@ -146,7 +146,7 @@
 - Possible follow-up (not in the backlog): give the check the reference data (vendor records for every vendor, past invoices from the payments fixture, entities, contract rates, standard terms), then re-run the eval.
 
 ## Next
-- M6's last item, the live eval recorded on production, waits on the repository secret (Needs Manish). Recording the video itself is for Manish (script in `docs/VIDEO.md`).
+- All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 
 ## Production
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
