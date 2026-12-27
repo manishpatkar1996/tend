@@ -5,14 +5,15 @@ import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
 import { coverage, progress } from '@/lib/stats';
-import { nextLesson } from '@/lib/lessons';
+import { nextLesson, doneLessons, LESSONS, levelFor } from '@/lib/lessons';
+import { LessonList } from '@/components/home-client';
 import { WorkCloud, type CloudItem } from '@/components/work-cloud';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
-import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable } from '@/db/schema';
+import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable, events as eventsTable, signals as signalsTable, workflows as workflowsTable } from '@/db/schema';
 import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
@@ -32,6 +33,9 @@ const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cad
   vsetup: { effort: 2, cadence: 'monthly', cadenceLabel: 'Seen 3 times this month', cluster: 'Cash', insight: 'Spotted in your email. Tend can draft this workflow for you.' },
   trueup: { effort: 3, cadence: 'monthly', cadenceLabel: 'Seen twice this week', cluster: 'Desk and brokers', insight: 'Spotted in your email. Check broker commissions could do the checking.' },
 };
+// Made-up team figures for Alex: why Lantern opened, and lessons finished by step.
+const STUCK: [string, number, string][] = [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, 'Sarah forked one on Wednesday: feature it']];
+const TEAM_LESSONS = [38, 31, 35, 17, 12, 6, 9, 5];
 const STATE: Record<string, [string, string]> = { needs: ['Needs you', 'needs'], ready: ['Ready', 'ready'], waiting: ['Waiting', 'waiting'] };
 const ORDER = ['ready', 'needs', 'waiting'];
 
@@ -60,7 +64,13 @@ async function HomeView() {
   const prog = alex ? null : progress({ persona: s.personaId, day: s.day, week, workflows: wfs, fixes });
   const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
   const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
-  const lesson = alex ? null : nextLesson({ day: s.day, ranToday: week.statementRuns > 0, lastChat: lastChat?.id ?? null, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), autoRun: s.autoRun });
+  const myChats = alex ? [] : await s.db.select({ id: chatsTable.id, skillId: chatsTable.skillId, workflowId: chatsTable.workflowId, documentId: chatsTable.documentId }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId));
+  const replies = alex ? [] : await s.db.select({ data: eventsTable.data }).from(eventsTable).where(eqOp(eventsTable.type, 'chat_reply'));
+  const edits = alex ? [] : await s.db.select({ id: signalsTable.id }).from(signalsTable).where(andOp(eqOp(signalsTable.personaId, s.personaId), eqOp(signalsTable.type, 'edit')));
+  const [ndaWf] = await s.db.select({ prepareAhead: workflowsTable.prepareAhead }).from(workflowsTable).where(eqOp(workflowsTable.id, 'nda'));
+  const signals = { day: s.day, ranToday: week.statementRuns > 0, asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
+  const lesson = alex ? null : nextLesson(signals);
+  const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
   const spotted = props.filter((p) => p.kind === 'new_workflow' && p.status === 'open');
   const cloud: CloudItem[] = alex ? [] : [
     ...wfs.map((w) => {
@@ -119,12 +129,13 @@ async function HomeView() {
 
   const lessonCard = lesson && (
     <section className="panel lesson" aria-label="Next lesson">
-      <div className="qh" style={{ margin: '0 0 6px' }}><h2>Next lesson</h2><span className="desc tnum">{lesson.done} of 8</span></div>
+      <div className="qh" style={{ margin: '0 0 6px' }}><h2>Next lesson</h2><span className="desc tnum">{lesson.done} of 8 · {levelFor(lesson.done)}</span></div>
       <div className="lessonbar"><i style={{ width: `${(lesson.done / 8) * 100}%` }} /></div>
       <span className="kicker" style={{ display: 'block', marginTop: 10 }}>{lesson.kind}</span>
       <h3 style={{ margin: '4px 0 4px' }}>{lesson.title}</h3>
       <p className="desc" style={{ fontSize: 13.5 }}>{lesson.why}</p>
       {lesson.action && <div style={{ marginTop: 10 }}>{lesson.action.taskId && tasks.some((x) => x.id === lesson.action!.taskId) ? <TaskButton taskId={lesson.action.taskId} label={lesson.action.label} /> : lesson.action.href ? <Link className="btn" href={lesson.action.href}>{lesson.action.label}</Link> : null}</div>}
+      <LessonList lessons={LESSONS.map((l) => ({ n: l.n, title: l.title, kind: l.kind, done: lessonsDone.has(l.n), next: l.n === lesson.n }))} />
     </section>
   );
 
@@ -164,6 +175,25 @@ async function HomeView() {
                 <div><b>{pick.name}</b><span className="desc">{pick.description}</span></div>
               </div>
               <div style={{ marginTop: 10 }}>{pickTask ? <TaskButton taskId={pickTask.id} label="Try it now" /> : <Link className="btn" href={`/skills/${pick.id}`}>See the skill</Link>}</div>
+            </section>
+          )}
+          {alex && (
+            <section className="panel" aria-label="Where people get stuck">
+              <h2>Where people get stuck</h2>
+              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>Why Lantern opened this week, across Operations. Never anyone&rsquo;s preferences or memories.</p>
+              {STUCK.map(([n, a, fix]) => (
+                <div key={n} style={{ marginBottom: 10 }}><div className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 40px', marginBottom: 2 }}><span>{n}</span><span className="track"><i style={{ width: (a / 14) * 100 + '%' }} /></span><span className="n">{a}</span></div><small className="desc">{fix}</small></div>
+              ))}
+            </section>
+          )}
+          {alex && (
+            <section className="panel" aria-label="Lessons across Operations">
+              <h2>Lessons across Operations</h2>
+              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>People who finished each lesson, of 41 using Tend</p>
+              {LESSONS.map((l, i) => (
+                <div className="frow" key={l.n} style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 40px', marginBottom: 6 }}><span style={{ fontSize: 13 }}>{l.n}. {l.title}</span><span className="track"><i style={{ width: (TEAM_LESSONS[i] / 41) * 100 + '%' }} /></span><span className="n">{TEAM_LESSONS[i]}</span></div>
+              ))}
+              <p className="desc" style={{ fontSize: 12.5, marginTop: 6 }}>The biggest drop is at lesson 4: people accept, but don&rsquo;t correct. That&rsquo;s where the learning loop starts.</p>
             </section>
           )}
           {alex && (

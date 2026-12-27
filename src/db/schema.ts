@@ -92,6 +92,10 @@ export const workflows = pgTable('workflows', {
   coverage: jsonb('coverage').$type<[number, number] | null>(),
   autoRun: boolean('auto_run').notNull().default(false),
   createdFrom: text('created_from'),
+  /** Plain-English checks on the inputs, run before the skill; each can be switched off (v2). */
+  inputRules: jsonb('input_rules').$type<{ text: string; on: boolean; source: string }[]>().notNull().default([]),
+  /** Prepare ahead: run up to the checkpoint as soon as the work appears (v2). */
+  prepareAhead: boolean('prepare_ahead').notNull().default(false),
 });
 
 export const workflowSteps = pgTable('workflow_steps', {
@@ -303,4 +307,17 @@ export const vendors = pgTable('vendors', {
   name: text('name').notNull(),
   bankLast4: text('bank_last4'),
   approved: boolean('approved').notNull().default(true),
+});
+
+/** Feedback on a run the person touched (v2): Yes, Partly or No, with reasons and the cause Tend labelled. */
+export const runFeedback = pgTable('run_feedback', {
+  id: serial('id').primaryKey(),
+  runId: integer('run_id').references(() => runs.id),
+  chatId: text('chat_id'),
+  personaId: text('persona_id').notNull().references(() => personas.id),
+  answer: text('answer').notNull(), // yes | partly | no
+  reasons: jsonb('reasons').$type<string[]>().notNull().default([]),
+  note: text('note'),
+  cause: text('cause'), // wrong_answer | missing_input | slow | wrong_skill | other
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 });

@@ -151,6 +151,8 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'offer': return <Offer m={m} ctx={ctx} />;
     case 'esc': return <div className="esccard"><b>Routed to Treasury</b><span>Halden&rsquo;s wire used settlement instructions that aren&rsquo;t on our list. Treasury will confirm them by call-back, using the number already on file, before anything settles. Nothing was paid or sent; this is a handoff card.</span></div>;
     case 'wrap': return <Wrap m={m} ctx={ctx} />;
+    case 'feedback': return <Feedback m={m} ctx={ctx} />;
+    case 'lantern': return <Lantern m={m} ctx={ctx} />;
     case 'draft': return <div className="a"><p className="ui" style={{ color: 'var(--muted)', marginBottom: 8 }}>Draft query to {p.who}{p.short ? ', using your preferences' : ''}. Not sent.</p>
       <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}>{p.body}</div>
       <div className="racts" style={{ marginTop: 10 }}><button className="btn" onClick={() => { navigator.clipboard?.writeText(String(p.body)); ctx.note('Copied. Paste it into your email.'); }}><Icon name="copy" /> Copy the draft</button></div>
@@ -231,6 +233,45 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the statement.' : 'Some quotes didn\u2019t match the statement.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the open and explained lines. Tap a status to change it, or flag a line, then Accept.'}</span>
       </div>
     </div>
+  );
+}
+
+const REASONS = ['Wrong answer', 'Missing input', 'Too slow', 'Wrong skill', 'Other'];
+/** Feedback on every run she touched: Yes, Partly, No; reasons for the last two. */
+function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as { done?: boolean; answer?: string; reasons?: string[] };
+  const { pending, run } = useAct();
+  const [ans, setAns] = useState<'yes' | 'partly' | 'no' | null>(null);
+  const [why, setWhy] = useState<string[]>([]);
+  if (p.done) return <div className="fbbar done" role="status"><Icon name="check" /> Thanks. {p.answer === 'yes' ? 'Noted that this run went well.' : `Noted: ${(p.reasons ?? []).join(', ').toLowerCase() || 'not right'}. Tend tells you when it\u2019s fixed.`}</div>;
+  return (
+    <div className="fbbar" aria-label="Feedback on this run" role="group">
+      <span>Did this run do what you needed?</span>
+      {(['yes', 'partly', 'no'] as const).map((a) => <button key={a} className={'btn sm' + (ans === a ? ' pri' : '')} disabled={pending} onClick={() => (a === 'yes' ? run(() => act.feedbackAction(ctx.chatId, m.id, 'yes', [])) : setAns(a))}>{a === 'yes' ? 'Yes' : a === 'partly' ? 'Partly' : 'No'}</button>)}
+      {ans && ans !== 'yes' && (
+        <div className="fbwhy">
+          {REASONS.map((r) => <button key={r} className={'chipbtn' + (why.includes(r) ? ' on' : '')} aria-pressed={why.includes(r)} onClick={() => setWhy(why.includes(r) ? why.filter((x) => x !== r) : [...why, r])}>{r}</button>)}
+          <button className="btn sm pri" disabled={pending || !why.length} onClick={() => run(() => act.feedbackAction(ctx.chatId, m.id, ans, why))}>Send feedback</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
+function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
+  const p = m.payload as { happened: string; todo: { label: string; action: 'query' | 'rule' | 'ask' }[]; why: string; learn: string; dismissed?: boolean; done?: string[] };
+  const { pending, run } = useAct();
+  if (p.dismissed) return <p className="note"><Icon name="spark" /> Lantern looked at this run.</p>;
+  return (
+    <aside className="lantern" aria-label="Lantern">
+      <div className="lanh"><span className="lanmark" aria-hidden="true" /><b>Lantern</b><span className="desc">This run got stuck</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'close'))}>Close</button></div>
+      <h4>What happened</h4><p>{p.happened}</p>
+      <h4>What to do</h4>
+      <div className="lantodo">{p.todo.map((t) => <button key={t.action} className="btn sm" disabled={pending || p.done?.includes(t.action)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action))}>{p.done?.includes(t.action) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
+      <h4>Why</h4><p>{p.why}</p>
+      <h4>Learn more</h4><p><Link href={p.learn}>Rules on the inputs, in this workflow&rsquo;s settings</Link></p>
+    </aside>
   );
 }
 

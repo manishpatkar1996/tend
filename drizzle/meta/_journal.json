@@ -29,6 +29,13 @@
       "when": 1798380913870,
       "tag": "0003_cute_champions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798392002468,
+      "tag": "0004_closed_maddog",
+      "breakpoints": true
     }
   ]
 }

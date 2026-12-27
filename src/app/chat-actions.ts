@@ -126,3 +126,15 @@ export async function checkCreditNoteAction(chatId: string) {
   await chat.checkCreditNote(db, personaId, day, chatId);
   refresh();
 }
+
+export async function feedbackAction(chatId: string, msgId: number, answer: 'yes' | 'partly' | 'no', reasons: string[]) {
+  const { db, personaId } = await ctx();
+  await chat.submitFeedback(db, personaId, chatId, msgId, answer, reasons);
+  refresh();
+}
+
+export async function lanternAction(chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'close') {
+  const { db, personaId } = await ctx();
+  await chat.lanternAct(db, personaId, chatId, msgId, action);
+  refresh();
+}

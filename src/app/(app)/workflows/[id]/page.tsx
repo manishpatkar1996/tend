@@ -10,15 +10,19 @@ import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { RecentRuns, PrefsPanel, ShareButton, type RunRow } from '@/components/workflow-detail-client';
+import { WfTabs, InputRules, PrepareAhead } from '@/components/wf-tabs';
+import { skillVersions } from '@/db/schema';
+import { inArray, desc } from 'drizzle-orm';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
 const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'] };
 const vs = (n: number) => `v1.${n}`;
 
-async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
+async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; tab?: string }> }) {
   const { id } = await params;
-  const editing = (await searchParams).edit === '1';
+  const sp = await searchParams;
+  const editing = sp.edit === '1';
   const s = await getSession();
   const d = await workflowDetail(s.db, id, s.personaId, s.day);
   if (!d) notFound();
@@ -38,6 +42,12 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const nda = skills.nda;
   const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed settlement instructions go to Treasury to verify (from v1.5)'] : []);
   const coupa = !!s.access.coupa;
+  const stepSkills = steps.map((x) => x.skillId).filter((x): x is string => !!x && !!skills[x]);
+  const history = stepSkills.length ? await s.db.select().from(skillVersions).where(inArray(skillVersions.skillId, stepSkills)).orderBy(desc(skillVersions.createdAt)) : [];
+  // The autonomy path: review everything at the end, then only exceptions, then on its own.
+  const stop = w.id === 'nda' && s.autoRun ? 2 : 0;
+  const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
+  const suggestedRule = w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
 
   return (
     <div className="scrollarea"><div className="wrap wide">
@@ -47,6 +57,11 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
         <div style={{ flex: 1, minWidth: 0 }}><h1>{w.name}{w.isNew && <> <span className="pill">New this month</span></>}</h1><p className="sub" style={{ margin: '2px 0 0' }}>{w.description}</p></div>
         <ShareButton />
         <Link className="btn pri" href={`/chat?workflow=${w.id}`}><Icon name="send" /> Run workflow</Link>
+      </div>
+      <div className="autopath" role="region" aria-label="Autonomy path">
+        <span className="kicker">Autonomy path</span>
+        {['Review at the end', 'Review exceptions only', 'On its own'].map((l, i) => <span key={l} className={'apstop' + (i === stop ? ' on' : i < stop ? ' done' : '')}><i />{l}</span>)}
+        <span className="desc" style={{ marginLeft: 'auto' }}>{stop === 2 ? 'Runs when statements arrive. You still clear every break.' : 'One checkpoint, at the end. It moves as trust grows.'}</span>
       </div>
 
       <div className="hband">
@@ -85,7 +100,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                       <span className={'fnode ' + k}><Icon name={gather ? 'check' : STEP_ICON[k]} /></span>
                       <div className="fbody">
                         <div className="ftop"><span className="fnum">Step {i + 1}</span><span className={'who ' + k}>{gather ? 'Tend checks' : WHO[k][0]}</span>{st.whenText && <span className="fwhen">{st.whenText}</span>}</div>
-                        <b className="fname">{st.name}</b>
+                        <b className="fname">{st.name}{/Treasury/.test(st.name) && <span className="newmark">New in v1.5</span>}</b>
                         {st.description && <span className="desc">{st.description}</span>}
                         {gather && w.inputs.length > 0 && (
                           <div className="finputs">
@@ -98,6 +113,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         )}
                         <div className="fmeta">
                           {sk && <Link className="skillchip" href={`/skills/${sk.id}`}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
+                          {sk?.id === 'nda' && ndaNew && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
                           {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={`/skills/new${w.id === 'lic' ? '?fork=nda' : ''}`}>{w.id === 'lic' ? 'Fork a skill for this step' : 'Create a skill for this step'}</Link>}
                           {st.produces && <span className="fout">Produces: {st.produces}</span>}
                         </div>
@@ -115,34 +131,49 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
         </div>
 
         <div className="wfdside">
-          <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
-            <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
-            {bad.length > 0 && (
+          <WfTabs initial={sp.tab} tabs={[
+            { key: 'overview', label: 'Overview', node: (
               <>
-                <h3 className="h3">What didn’t go well</h3>
-                {bad.map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>)}
+                <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
+                  <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
+                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
+                </section>
+                <RecentRuns runs={runs.slice(0, 3)} />
               </>
-            )}
-            <h3 className="h3">Improve this workflow</h3>
-            {props.length === 0 && <p className="desc" style={{ fontSize: 13 }}>No suggestions right now. Tonight’s run will look again.</p>}
-            {props.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result ?? (x.status === 'accepted' ? 'Done. The workflow is updated.' : x.status === 'rejected' ? 'Not applied.' : null), apply: x.apply }} />)}
-          </section>
-
-          <RecentRuns runs={runs} />
-
-          <PrefsPanel workflowId={w.id} own={d.prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, when: p.whenLabel }))} skillPrefs={d.facts.map((f) => ({ id: f.id, text: f.text, source: f.source, skill: skills[f.skillId!]?.name ?? f.skillId!, learned: f.status === 'learned', conflict: f.conflict }))} />
-
-          {rules.length > 0 && (
-            <section className="panel" aria-label="Rules"><h2>Rules</h2><p className="sub">Limits every run follows</p>
-              {rules.map((r) => <div className="rulerow" key={r}><Icon name="shield" /> <span>{r}</span></div>)}
-            </section>
-          )}
+            ) },
+            { key: 'runs', label: `Runs (${runs.length})`, node: <RecentRuns runs={runs} /> },
+            { key: 'improve', label: 'Improve', node: (
+              <>
+                <section className="panel" aria-label="For everyone">
+                  <h2>For everyone</h2><p className="sub">Changes to the workflow or its skill. Each is re-tested on saved answers first.</p>
+                  {props.length === 0 && <p className="desc" style={{ fontSize: 13 }}>No suggestions right now. Tend looks again after each day.</p>}
+                  {props.map((x) => <SuggestionItem key={x.id} x={{ id: x.id, kind: x.kind, title: x.title, detail: x.detail, tag: x.tag, status: x.status, result: x.result ?? (x.status === 'accepted' ? 'Done. The workflow is updated.' : x.status === 'rejected' ? 'Not applied.' : null), apply: x.apply }} />)}
+                </section>
+                <PrefsPanel workflowId={w.id} own={d.prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, when: p.whenLabel }))} skillPrefs={d.facts.map((f) => ({ id: f.id, text: f.text, source: f.source, skill: skills[f.skillId!]?.name ?? f.skillId!, learned: f.status === 'learned', conflict: f.conflict }))} />
+                <section className="panel" aria-label="History">
+                  <h2>History</h2><p className="sub">Every version of the skills in this workflow</p>
+                  {history.map((v) => <div className="lrow" key={v.id}><span className="t"><b>{skills[v.skillId]?.name} {vs(v.version)}</b><br /><small>{v.change}. {v.source}{v.whenLabel ? `, ${v.whenLabel}` : ''}</small></span><span className={'pill' + (v.status === 'live' ? ' on' : '')}>{v.status === 'live' ? 'Live' : v.status === 'superseded' ? 'Earlier' : v.status}</span></div>)}
+                </section>
+              </>
+            ) },
+            { key: 'settings', label: 'Settings', node: (
+              <>
+                <PrepareAhead workflowId={w.id} on={w.prepareAhead} />
+                <InputRules workflowId={w.id} rules={w.inputRules} suggested={suggestedRule} />
+                {rules.length > 0 && (
+                  <section className="panel" aria-label="Rules"><h2>Limits</h2><p className="sub">Every run follows these</p>
+                    {rules.map((r) => <div className="rulerow" key={r}><Icon name="shield" /> <span>{r}</span></div>)}
+                  </section>
+                )}
+              </>
+            ) },
+          ]} />
         </div>
       </div>
     </div></div>
   );
 }
 
-export default function Page(props: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
+export default function Page(props: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; tab?: string }> }) {
   return <Suspense fallback={<PageLoading />}><View params={props.params} searchParams={props.searchParams} /></Suspense>;
 }

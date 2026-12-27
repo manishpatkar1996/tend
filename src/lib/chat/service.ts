@@ -188,6 +188,7 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   await advanceUntilStopped(db, run.id, runnerDeps());
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
+  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') await openLantern(db, personaId, chatId, run.id, 'stopped_input', d.who);
   if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: `Daily cash breaks needs the ${st.needs.missing.join(' and ')} before it matches this statement. Ask the custodian for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
   if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}. Try again in a moment.` }));
   const steps = await db.select().from(t.runSteps).where(eq(t.runSteps.runId, run.id));
@@ -195,6 +196,7 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   const cost = steps.reduce((n, x) => n + (x.cost ?? 0), 0);
   const review: ReviewPayload = { runId: run.id, docId: d.id, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false, tokens, cost };
   await add(db, chatId, personaId, 'review', review);
+  if (d.couldnt.length) await openLantern(db, personaId, chatId, run.id, 'missing_input', d.who);
 }
 
 /** Why a run step failed, for the message in chat (the demo shows it so problems are easy to report). */
@@ -283,6 +285,7 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
   await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt), next: hasDraft ? 'Draft a custodian query' : null });
   if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: p.skillId === 'license' ? 'Matched. Book the corporate action in the ledger when you\u2019re ready; Tend never books it.' : 'Nothing to raise with the custodian. Clear the breaks in the ledger when you\u2019re ready.' });
   if (r.status === 'failed') await add(db, chatId, personaId, 'assistant', { text: `The custodian query didn\u2019t finish${await failReason(db, p.runId)}.` });
+  await add(db, chatId, personaId, 'feedback', { runId: p.runId, done: false });
 }
 
 /** Show the custodian query the run drafted. Tend never sends it: the person copies it into their email. */
@@ -435,4 +438,57 @@ async function rememberDecision(db: Db, personaId: string, chatId: string, p: Re
   const text = [`I reviewed the ${d.who} ${d.kind === 'corporate_action' ? 'corporate action' : 'statement'} match.`, ...edits.map(([k, to]) => `I changed "${name(k)}" to ${to}: ${p.findings.find((f) => f.check === k)?.note ?? ''}`), ...flags.map(([k, why]) => `I flagged "${name(k)}" as "${why}".`)].join(' ');
   await safely('add', () => memory().add(personaId, [{ role: 'user', content: text }], { chatId, kind: 'review' }), undefined, (msg) => db.insert(t.events).values({ type: 'memory_error', data: { personaId, msg } }));
   await db.insert(t.events).values({ type: 'memory_add', data: { personaId, chatId, store: memory().kind, kind: 'review' } });
+}
+
+/** Feedback on a run the person touched: Yes, Partly or No, with reasons. Stored with the run, labelled by cause. */
+const CAUSE: Record<string, string> = { 'Wrong answer': 'wrong_answer', 'Missing input': 'missing_input', 'Too slow': 'slow', 'Wrong skill': 'wrong_skill', Other: 'other' };
+export async function submitFeedback(db: Db, personaId: string, chatId: string, msgId: number, answer: 'yes' | 'partly' | 'no', reasons: string[], note?: string) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { runId?: number; done?: boolean };
+  if (p.done) return;
+  const clean = reasons.filter((r) => r in CAUSE).slice(0, 4);
+  const cause = answer === 'yes' ? null : CAUSE[clean[0] ?? 'Other'];
+  await db.insert(t.runFeedback).values({ runId: p.runId ?? null, chatId, personaId, answer, reasons: clean, note: note?.slice(0, 300) || null, cause });
+  await setPayload(db, m.id, { ...m.payload, done: true, answer, reasons: clean });
+  await db.insert(t.events).values({ runId: p.runId ?? null, type: 'feedback', data: { answer, reasons: clean, cause } });
+}
+
+/** Lantern: when a run gets stuck, a side panel explains what happened, what to do and why (spec section 9).
+ *  Triggers are in code; the diagnosis is cached per run (Haiku in live mode, written here for the demo). */
+export async function openLantern(db: Db, personaId: string, chatId: string, runId: number, trigger: 'missing_input' | 'stopped_input', who: string) {
+  const existing = (await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')))).length;
+  if (existing) return;
+  const eur = /halden/i.test(who) || trigger === 'missing_input';
+  await add(db, chatId, personaId, 'lantern', {
+    runId, trigger,
+    happened: eur ? 'The EUR statement hadn\u2019t arrived when the run started at 07:05, so Tend couldn\u2019t match the EUR lines. Everything else was matched.' : 'A required input wasn\u2019t there, so the run stopped before the match.',
+    todo: [
+      { label: 'Draft a query asking for the EUR statement', action: 'query' },
+      { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' },
+      { label: 'Ask Tend about this run', action: 'ask' },
+    ],
+    why: 'EUR statements from Halden arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.',
+    learn: '/workflows/nda?tab=settings',
+    dismissed: false,
+  });
+  await db.insert(t.events).values({ runId, type: 'lantern_open', data: { trigger, cause: 'missing_input' } });
+}
+
+export async function lanternAct(db: Db, personaId: string, chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'close') {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { done?: string[]; runId?: number };
+  const done = new Set(p.done ?? []);
+  if (action === 'close') return void (await setPayload(db, m.id, { ...m.payload, dismissed: true }));
+  if (done.has(action)) return;
+  done.add(action);
+  await setPayload(db, m.id, { ...m.payload, done: [...done] });
+  await db.insert(t.events).values({ runId: p.runId ?? null, type: 'lantern_action', data: { action } });
+  if (action === 'query') await cannedNext(db, personaId, chatId, 'lanternQuery');
+  if (action === 'rule') {
+    const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
+    if (w && !w.inputRules.some((r) => /07:30/.test(r.text))) await db.update(t.workflows).set({ inputRules: [...w.inputRules, { text: 'Wait until 07:30 for every account\u2019s statement', on: true, source: 'Added from Lantern' }] }).where(eq(t.workflows.id, 'nda'));
+  }
+  if (action === 'ask') await add(db, chatId, personaId, 'assistant', { text: 'The run matched 11 of 12 checks. It marked the EUR lines as not checked because the EUR statement wasn\u2019t in yet: it usually lands near 07:30, and the run starts at 07:05. Once it arrives, run the workflow again, or add the 07:30 rule so it waits next time.' });
 }

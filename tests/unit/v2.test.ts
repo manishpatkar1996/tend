@@ -1,0 +1,91 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { asc, eq } from 'drizzle-orm';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import * as schema from '@/db/schema';
+import { seed } from '@/db/seed';
+import type { Db } from '@/db/client';
+import * as chat from '@/lib/chat/service';
+import { nextLesson, doneLessons, levelFor, type LessonSignals } from '@/lib/lessons';
+import { draftFromSopRules, SAMPLE_SOP } from '@/lib/skills/sop';
+import { progress } from '@/lib/stats';
+
+let db: Db;
+beforeAll(async () => {
+  const pdb = drizzle(new PGlite(), { schema });
+  await migrate(pdb, { migrationsFolder: 'drizzle' });
+  db = pdb as unknown as Db;
+  await seed(db);
+});
+const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
+const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
+const base: LessonSignals = { day: 0, ranToday: false, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: false };
+
+describe('adoption engine', () => {
+  it('starts with opening a line\u2019s sources, then asking in chat', () => {
+    expect(nextLesson(base)).toMatchObject({ n: 3, done: 0, action: { taskId: 'in-lark' } });
+    expect(nextLesson({ ...base, ranToday: true, lastChat: 'c1' })).toMatchObject({ n: 1, action: { href: '/chat/c1' } });
+  });
+  it('offers the improvement as soon as one is open, then spotted work, then letting go', () => {
+    expect(nextLesson({ ...base, day: 2, improvementOpen: true }).n).toBe(5);
+    expect(nextLesson({ ...base, day: 2, improvementAccepted: true }).n).toBe(6);
+    expect(nextLesson({ ...base, day: 2, improvementAccepted: true, forked: true }).n).toBe(7);
+    expect(nextLesson({ ...base, day: 3, improvementAccepted: true, forked: true, prepareAhead: true }).n).toBe(8);
+  });
+  it('counts lessons from the data and names a level', () => {
+    const all = { ...base, day: 3, asked: true, usedAt: true, ranToday: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };
+    expect(doneLessons(all).size).toBe(8);
+    expect(levelFor(8)).toBe('Letting go');
+    expect(levelFor(0)).toBe('Getting started');
+    expect(nextLesson(all).action).toBeNull();
+  });
+});
+
+describe('progress', () => {
+  it('shows a percentile only in the top half', () => {
+    const wfs = [{ id: 'nda', perWeek: 10, coverage: null, firstSkill: 'nda' }];
+    expect(progress({ persona: 'sarah', day: 0, week: { statementRuns: 0, skillRuns: {} }, workflows: wfs, fixes: 0 }).percentile).toBeNull();
+    expect(progress({ persona: 'sarah', day: 2, week: { statementRuns: 3, skillRuns: {} }, workflows: wfs, fixes: 1 })).toMatchObject({ minutes: 40, percentile: 10, fixes: 1 });
+  });
+});
+
+describe('creating a workflow from a procedure', () => {
+  it('drafts ordered steps, puts people at the end, and asks about vague words', () => {
+    const d = draftFromSopRules(SAMPLE_SOP);
+    expect(d.name).toBe('Settlement instruction changes');
+    expect(d.steps[0].name).toBe('Gather the inputs');
+    const firstYou = d.steps.findIndex((x) => x.kind === 'you');
+    expect(d.steps.slice(firstYou).every((x) => x.kind === 'you')).toBe(true);
+    expect(d.steps[firstYou].name).toBe('You review everything');
+    expect(d.questions[0]).toMatch(/\u201clarge\u201d.*Above what amount\?/);
+    expect(d.inputs).toContain('Settlement instruction list');
+  });
+});
+
+describe('feedback and Lantern', () => {
+  it('a run with a missing EUR statement opens Lantern; its actions add a rule and draft a query', async () => {
+    const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    const lan = await last(id, 'lantern');
+    expect(lan.payload).toMatchObject({ trigger: 'missing_input' });
+    await chat.lanternAct(db, 'mike', id, lan.id, 'rule');
+    const [w] = await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'nda'));
+    expect(w.inputRules.some((r) => /07:30/.test(r.text))).toBe(true);
+    await chat.lanternAct(db, 'mike', id, lan.id, 'query');
+    expect((await last(id, 'canned')).payload).toMatchObject({ key: 'lanternQuery' });
+    await chat.lanternAct(db, 'mike', id, lan.id, 'close');
+    expect((await last(id, 'lantern')).payload).toMatchObject({ dismissed: true });
+  });
+  it('accepting a review asks for feedback; Partly with a reason is stored with its cause', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+    const fb = await last(id, 'feedback');
+    await chat.submitFeedback(db, 'mike', id, fb.id, 'partly', ['Wrong answer', 'Not a reason']);
+    const rows = await db.select().from(schema.runFeedback).where(eq(schema.runFeedback.chatId, id));
+    expect(rows).toEqual([expect.objectContaining({ answer: 'partly', reasons: ['Wrong answer'], cause: 'wrong_answer' })]);
+    await chat.submitFeedback(db, 'mike', id, fb.id, 'yes', []);
+    expect(await db.select().from(schema.runFeedback).where(eq(schema.runFeedback.chatId, id))).toHaveLength(1);
+  });
+});

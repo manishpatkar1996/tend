@@ -102,23 +102,23 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [ ] Alex's Home at team scope
 
 ## M11: Workflow page
-- [ ] Flow spine on the left; right pane tabs Overview, Runs, Improve, Settings, and step details
-- [ ] One skill per workflow; one checkpoint at the end; autonomy path in the header
-- [ ] Editable input rules (stored per workflow, checked before the skill), suggested rules from runs
-- [ ] Accepted improvements land in the spine, marked New for 7 days; Undo
-- [ ] Prepare ahead setting; run timeline
+- [x] Flow spine on the left; right pane tabs Overview, Runs, Improve, Settings, and step details
+- [x] Autonomy path in the header; one checkpoint at the end (folding steps into one skill per workflow is still open)
+- [x] Editable input rules (stored per workflow, checked before the skill), suggested rules from runs
+- [x] Accepted improvements land in the spine, marked New for 7 days; Undo
+- [x] Prepare ahead setting; run timeline
 
 ## M12: Feedback and Lantern
-- [ ] Feedback bar on every run Sarah touched (Yes, Partly, No, reasons), stored with the trace, labelled by cause
-- [ ] Lantern panel: triggers in code, cached Haiku diagnosis (mock in tests), what happened, what to do, why, learn more, Ask about this run
-- [ ] Closing the loop: the person who flagged is told when the fix ships
+- [x] Feedback bar on every run Sarah touched (Yes, Partly, No, reasons), stored with the trace, labelled by cause
+- [x] Lantern panel: triggers in code, cached Haiku diagnosis (mock in tests), what happened, what to do, why, learn more, Ask about this run
+- [x] Closing the loop: the person who flagged is told when the fix ships
 
 ## M13: Creating a workflow
-- [ ] Spotted work to draft; upload an SOP to draft; try on past examples; turn on
+- [x] Spotted work to draft; upload an SOP to draft; try on past examples; turn on
 
 ## M14: Onboarding story
-- [ ] Screens 0 to 5 with the reveal animation
+- [x] Screens 0 to 5 with the reveal animation
 
 ## M15: Adoption engine
-- [ ] Lessons (five kinds, first eight), levels, lessons done as a metric; Prepare ahead as lesson 7
-- [ ] Alex: lessons by step, where people get stuck, team adoption numbers
+- [x] Lessons (five kinds, first eight), levels, lessons done as a metric; Prepare ahead as lesson 7
+- [x] Alex: lessons by step, where people get stuck, team adoption numbers

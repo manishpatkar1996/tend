@@ -1,14 +1,56 @@
-// The next lesson on Home: always exactly one (spec section 11). A simple picker for now; the adoption engine (M15)
-// replaces it with signals, levels and dismissals. Lesson numbers follow the spec's first eight.
+// The adoption engine (spec section 11): always exactly one next lesson, picked from signals in the person's work.
+// Lessons are done when their signal shows in the data (a run, a correction, an accepted fix), not when clicked.
 
-export type Lesson = { n: number; title: string; why: string; kind: 'Try' | 'Deepen' | 'Teach' | 'Expand' | 'Let go'; done: number; action: { label: string; href?: string; taskId?: string } | null };
+export type LessonKind = 'Try' | 'Deepen' | 'Teach' | 'Expand' | 'Let go';
+export type LessonDef = { n: number; title: string; kind: LessonKind; why: string };
+export type Lesson = LessonDef & { done: number; action: { label: string; href?: string; taskId?: string } | null };
 
-export function nextLesson(o: { day: number; ranToday: boolean; lastChat: string | null; improvementOpen: boolean; improvementAccepted: boolean; forked: boolean; autoRun: boolean }): Lesson {
-  if (o.autoRun) return { n: 8, title: 'You let a workflow run on its own', why: 'Daily cash breaks now matches statements as they arrive. You still review and clear every break.', kind: 'Let go', done: 8, action: null };
-  if (o.improvementOpen) return { n: 5, title: 'Accept your first improvement', why: 'Your Tuesday correction became a fix to the cash skill. It was re-tested on your saved answers first.', kind: 'Teach', done: 4, action: { label: 'See the fix', href: '#learned' } };
-  if (o.improvementAccepted && !o.forked) return { n: 6, title: 'Turn spotted work into a workflow', why: 'Tend saw corporate action breaks come in 6 times across Operations. Forking the cash skill covers most of it.', kind: 'Expand', done: 5, action: o.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic' } : { label: 'See spotted work', href: '/workflows' } };
-  if (o.improvementAccepted) return { n: 8, title: 'Let one workflow run on its own', why: 'Daily cash breaks has been accepted as is on most runs. On its own, statements are matched as they arrive.', kind: 'Let go', done: 6, action: null };
-  if (o.day >= 1) return { n: 4, title: 'Correct a result and say why', why: 'When Tend gets a break wrong, change it. Your correction is how the skill gets better for everyone.', kind: 'Teach', done: 3, action: o.day === 1 ? { label: 'Open the Halden statement', taskId: 'in-corv' } : null };
-  if (o.ranToday) return { n: 1, title: 'Ask Tend about the open break', why: 'One wire on the Northbridge statement is still open. Ask in plain words: Tend answers from the statement and the ledger.', kind: 'Try', done: 1, action: o.lastChat ? { label: 'Ask in the chat', href: `/chat/${o.lastChat}` } : { label: 'Start a chat', href: '/chat' } };
-  return { n: 3, title: 'Open a line\u2019s sources before you accept', why: 'Every match quotes the statement line it came from. Checking one is the quickest way to see why you can trust it.', kind: 'Deepen', done: 0, action: { label: 'Open the Northbridge statement', taskId: 'in-lark' } };
+export const LESSONS: LessonDef[] = [
+  { n: 1, title: 'Ask Tend about a break in chat', kind: 'Try', why: 'Ask in plain words: Tend answers from the statement and the ledger.' },
+  { n: 2, title: 'Use @ to run a skill on one item', kind: 'Try', why: 'Type @ in any chat to run a workflow or one skill on the item in front of you.' },
+  { n: 3, title: 'Open a line\u2019s sources before you accept', kind: 'Deepen', why: 'Every match quotes the statement line it came from. Checking one is the quickest way to see why you can trust it.' },
+  { n: 4, title: 'Correct a result and say why', kind: 'Teach', why: 'When Tend gets a break wrong, change it. Your correction is how the skill gets better for everyone.' },
+  { n: 5, title: 'Accept your first improvement', kind: 'Teach', why: 'Your correction became a fix to the skill. It was re-tested on your saved answers first.' },
+  { n: 6, title: 'Turn spotted work into a workflow', kind: 'Expand', why: 'Tend saw work come in again and again with no skill. A fork of the cash skill covers most of it.' },
+  { n: 7, title: 'Turn on Prepare ahead', kind: 'Let go', why: 'Tend runs Daily cash breaks as soon as statements land, up to your review, so it\u2019s ready when you are.' },
+  { n: 8, title: 'Let one workflow run on its own', kind: 'Let go', why: 'Daily cash breaks has been accepted as is on most runs. On its own, statements are matched as they arrive.' },
+];
+
+export const LEVELS = ['Getting started', 'Trying it', 'Teaching it', 'Building with it', 'Letting go'] as const;
+export const levelFor = (done: number) => LEVELS[done >= 8 ? 4 : done >= 6 ? 3 : done >= 4 ? 2 : done >= 1 ? 1 : 0];
+
+export type LessonSignals = { day: number; ranToday: boolean; asked: boolean; usedAt: boolean; lastChat: string | null; corrected: boolean; improvementOpen: boolean; improvementAccepted: boolean; forked: boolean; prepareAhead: boolean; autoRun: boolean };
+
+/** Which lessons are done, from the person's data. */
+export function doneLessons(s: LessonSignals): Set<number> {
+  const d = new Set<number>();
+  if (s.asked) d.add(1);
+  if (s.usedAt) d.add(2);
+  if (s.ranToday || s.day > 0) d.add(3);
+  if (s.corrected || s.improvementOpen || s.improvementAccepted) d.add(4);
+  if (s.improvementAccepted) d.add(5);
+  if (s.forked) d.add(6);
+  if (s.prepareAhead) d.add(7);
+  if (s.autoRun) d.add(8);
+  return d;
+}
+
+const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
+  1: (s) => (s.lastChat ? { label: 'Ask in the chat', href: `/chat/${s.lastChat}` } : { label: 'Start a chat', href: '/chat' }),
+  2: () => ({ label: 'Try @ in a chat', href: '/chat' }),
+  3: () => ({ label: 'Open the Northbridge statement', taskId: 'in-lark' }),
+  4: (s) => (s.day === 1 ? { label: 'Open the Halden statement', taskId: 'in-corv' } : null),
+  5: () => ({ label: 'See the fix', href: '#learned' }),
+  6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic' } : { label: 'See spotted work', href: '/workflows' }),
+  7: () => ({ label: 'Open Settings', href: '/workflows/nda?tab=settings' }),
+  8: () => null,
+};
+
+/** The next lesson: the first not done, in an order that follows the story (eligible, valuable, ready). */
+export function nextLesson(s: LessonSignals): Lesson {
+  const done = doneLessons(s);
+  const order = s.day === 0 ? (s.ranToday ? [1, 2, 3] : [3, 1, 2]) : s.improvementOpen ? [5, 4, 6, 7, 8, 1, 2] : [4, 5, 6, 7, 8, 1, 2, 3];
+  const n = order.find((x) => !done.has(x)) ?? LESSONS.find((l) => !done.has(l.n))?.n;
+  if (!n) return { ...LESSONS[7], title: 'You let a workflow run on its own', why: 'All eight lessons done. New ones come from your work, less often.', done: done.size, action: null };
+  return { ...LESSONS[n - 1], done: done.size, action: ACTION[n](s) };
 }

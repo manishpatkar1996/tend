@@ -1,8 +1,9 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createWorkflow, saveWorkflowSteps } from '@/app/actions';
+import { createWorkflow, saveWorkflowSteps, draftWorkflowFromSop } from '@/app/actions';
+import { SAMPLE_SOP } from '@/lib/skills/sop-sample';
 import { Icon } from './icon';
 
 export type EditStep = { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean };
@@ -103,6 +104,48 @@ type Input = { name: string; format: string; from: string; required: string };
 export type Draft = { suggestionId: string | null; name: string; description: string; steps: EditStep[]; sources: string[]; inputs: Input[] };
 
 /** Describe the work, let Tend draft the steps, adjust them, then create the workflow. */
+// Past examples Tend saw for spotted work: what Tend's draft would do, next to what the person actually did.
+const EXAMPLES: Record<string, { what: string; tend: string; you: string; match: boolean }[]> = {
+  'sw-vsetup': [
+    { what: 'Halden Prime, 2 Dec: new USD account at First Harbor Bank', tend: 'Signed, on letterhead, differs from our list: send to Treasury to verify', you: 'Sent to Treasury', match: true },
+    { what: 'Northbridge, 18 Nov: new EUR account', tend: 'Not signed: ask Northbridge for a signed copy before anything else', you: 'Asked for a signed copy', match: true },
+    { what: 'Corvid Bank, 9 Nov: new intermediary bank', tend: 'Send to Treasury to verify', you: 'Sent to Treasury and told Rachel, because it covered more than $1M a day', match: false },
+  ],
+};
+const GENERIC = [
+  { what: 'The last time this came in', tend: 'Follows the drafted steps', you: 'Did the same steps by hand', match: true },
+  { what: 'The time before', tend: 'Follows the drafted steps', you: 'Did the same steps by hand', match: true },
+];
+
+/** Try the draft on past examples before turning it on. Approved ones become its first saved answers. */
+function TryOnPast({ examples, onDone }: { examples: { what: string; tend: string; you: string; match: boolean }[]; onDone: (approved: number) => void }) {
+  const [ran, setRan] = useState(false);
+  const [marks, setMarks] = useState<Record<number, 'ok' | 'fix' | 'bad'>>({});
+  const all = ran && Object.keys(marks).length === examples.length;
+  const approved = Object.values(marks).filter((m) => m !== 'bad').length;
+  useEffect(() => { if (all) onDone(approved); }, [all, approved, onDone]);
+  return (
+    <section className="panel" style={{ marginTop: 16 }} aria-label="Try it on past examples">
+      <h2>Try it on past examples</h2>
+      <p className="sub">Tend runs the draft on work you already did and puts its answer next to yours. Nothing runs on new work until you turn it on.</p>
+      {!ran ? <button className="btn" onClick={() => setRan(true)}><Icon name="spark" /> Try it on {examples.length} past examples</button> : (
+        <div className="trial">
+          <div className="trow head"><span>Example</span><span>What Tend would do</span><span>What you did</span><span /></div>
+          {examples.map((x, i) => (
+            <div className={'trow' + (x.match ? '' : ' differs')} key={i} data-example={i}>
+              <span><b>{x.what}</b></span><span>{x.tend}</span><span>{x.you}{!x.match && <small>Different: your procedure doesn&rsquo;t say when Rachel is told</small>}</span>
+              <span className="tacts">{marks[i] ? <span className="pill">{marks[i] === 'ok' ? 'Approved' : marks[i] === 'fix' ? 'Fixed' : 'Not a good example'}</span> : <>
+                <button className="btn sm" onClick={() => setMarks({ ...marks, [i]: x.match ? 'ok' : 'fix' })}>{x.match ? 'Approve' : 'Fix it'}</button>
+                <button className="btn ghost sm" onClick={() => setMarks({ ...marks, [i]: 'bad' })}>Not a good example</button></>}</span>
+            </div>
+          ))}
+          {all && <p className="desc" style={{ marginTop: 8 }}>{Object.values(marks).filter((m) => m !== 'bad').length} become this workflow&rsquo;s first saved answers. Every later change is re-tested on them.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; skills: { id: string; name: string }[]; suggestions: { name: string; keywords: string; steps: EditStep[]; inputs: Input[]; sources: string[] }[] }) {
   const [name, setName] = useState(draft.name);
   const [desc, setDesc] = useState(draft.description);
@@ -112,6 +155,15 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
   const [inName, setInName] = useState('');
   const [inFmt, setInFmt] = useState('PDF');
   const [pending, start] = useTransition();
+  const [sop, setSop] = useState('');
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [tried, setTried] = useState<number | null>(null);
+  const fromSop = (text: string) => start(async () => {
+    const d = await draftWorkflowFromSop(text);
+    setName(d.name); setDesc(d.description); setQuestions(d.questions);
+    setSteps(d.steps.map((x) => ({ name: x.name, kind: x.kind, skillId: null, description: x.description, whenText: '', produces: '', gate: x.kind === 'you' })));
+    setInputs(d.inputs.map((n) => ({ name: n, format: 'PDF', from: 'The email', required: 'Required' })));
+  });
   const draftSteps = () => {
     const text = `${name} ${desc}`.toLowerCase();
     const hit = suggestions.find((s) => s.keywords.split(' ').some((k) => k && text.includes(k)));
@@ -131,6 +183,18 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
         </div>
         {!steps.length && <button className="btn pri" style={{ marginTop: 12 }} disabled={!name.trim() && !desc.trim()} onClick={draftSteps}><Icon name="spark" /> Draft the steps</button>}
       </section>
+      {!steps.length && (
+        <section className="panel" style={{ marginTop: 16 }} aria-label="From your procedure">
+          <h2>Or start from your team&rsquo;s procedure</h2>
+          <p className="sub">Paste the SOP. Tend breaks it into what starts it, what it needs and the steps, with your check at the end, and asks about anything the SOP leaves vague.</p>
+          <textarea className="search" rows={6} aria-label="Procedure text" value={sop} onChange={(e) => setSop(e.target.value)} placeholder="Paste the procedure here" />
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <button className="btn pri" disabled={pending || !sop.trim()} onClick={() => fromSop(sop)}><Icon name="spark" /> {pending ? 'Drafting\u2026' : 'Draft from the procedure'}</button>
+            <button className="btn" disabled={pending} onClick={() => { setSop(SAMPLE_SOP); fromSop(SAMPLE_SOP); }}>Use the sample SSI procedure</button>
+          </div>
+        </section>
+      )}
+      {questions.length > 0 && <div className="callout" style={{ marginTop: 16 }}><b>Questions about your procedure</b>{questions.map((q) => <span key={q}>{q}</span>)}</div>}
       {steps.length > 0 && <>
         <section className="panel flowpanel" style={{ marginTop: 16 }}><h2>How it works</h2><p className="sub">Tend drafted these steps. Add a step anywhere, edit what each one does, or reorder them.</p>
           <FlowEditor initial={steps} skills={skills} onChange={setSteps} /></section>
@@ -139,8 +203,9 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
           <div className="asrow" style={{ marginTop: 10 }}><input className="search" placeholder="Add an input, e.g. Broker letter" value={inName} onChange={(e) => setInName(e.target.value)} /><select className="search" value={inFmt} onChange={(e) => setInFmt(e.target.value)}>{['PDF', 'Excel', 'Email', 'Coupa record'].map((f) => <option key={f}>{f}</option>)}</select><button className="btn" disabled={!inName.trim()} onClick={() => { setInputs([...inputs, { name: inName.trim(), format: inFmt, from: 'The email', required: 'Required' }]); setInName(''); }}>Add input</button></div>
         </section>
         <section className="panel" style={{ marginTop: 16 }}><h2>Where the work comes from</h2><div className="chips" style={{ marginTop: 8 }}>{SOURCES.map(([k, l]) => <label key={k} className={'chip' + (sources.includes(k) ? ' on' : '')}><input type="checkbox" checked={sources.includes(k)} onChange={() => setSources(sources.includes(k) ? sources.filter((x) => x !== k) : [...sources, k])} /> {l}</label>)}</div></section>
+        <TryOnPast examples={EXAMPLES[draft.suggestionId ?? ''] ?? GENERIC} onDone={setTried} />
         <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-          <button className="btn pri" disabled={!name.trim() || pending} onClick={() => start(async () => { await createWorkflow({ suggestionId: draft.suggestionId, name: name.trim(), description: desc.trim(), steps, sources, inputs }); })}>{pending ? 'Creating\u2026' : 'Create workflow'}</button>
+          <button className="btn pri" disabled={!name.trim() || pending} onClick={() => start(async () => { await createWorkflow({ suggestionId: draft.suggestionId, name: name.trim(), description: desc.trim(), steps, sources, inputs }); })}>{pending ? 'Creating\u2026' : tried != null ? 'Turn it on' : 'Create workflow'}</button>
           <Link className="btn ghost" href="/workflows">Cancel</Link>
         </div>
       </>}

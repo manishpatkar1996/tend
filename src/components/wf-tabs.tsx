@@ -1,0 +1,52 @@
+'use client';
+import { useState, useTransition } from 'react';
+import { addInputRule, setInputRule, setPrepareAhead } from '@/app/actions';
+
+/** The right pane of a workflow page: tabs that change while the flow on the left stays put. */
+export function WfTabs({ tabs, initial }: { tabs: { key: string; label: string; node: React.ReactNode }[]; initial?: string }) {
+  const [tab, setTab] = useState(initial && tabs.some((t) => t.key === initial) ? initial : tabs[0].key);
+  return (
+    <div className="wftabs">
+      <div className="tabs" role="tablist" aria-label="Workflow">
+        {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={'tab' + (tab === t.key ? ' on' : '')} onClick={() => setTab(t.key)}>{t.label}</button>)}
+      </div>
+      {tabs.map((t) => <div key={t.key} role="tabpanel" hidden={tab !== t.key}>{t.node}</div>)}
+    </div>
+  );
+}
+
+/** Input rules: plain-English checks before the skill runs, each switchable, plus Add a rule. */
+export function InputRules({ workflowId, rules, suggested }: { workflowId: string; rules: { text: string; on: boolean; source: string }[]; suggested: string | null }) {
+  const [text, setText] = useState('');
+  const [pending, start] = useTransition();
+  return (
+    <section className="panel" aria-label="Input rules">
+      <h2>Rules on the inputs</h2>
+      <p className="sub">Tend checks these before the skill runs. If one fails, the run stops and says why.</p>
+      {rules.length === 0 && <p className="desc">No rules yet.</p>}
+      {rules.map((r, i) => (
+        <div className="lrow" key={i} data-rule={i}>
+          <span className="t">{r.text}<br /><small>{r.source}</small></span>
+          <button className={'switch' + (r.on ? ' on' : '')} role="switch" aria-checked={r.on} aria-label={r.text} disabled={pending} onClick={() => start(() => setInputRule(workflowId, i, !r.on))}><i></i> {r.on ? 'On' : 'Off'}</button>
+        </div>
+      ))}
+      {suggested && <div className="callout" style={{ marginTop: 10 }}><b>Suggested from your runs</b><span>{suggested}</span><div style={{ marginTop: 8 }}><button className="btn sm" disabled={pending} onClick={() => start(() => addInputRule(workflowId, suggested))}>Add this rule</button></div></div>}
+      <div className="asrow" style={{ marginTop: 10 }}>
+        <input className="search" placeholder="Add a rule, e.g. Every account has a statement before 07:30" aria-label="Add a rule" value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn" disabled={pending || !text.trim()} onClick={() => start(async () => { await addInputRule(workflowId, text); setText(''); })}>Add</button>
+      </div>
+    </section>
+  );
+}
+
+export function PrepareAhead({ workflowId, on }: { workflowId: string; on: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <section className="panel" aria-label="Prepare ahead">
+      <div className="lrow" style={{ border: 0, padding: 0 }}>
+        <span className="t"><b>Prepare ahead</b><br /><small>Tend runs this workflow as soon as the work appears, up to your review. It never sends, approves or pays.</small></span>
+        <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Prepare ahead" disabled={pending} onClick={() => start(() => setPrepareAhead(workflowId, !on))}><i></i> {on ? 'On' : 'Off'}</button>
+      </div>
+    </section>
+  );
+}
