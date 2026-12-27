@@ -1,0 +1,23 @@
+# Tools: today and next (27 Dec 2026)
+
+## Today
+- **Chat replies:** read-only `lookupPurchaseOrder`, `lookupVendor`, `lookupPayment`, `recentRuns`, `readSkill` (`src/lib/ai/tools.ts`), up to 5 steps.
+- **Skill steps:** no tools. Records go in the prompt, one call per step, so answers stay comparable for re-tests.
+- Nothing can send, approve or pay.
+
+## Candidates
+`@ai-sdk/anthropic` 4.0.128 includes Anthropic's built-in tools: `webSearch_20260318`, `webFetch_20260318`, `codeExecution_20260120`, `memory_20250818` (plus bash, text editor, computer).
+
+| Tool | Adds | How | Guard | Effort |
+|---|---|---|---|---|
+| Read real PDFs | Check any attached invoice | PDF as a file part; quote check on extracted lines | Demo files only; amounts never to memory | Medium |
+| Web search | Vendor checks, bank-change fraud news, with sources | Anthropic `webSearch` in chat + a "Check a new vendor" skill | Allowed domains; no invoice data in queries; cite | Small |
+| Web fetch | Read a page the person pastes | Anthropic `webFetch` in chat | Only URLs the person gave | Small |
+| Code execution | Exact totals, tax, statement matching | Anthropic `codeExecution` for statement and totals skills | Sandbox; demo data | Small to medium |
+| Memory tools | "Remember that..." / "Forget that" on purpose | `remember` / `forget` tools on Mem0 | Same scrubbing; shows on Your twin | Small |
+| Contract search | Answers from the SOW clause | pgvector on Neon + `searchContracts` | Needs an embeddings key | Medium |
+| Connectors (read) | Real inbox, Coupa, ServiceNow | MCP or APIs as read-only tools | Read-only accounts | Large |
+| Actions with approval | Treasury ticket, Outlook draft | Write tools behind AI SDK tool approval | Never send, approve or pay; shown first | Medium |
+| Ask the person | One question mid-task | Tool that pauses with a question card | One per step | Small |
+
+Recommended order: web search + fetch as "Check a new vendor"; memory tools; real PDFs; actions with approval; code execution and contract search.
