@@ -168,6 +168,12 @@
 - `ARIZE_OTLP_ENDPOINT` is documented for EU accounts (`https://otlp.eu-west-1a.arize.com/v1/traces`).
 - `/api/trace-check` shows masked credential hints (first 4 characters and length of the Space ID, length of the key, whether quotes were pasted) and, on 401/403, what to check.
 
+## 2026-12-27: Mem0 memory for the twin (PR #26, built with Manish)
+- `src/lib/ai/memory.ts`: `MemoryStore` with a Mem0 implementation (hosted, `MEM0_API_KEY`) and a local stand-in. Chat turns and corrected reviews are saved; relevant memories are added to chat replies and skill steps in runs (not replays or the eval). Twin page lists them with Delete; Reset clears them.
+- Scrubbing: amounts and account numbers removed before sending. Fixed: the amount pattern used to swallow the comma after an amount (also in the night scrub).
+- `/api/memory-check` to verify Mem0 on production (this workspace can't reach api.mem0.ai).
+- Manish set `MEM0_API_KEY` in Vercel on 27 Dec.
+
 ## Next
 - All milestones are done. Recording the video is for Manish (script in `docs/VIDEO.md`). Candidate next item: reference data for the invoice check (see the live eval entry).
 

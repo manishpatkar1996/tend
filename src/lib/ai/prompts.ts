@@ -8,6 +8,8 @@ export type AssistantContext = {
   workflows: { name: string; steps: string[] }[];
   skills: { name: string; description: string }[];
   today: string;
+  /** Memories from earlier chats (Mem0), most relevant first. */
+  remembered?: string[];
 };
 
 export function assistantSystem(c: AssistantContext) {
@@ -33,6 +35,9 @@ You can look things up, read-only: lookupPurchaseOrder (Coupa), lookupVendor (ve
 
 ## About ${c.person.name.split(' ')[0]}
 ${c.facts.length ? c.facts.map((f) => `- ${f}`).join('\n') : '- Nothing saved yet.'}
+
+## Remembered from earlier chats
+${c.remembered?.length ? c.remembered.map((f) => `- ${f}`).join('\n') + '\nUse these when they help answer; they may be out of date, so prefer what the chat shows.' : '- Nothing relevant.'}
 
 ## Their workflows
 ${c.workflows.map((w) => `- ${w.name}: ${w.steps.join(', then ') || 'no skills yet'}`).join('\n')}

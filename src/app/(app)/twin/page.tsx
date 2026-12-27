@@ -44,7 +44,9 @@ async function View() {
       ['Sun', '21:00', 'Overnight run: no changes', 'Tend'],
     ],
   });
-  return <TwinView work={section('work')} everywhere={section('everywhere')} rightNow={section('right_now')} workflows={workflows} access={s.access} activity={activity} />;
+  const { memory, memoryMode, safely } = await import('@/lib/ai/memory');
+  const remembered = await safely('list', () => memory().list(s.personaId), null);
+  return <TwinView memories={{ mode: memoryMode(), items: remembered ?? [], failed: remembered === null }} work={section('work')} everywhere={section('everywhere')} rightNow={section('right_now')} workflows={workflows} access={s.access} activity={activity} />;
 }
 
 export default function Page() {

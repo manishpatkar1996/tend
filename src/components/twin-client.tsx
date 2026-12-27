@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { confirmFact, forgetFact, clearRightNow, setAccess } from '@/app/actions';
+import { confirmFact, forgetFact, clearRightNow, setAccess, forgetMemory } from '@/app/actions';
 
 export type Fact = { id: number; text: string; source: string; when: string | null; used: number | null; expires: string | null; conflict: string | null; learned: boolean };
 export type ActivityRow = [string, string, string, string];
@@ -28,7 +28,7 @@ function Row({ x, pending, start }: { x: Fact; pending: boolean; start: (fn: () 
   );
 }
 
-export function TwinView({ work, everywhere, rightNow, workflows, access, activity }: { work: Fact[]; everywhere: Fact[]; rightNow: Fact[]; workflows: { id: string; name: string; prefs: number }[]; access: Record<string, boolean>; activity: ActivityRow[] }) {
+export function TwinView({ memories, work, everywhere, rightNow, workflows, access, activity }: { memories: { mode: 'mem0' | 'local'; items: { id: string; text: string; createdAt: string | null; categories?: string[] }[]; failed: boolean }; work: Fact[]; everywhere: Fact[]; rightNow: Fact[]; workflows: { id: string; name: string; prefs: number }[]; access: Record<string, boolean>; activity: ActivityRow[] }) {
   const [tab, setTab] = useState('knows');
   const [pending, startT] = useTransition();
   const start = (fn: () => Promise<void>) => startT(fn);
@@ -54,6 +54,14 @@ export function TwinView({ work, everywhere, rightNow, workflows, access, activi
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><h2>Right now</h2>{rightNow.length > 0 && <button className="btn ghost" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => start(() => clearRightNow())}>Clear</button>}</div>
             <p className="desc" style={{ margin: '-6px 0 10px' }}>What you’re in the middle of. Clears after 30 days</p>
             <div className="list mem">{rightNow.length ? rightNow.map((x) => <Row key={x.id} x={x} pending={pending} start={start} />) : empty('Nothing right now.')}</div></section>
+          <section className="sec" aria-label="Remembered from your chats">
+            <h2>Remembered from your chats</h2>
+            <p className="desc" style={{ margin: '-6px 0 10px' }}>{memories.mode === 'mem0' ? 'Picked up by Mem0 from what you say in chats and how you correct checks. Account numbers and amounts are removed before anything is sent.' : 'Kept on this server only (Mem0 isn\u2019t connected). Picked up from what you say in chats and how you correct checks.'}</p>
+            <div className="list mem">{memories.failed ? empty('Couldn\u2019t reach Mem0 just now. Try again in a moment.') : memories.items.length ? memories.items.map((x) => (
+              <div className="lrow" key={x.id}><span className="t">{x.text}<br /><small>{[memories.mode === 'mem0' ? 'Mem0' : 'This server', x.categories?.join(', '), x.createdAt ? new Date(x.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) : null].filter(Boolean).join(' \u00b7 ')}</small></span>
+                <button className="btn ghost" disabled={pending} onClick={() => start(() => forgetMemory(x.id))} aria-label={`Delete memory \u201c${x.text}\u201d`}>Delete</button></div>
+            )) : empty('Nothing yet. Tell Tend something about how you work in a chat, like who approves what.')}</div>
+          </section>
           <section className="sec" aria-label="Preferences in your workflows"><h2>Preferences in your workflows</h2>
             <div className="list">{workflows.map((w) => (
               <Link key={w.id} className="lrow" style={{ width: '100%', textAlign: 'left', borderBottom: '1px solid var(--line)' }} href={`/workflows/${w.id}`}><span className="t"><b>{w.name}</b><br /><small>{w.prefs} preference{w.prefs === 1 ? '' : 's'}</small></span><span className="desc">Open</span></Link>

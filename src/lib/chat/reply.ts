@@ -6,6 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { costOf, llmMode, liveModel, mockModel } from '@/lib/ai/models';
 import { readOnlyTools } from '@/lib/ai/tools';
+import { memory, safely, type Remembered } from '@/lib/ai/memory';
 import { assistantSystem } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
 import { composerData } from '@/lib/queries';
@@ -79,7 +80,7 @@ function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; h
 }
 
 /** Answer the person's last message, if it's still waiting for a reply. Safe to call twice: only one call answers. */
-export async function replyToChat(db: Db, personaId: string, chatId: string, o: { model?: LanguageModel } = {}) {
+export async function replyToChat(db: Db, personaId: string, chatId: string, o: { model?: LanguageModel; defer?: (f: () => Promise<unknown>) => void } = {}) {
   const claimed = await db.update(t.chatMessages)
     .set({ payload: sql`${t.chatMessages.payload} - 'awaitingReply'` })
     .where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.personaId, personaId), sql`${t.chatMessages.payload} ->> 'awaitingReply' = 'true'`))
@@ -92,7 +93,12 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   const [state] = await db.select().from(t.demoState);
   const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), eq(t.twinFacts.status, 'ok')))).filter((f) => f.section !== 'skill').map((f) => f.text);
   const cd = await composerData(db, personaId, twin?.toolkit ?? []);
-  const system = assistantSystem({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, today: DAYS[state?.day ?? 0] });
+  const asked0 = String((asked.payload as { text?: string }).text ?? '');
+  const logErr = (msg: string) => db.insert(t.events).values({ type: 'memory_error', data: { personaId, chatId, msg } });
+  const t0 = Date.now();
+  const remembered: Remembered[] = await safely('search', () => memory().search(personaId, asked0, 5), [], logErr);
+  await db.insert(t.events).values({ type: 'memory_search', data: { personaId, chatId, store: memory().kind, found: remembered.length, ms: Date.now() - t0, memories: remembered.map((m) => m.text) } });
+  const system = assistantSystem({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, today: DAYS[state?.day ?? 0], remembered: remembered.map((m) => m.text) });
   const messages = await chatMessagesFor(db, chatId);
   if (chat?.documentId) {
     const [d] = await db.select().from(t.documents).where(eq(t.documents.id, chat.documentId));
@@ -112,6 +118,12 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   } catch (e) {
     answer = `I couldn\u2019t answer that: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`;
   }
-  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: answer } }).returning();
+  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: answer, remembered: remembered.map((r) => r.text) } }).returning();
+  // Save the turn to memory after the answer is shown (Mem0 extracts what's worth keeping).
+  const save = async () => {
+    await safely('add', () => memory().add(personaId, [{ role: 'user', content: asked0 }, { role: 'assistant', content: answer }], { chatId, kind: 'chat' }), undefined, logErr);
+    await db.insert(t.events).values({ type: 'memory_add', data: { personaId, chatId, store: memory().kind, kind: 'chat' } });
+  };
+  if (o.defer) o.defer(save); else await save();
   return m;
 }

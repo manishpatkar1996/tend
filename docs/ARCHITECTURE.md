@@ -54,6 +54,14 @@ The user message carries the document, the PO and vendor records and the missing
 - **Messages**: every row in the chat in order. The person's words are user turns; every card is turned into text as an assistant turn: inputs check, the two questions, the review with each finding's final status and whether the person changed or flagged it, the wrap-up, the draft, single-skill answers. If the chat has a document, its numbered lines go first.
 - One reply per message: the user message carries `awaitingReply`, claimed with an atomic update, so a double click can't answer twice. The page shows "Thinking" and asks for the reply after the message appears.
 
+## Long-term memory (Mem0) (`src/lib/ai/memory.ts`)
+- With `MEM0_API_KEY` set, the twin's long-term memory is Mem0's hosted platform (`mem0ai` SDK, `MemoryClient`). Without it (tests, CI, local) a small in-process store with the same interface stands in.
+- **Writes:** each answered chat turn (the person's words + Tend's answer, saved after the reply is shown with `after()`), and each accepted review that had edits or flags ("I changed Rates to red: ...", "I flagged Bank as ..."). Amounts and account numbers are removed first; names stay (the demo's people are made up). Mem0 is told to keep durable facts about how the person works, not one invoice's contents. Memories are filed under `user_id = tend-<persona>`, `agent_id = tend-twin`.
+- **Reads:** before a chat reply, the 5 memories most relevant to the question go into the assistant prompt ("Remembered from earlier chats"); before a skill step in a run, up to 4 about that vendor and skill go into the skill's instructions. Replays and the eval never use memories, so a skill change is judged on the skill alone.
+- **Control:** Your twin > What it knows lists the memories with Delete; Reset clears them. Memory never changes skills or workflows: those still go through Things to improve.
+- **Safety:** every Mem0 call has a 6 second limit and a fallback; a failure is logged (`memory_error`) and the reply carries on. Events: `memory_search` (found, ms, the memories used), `memory_add`.
+- `/api/health` shows `memory: mem0|local`; `/api/memory-check` (password gate) adds, finds, lists and deletes a test memory for a test user and reports each step.
+
 ## The runner (`src/lib/runner`)
 - A run belongs to a workflow (`runs`); its steps come from `workflow_steps`: `tend` (code), `skill` (executor), `you` (pauses for the person), `gap` (stops: no skill yet).
 - `advance()` runs exactly one step and saves its result and the run state to `run_steps` (unique per run and position). Calling it again for a finished step returns the saved result, so retries are safe.

@@ -46,6 +46,17 @@ test('Monday: Brightline from Home through review, keeper and the vendor email',
   await page.keyboard.press('Enter');
   await expect(page.locator('.a', { hasText: '13 checks fine, 2 Amber, 0 Red. You accepted the review.' })).toBeVisible();
 
+  // Memory: what Sarah says about how she works is remembered (Mem0 live, a local stand-in in tests) and shows on her twin.
+  await page.locator('#composer-input').filter({ visible: true }).fill('Rachel Kim approves anything over $50,000, so loop her in.');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a').filter({ visible: true }).last()).not.toHaveText('');
+  await expect(page.locator('.thinking')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Your twin' }).click();
+  const remembered = page.getByRole('region', { name: 'Remembered from your chats' }).filter({ visible: true });
+  await expect(remembered).toContainText('Rachel Kim approves anything over an amount, so loop her in.');
+  await remembered.getByRole('button', { name: /Delete memory/ }).click();
+  await expect(remembered).toContainText('Nothing yet.');
+
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.locator('[data-task="in-lark"]')).toHaveCount(0);
 });
