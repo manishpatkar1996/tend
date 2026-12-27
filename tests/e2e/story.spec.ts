@@ -52,9 +52,12 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await expect(page.locator('.a').filter({ visible: true }).last()).not.toHaveText('');
   await expect(page.locator('.thinking')).toHaveCount(0);
   await page.getByRole('link', { name: 'Access' }).click();
-  await page.getByRole('tab', { name: 'What Tend knows' }).click();
   const remembered = page.getByRole('region', { name: 'Remembered from your chats' }).filter({ visible: true });
-  await expect(remembered).toContainText('Rachel Kim clears anything over an amount, so loop her in.');
+  // The memory is saved just after the reply shows, so the page may need a moment.
+  await expect(async () => {
+    await page.goto('/access?tab=knows');
+    await expect(remembered).toContainText('Rachel Kim clears anything over an amount, so loop her in.', { timeout: 1500 });
+  }).toPass({ timeout: 15000 });
   await remembered.getByRole('button', { name: /Delete memory/ }).click();
   await expect(remembered).toContainText('Nothing yet.');
 
@@ -80,7 +83,18 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   await review.locator('[data-check="ssi"] .flagbtn').click();
   await page.locator('.menu').getByRole('button', { name: 'Should have escalated' }).click();
   await expect(review.locator('[data-check="ssi"] .flagbtn.on')).toBeVisible();
+  // Lantern opens because the EUR statement wasn't in: what happened, what to do, why.
+  const lantern = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(lantern).toContainText('The EUR statement hadn\u2019t arrived');
+  await lantern.getByRole('button', { name: 'Add a rule: wait until 07:30 for every account' }).click();
+  await expect(lantern.getByRole('button', { name: /Add a rule/ })).toBeDisabled();
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
+  // Feedback on the run: Partly, wrong answer.
+  const fb = page.getByRole('group', { name: 'Feedback on this run' });
+  await fb.getByRole('button', { name: 'Partly' }).click();
+  await fb.getByRole('button', { name: 'Wrong answer' }).click();
+  await fb.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(page.getByText(/Noted: wrong answer\. Tend tells you when it\u2019s fixed\./)).toBeVisible();
   const wrap = page.locator('.wrapcard');
   await expect(wrap.locator('.k')).toHaveText(['Skill gap', 'Missing context', 'For tonight\u2019s run']);
   await wrap.getByRole('button', { name: 'Always wait for the EUR statement' }).click();
@@ -184,6 +198,13 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await fix.getByRole('link', { name: 'See it' }).click();
   await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
   await expect(page.getByText('Re-run with Match and explain cash breaks v1.5, after you accepted the fix.')).toBeVisible();
+  // The accepted fix shows in the flow, marked new.
+  await page.goto('/workflows/nda?tab=improve');
+  await expect(page.locator('.newmark', { hasText: 'New in v1.5: checks for an FX fee' })).toBeVisible();
+  // The suggested Treasury step, accepted on the Improve tab, lands in the flow marked new.
+  const step = page.locator('.ritem', { hasText: 'Add a step: Treasury verifies changed settlement instructions' });
+  await step.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.locator('.fname', { hasText: 'Treasury verifies changed settlement instructions' })).toContainText('New in v1.5');
   // The twin's Activity tab shows the week's real runs and nights.
   await page.goto('/access');
   await page.getByRole('tab', { name: 'Activity' }).click();
@@ -202,17 +223,21 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await reset(page);
   // Onboarding from the Home card.
   await page.getByRole('link', { name: 'Set up my workflows' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome to Tend, Sarah' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Most of your work has a pattern.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show me my work' }).click();
   // Icons stay icon-sized (an unsized SVG once filled the whole Connect card).
   const biggestIcon = () => page.locator('main svg, .scrollarea svg').evaluateAll((els) => Math.max(0, ...els.map((e) => e.getBoundingClientRect().width)));
   expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
   await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.oblane', { hasText: 'Daily' })).toContainText('Daily cash breaks');
   expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByLabel('Add work Tend missed').fill('Settlement instruction changes');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'That\u2019s my work' }).click();
+  await expect(page.getByRole('heading', { name: 'Tend can do part of it' })).toBeVisible();
   await page.getByRole('button', { name: 'Set up my workflows' }).click();
+  await expect(page.getByRole('heading', { name: 'It gets better' })).toBeVisible();
   await page.getByRole('button', { name: 'Go to Home' }).click();
   await expect(page.getByRole('heading', { name: /Good morning, Sarah/ })).toBeVisible();
   await expect(page.getByText('Set up Tend for your work')).toHaveCount(0);
@@ -243,7 +268,7 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await night.getByRole('button', { name: 'Start Thursday' }).click({ timeout: 15000 });
   await expect(page.getByText('On its own matched 2 new statements this morning.')).toBeVisible();
   await expect(page.locator('[data-state="ready"]').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true })).toContainText('You let a workflow run on its own');
+  await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true })).toContainText('Correct a result and say why');
 
   // Edit the cash breaks workflow's steps.
   await page.goto('/workflows/nda');
@@ -259,8 +284,23 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   // Create a workflow from a suggestion, and a skill from a description.
   await page.goto('/workflows/new?from=vsetup');
   await expect(page.getByRole('heading', { name: 'Set up a suggested workflow' })).toBeVisible();
-  await page.getByRole('button', { name: 'Create workflow' }).click();
+  await page.getByRole('button', { name: 'Try it on 3 past examples' }).click();
+  const trial = page.getByRole('region', { name: 'Try it on past examples' });
+  await trial.locator('[data-example="0"]').getByRole('button', { name: 'Approve' }).click();
+  await trial.locator('[data-example="1"]').getByRole('button', { name: 'Approve' }).click();
+  await trial.locator('[data-example="2"]').getByRole('button', { name: 'Fix it' }).click();
+  await expect(trial).toContainText('3 become this workflow\u2019s first saved answers');
+  await page.getByRole('button', { name: 'Turn it on' }).click();
   await expect(page.getByRole('heading', { name: 'Settlement instruction changes', level: 1 })).toBeVisible();
+  // Or draft one from the team's procedure document.
+  await page.goto('/workflows/new');
+  await page.getByRole('button', { name: 'Use the sample SSI procedure' }).click();
+  await expect(page.getByText(/Your procedure says \u201clarge\u201d in step 5\. Above what amount\?/)).toBeVisible();
+  await expect(page.locator('.fname', { hasText: 'You review everything' }).first()).toBeVisible();
+  // Prepare ahead in the workflow's settings.
+  await page.goto('/workflows/nda?tab=settings');
+  await page.getByRole('switch', { name: 'Prepare ahead' }).click();
+  await expect(page.getByRole('switch', { name: 'Prepare ahead' })).toHaveAttribute('aria-checked', 'true');
   await page.goto('/skills/new');
   await page.getByRole('button', { name: 'Describe' }).click();
   await page.getByLabel('Name').fill('Check new settlement instructions');

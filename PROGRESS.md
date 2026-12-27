@@ -222,3 +222,12 @@
 - The old Impact block ("This week with AI") is gone from Home; `impact()` stays for now (the Workflows page and tests use parts of it).
 - Tested: typecheck, lint, 78 unit, 28 e2e.
 - Next: M10b (Today actions in place, cloud Lanes and Week views, Alex's team Home, removing Mike), then M11.
+
+## 2026-12-27: M11 to M15 (first versions)
+- M11 workflow page: the flow stays on the left; the right pane has Overview, Runs, Improve (for everyone, your preferences, history) and Settings (Prepare ahead, rules on the inputs with a suggested rule, limits). Autonomy path in the header. Accepted improvements show "New in v1.x" in the flow. New columns `workflows.input_rules` and `workflows.prepare_ahead` (migration 0004).
+- M12: feedback bar after every accepted review (Yes, Partly, No, reasons; stored in `run_feedback` with a cause). Lantern opens in chat when a run gets stuck (the late EUR statement): what happened, what to do (draft a query, add a 07:30 rule, ask), why, learn more. The night's fix mentions what she flagged.
+- M13: create a workflow from the team's procedure (paste an SOP; `src/lib/skills/sop.ts`, Haiku live, rules in mock) with questions for vague words; try a draft on past examples before turning it on.
+- M14: onboarding is a five-beat story (the idea with the dot field, connect, the reveal in lanes, what Tend can do, it gets better); it can end by opening this morning's statement.
+- M15: lessons come from the person's data (`src/lib/lessons.ts`): eight lessons, levels, done counted from signals, Prepare ahead is lesson 7. Alex's Home shows where people get stuck and lessons by step.
+- Calls made while Manish was away: Lantern opens inside the chat (fixed panel on wide screens) rather than as a global side panel; the lesson picker is rule-based, not model-based; input rules are shown and editable but not yet enforced by the runner; Mike is still in the demo.
+- Tested: typecheck, lint, 85 unit, 28 e2e (story extended with Lantern, feedback, trial, SOP, Prepare ahead, New markers).

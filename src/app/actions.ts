@@ -221,7 +221,7 @@ export async function createSkillFromFile(body: string) {
 }
 
 /** Finish onboarding: drop workflows that aren't theirs, add the ones they named, mark the twin as set up. */
-export async function finishOnboarding(o: { notMine: string[]; added: string[] }) {
+export async function finishOnboarding(o: { notMine: string[]; added: string[]; then?: 'home' | 'try' }) {
   const db = await getDb();
   const personaId = await getPersonaId();
   const { workflows: wfs, workflowSteps: ws } = await import('@/db/schema');
@@ -233,6 +233,12 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[] }
   }
   await db.update(twins).set({ onboarded: true }).where(eq(twins.personaId, personaId));
   revalidatePath('/', 'layout');
+  if (o.then === 'try') {
+    const { openTask } = await import('@/lib/chat/service');
+    const day = (await db.select().from(demoState).where(eq(demoState.id, 1)))[0]?.day ?? 0;
+    const chatId = day === 0 ? await openTask(db, personaId, 0, 'in-lark') : null;
+    if (chatId) redirect(`/chat/${chatId}`);
+  }
   redirect('/');
 }
 
@@ -257,4 +263,41 @@ export async function uploadDocument(form: FormData): Promise<{ doc: import('@/l
     console.error('upload failed', e);
     return { error: 'The upload didn\u2019t work. Try again in a moment.' };
   }
+}
+
+/** Workflow settings (v2): input rules and Prepare ahead. Only the owner's workflows change. */
+async function ownWorkflow(id: string) {
+  const db = await getDb();
+  const { workflows } = await import('@/db/schema');
+  const [w] = await db.select().from(workflows).where(eq(workflows.id, id));
+  if (!w || (w.ownerId && w.ownerId !== (await getPersonaId()))) return null;
+  return { db, w, workflows };
+}
+
+export async function setInputRule(workflowId: string, index: number, on: boolean) {
+  const o = await ownWorkflow(workflowId);
+  if (!o || !o.w.inputRules[index]) return;
+  await o.db.update(o.workflows).set({ inputRules: o.w.inputRules.map((r, i) => (i === index ? { ...r, on } : r)) }).where(eq(o.workflows.id, workflowId));
+  refresh();
+}
+
+export async function addInputRule(workflowId: string, text: string) {
+  const t = text.trim().slice(0, 200);
+  const o = await ownWorkflow(workflowId);
+  if (!o || !t) return;
+  await o.db.update(o.workflows).set({ inputRules: [...o.w.inputRules, { text: t, on: true, source: 'Added by you' }] }).where(eq(o.workflows.id, workflowId));
+  refresh();
+}
+
+export async function setPrepareAhead(workflowId: string, on: boolean) {
+  const o = await ownWorkflow(workflowId);
+  if (!o) return;
+  await o.db.update(o.workflows).set({ prepareAhead: on }).where(eq(o.workflows.id, workflowId));
+  refresh();
+}
+
+/** Draft a workflow from a pasted procedure document (SOP). Nothing is saved until the person creates it. */
+export async function draftWorkflowFromSop(text: string) {
+  const { draftFromSop } = await import('@/lib/skills/sop');
+  return draftFromSop(text);
 }

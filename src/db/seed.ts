@@ -7,6 +7,15 @@ import { GOLDEN, LICENSE_CHECKS, NDA_BODY_V3 } from '../lib/skills/fixtures';
 import type { Db } from './client';
 
 const D: any = data;
+// Plain-English checks on each workflow's inputs (v2). Tend runs them before the skill.
+const INPUT_RULES: Record<string, { text: string; on: boolean; source: string }[]> = {
+  nda: [
+    { text: 'Opening balance equals yesterday\u2019s closing balance in the ledger', on: true, source: 'From the reconciliation procedure' },
+    { text: 'Every Fund A cash account is on a statement', on: true, source: 'From the reconciliation procedure' },
+    { text: 'Statement date is the last business day', on: true, source: 'Added by Sarah' },
+  ],
+  stmt: [{ text: 'Every position in the books is on the file', on: true, source: 'From the reconciliation procedure' }],
+};
 const SRC_APP: Record<string, string> = { outlook: 'outlook', teams: 'teams', coupa: 'coupa', servicenow: 'servicenow', cal: 'cal', tend: 'tend' };
 
 export function workflowStepsFor(w: any): { name: string; kind: string; skillId: string | null; description: string; whenText: string | null; produces: string | null; gate: boolean }[] {
@@ -36,7 +45,7 @@ export async function seedIfEmpty(db: Db) {
 }
 
 export async function resetDemo(db: Db) {
-  await db.execute(sql`truncate table events, signals, proposals, nights, findings, run_steps, runs, chat_messages, chats, started_tasks, tasks, keepers, skill_versions, workflow_prefs, workflow_steps, workflows, skills, twin_facts, twins, documents, purchase_orders, vendors, demo_state, personas restart identity cascade`);
+  await db.execute(sql`truncate table run_feedback, events, signals, proposals, nights, findings, run_steps, runs, chat_messages, chats, started_tasks, tasks, keepers, skill_versions, workflow_prefs, workflow_steps, workflows, skills, twin_facts, twins, documents, purchase_orders, vendors, demo_state, personas restart identity cascade`);
   await seed(db);
 }
 
@@ -67,6 +76,7 @@ export async function seed(db: Db) {
   for (const [i, w] of D.workflows.entries()) {
     const det = D.wfDetail[w.id] || { sources: [], inputs: [], rules: [], output: null, time: [null, null] };
     await db.insert(t.workflows).values({ id: w.id, ownerId: 'sarah', name: w.name, description: w.ev, perWeek: w.per || 0, perLabel: w.perLabel || null, isNew: !!w.isNew, sources: det.sources.map(([app, where, what]: any) => ({ app: SRC_APP[app] || app, where, what })), inputs: det.inputs.map(([name, format, from, required]: any) => ({ name, format, from, required })), rules: det.rules, output: det.output, timeWith: det.time?.[0] ?? null, timeBefore: det.time?.[1] ?? null, coverage: w.cov || null, createdFrom: i < 6 ? 'onboarding' : null });
+    if (INPUT_RULES[w.id]) await db.update(t.workflows).set({ inputRules: INPUT_RULES[w.id] }).where(sql`id = ${w.id}`);
     await db.insert(t.workflowSteps).values(workflowStepsFor(w).map((s, position) => ({ workflowId: w.id, position, ...s })));
   }
   for (const [wid, prefs] of Object.entries(D.wfPrefs) as any) await db.insert(t.workflowPrefs).values(prefs.map((p: any) => ({ workflowId: wid, personaId: 'sarah', text: p.t, source: p.src, whenLabel: p.when || null })));

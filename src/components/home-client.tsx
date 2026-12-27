@@ -20,3 +20,14 @@ export function AutoRunAsk({ ask }: { ask: boolean }) {
     </section>
   );
 }
+
+/** All eight lessons under the Next lesson card: done, next, and to come. */
+export function LessonList({ lessons }: { lessons: { n: number; title: string; kind: string; done: boolean; next: boolean }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button className="linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide all lessons' : 'See all lessons'}</button>
+      {open && <ol className="lessonlist">{lessons.map((l) => <li key={l.n} className={l.done ? 'done' : l.next ? 'next' : ''}><span className="tnum">{l.done ? '\u2713' : l.n}</span><span>{l.title}<small>{l.kind}</small></span></li>)}</ol>}
+    </div>
+  );
+}

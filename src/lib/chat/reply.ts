@@ -40,6 +40,8 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>):
     case 'how': return '[Listed skills for cash breaks: Match and explain cash breaks, Draft a custodian query, Match position breaks]';
     case 'wrongskill': return '[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet.]';
     case 'note': return `[Note] ${p.text}`;
+    case 'lantern': return `[Lantern opened: the run got stuck] What happened: ${p.happened} Why: ${p.why}`;
+    case 'feedback': return p.done ? `[Feedback on this run: ${p.answer}${(p.reasons as string[] | undefined)?.length ? `, ${(p.reasons as string[]).join(', ')}` : ''}]` : null;
     default: return null;
   }
 }

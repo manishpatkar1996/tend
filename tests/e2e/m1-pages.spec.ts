@@ -112,12 +112,18 @@ test.describe('Workflow page', () => {
     const runs = page.getByRole('region', { name: 'Recent runs' });
     await runs.getByRole('button', { name: /Halden statement, Thursday/ }).click();
     await expect(runs.getByText('You changed 1 line')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Autonomy path' })).toContainText('Review at the end');
+    await page.getByRole('tab', { name: 'Settings' }).click();
     await expect(page.getByRole('region', { name: 'Rules' }).getByText('Breaks over $1M go to Rachel Kim')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Input rules' }).getByText('Every Fund A cash account is on a statement')).toBeVisible();
+    await page.getByRole('tab', { name: 'Improve' }).click();
+    await expect(page.getByRole('region', { name: 'History' })).toContainText('Match and explain cash breaks v1.3');
   });
 
   test('adds and deletes a preference', async ({ page }) => {
     await login(page);
     await page.goto('/workflows/payq');
+    await page.getByRole('tab', { name: 'Improve' }).click();
     const prefs = page.getByRole('region', { name: 'How you like it done' });
     await prefs.getByLabel('Add a preference').fill('Mention the custodian reference');
     await prefs.getByRole('button', { name: 'Add', exact: true }).click();
