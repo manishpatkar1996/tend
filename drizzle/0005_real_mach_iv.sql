@@ -1,0 +1,1 @@
+ALTER TABLE "started_tasks" ADD COLUMN "state" text DEFAULT 'started' NOT NULL;

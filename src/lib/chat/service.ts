@@ -189,7 +189,7 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
   if (after.status === 'needs_input' && st.needs?.kind === 'inputs') await openLantern(db, personaId, chatId, run.id, 'stopped_input', d.who);
-  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: `Daily cash breaks needs the ${st.needs.missing.join(' and ')} before it matches this statement. Ask the custodian for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
+  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: st.needs.rule ? `Waiting, as your input rule asks. ${st.needs.why ?? ''} Run it again when it arrives, or turn the rule off in the workflow\u2019s settings.` : `Daily cash breaks needs the ${st.needs.missing.join(' and ')} before it matches this statement. Ask the custodian for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
   if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}. Try again in a moment.` }));
   const steps = await db.select().from(t.runSteps).where(eq(t.runSteps.runId, run.id));
   const tokens = steps.reduce((n, x) => n + (x.tokensIn ?? 0) + (x.tokensOut ?? 0), 0);

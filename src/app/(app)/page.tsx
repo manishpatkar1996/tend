@@ -7,16 +7,15 @@ import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsW
 import { coverage, progress } from '@/lib/stats';
 import { nextLesson, doneLessons, LESSONS, levelFor } from '@/lib/lessons';
 import { LessonList } from '@/components/home-client';
+import { TodayList } from '@/components/today-list';
 import { WorkCloud, type CloudItem } from '@/components/work-cloud';
 import { Icon } from '@/components/icon';
-import { SrcTag } from '@/components/src-tag';
 import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
 import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable, events as eventsTable, signals as signalsTable, workflows as workflowsTable } from '@/db/schema';
 import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
 
-const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
@@ -36,7 +35,8 @@ const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cad
 // Made-up team figures for Alex: why Lantern opened, and lessons finished by step.
 const STUCK: [string, number, string][] = [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, 'Sarah forked one on Wednesday: feature it']];
 const TEAM_LESSONS = [38, 31, 35, 17, 12, 6, 9, 5];
-const STATE: Record<string, [string, string]> = { needs: ['Needs you', 'needs'], ready: ['Ready', 'ready'], waiting: ['Waiting', 'waiting'] };
+// Made-up team totals for Alex's Home.
+const TEAM_TILES: [string, string, string][] = [['31 of 41', 'people used Tend this week', 'Up from 24 last week'], ['13', 'workflows running on their own', 'Across 9 people'], ['6', 'fixes taught by the team', 'Re-tested before they went live'], ['2.1 days', 'from a flag to a fix', 'Median, this month']];
 const ORDER = ['ready', 'needs', 'waiting'];
 
 async function HomeView() {
@@ -49,7 +49,7 @@ async function HomeView() {
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const picked = tasks.filter((x) => x.grp !== 'waiting' && (x.workflowId || x.skillId)).length;
-  const first = tasks.find((x) => x.grp === 'ready') ?? tasks.find((x) => x.grp === 'needs');
+  const first = tasks.find((x) => x.grp === 'ready' && !x.later) ?? tasks.find((x) => x.grp === 'needs' && !x.later);
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
   const openCount = improve.filter((p) => p.status === 'open').length;
   const [halden] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(andOp(eqOp(chatsTable.personaId, s.personaId), eqOp(chatsTable.documentId, 'corvane')));
@@ -83,7 +83,6 @@ async function HomeView() {
     }),
     ...spotted.map((p) => ({ id: p.apply ?? p.id, name: p.title, href: `/workflows/new?from=${p.apply}`, effort: CLOUD[p.apply ?? '']?.effort ?? 2, steps: ((p.diff as { steps?: unknown[] } | null)?.steps ?? []).length || 4, cadence: CLOUD[p.apply ?? '']?.cadence ?? 'monthly', cadenceLabel: CLOUD[p.apply ?? '']?.cadenceLabel ?? 'Spotted', share: 0, skill: 'spotted' as const, skillName: null, insight: CLOUD[p.apply ?? '']?.insight ?? p.detail ?? '', cluster: CLOUD[p.apply ?? '']?.cluster ?? 'Cash' })),
   ];
-  const firstWeek = s.day === 0 && !alex;
   const sentence = alex
     ? `${needs} thing${needs === 1 ? '' : 's'} to act on across Operations.`
     : `${needs + ready ? `${needs + ready} thing${needs + ready === 1 ? '' : 's'} today` : 'Nothing needs you right now'}.${picked ? ` Tend has the right workflow ready for ${picked === needs + ready ? 'all of them' : `${picked} of them`}.` : ''}${ready ? ` ${ready} already matched on its own.` : ''}`;
@@ -94,26 +93,14 @@ async function HomeView() {
       {tasks.length === 0 ? (
         <div className="panel"><h3>You&rsquo;re all caught up</h3><p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p></div>
       ) : (
-        <div className="list todaylist">
-          {tasks.slice().sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp)).map((it) => (
-            <div key={it.id} className={'qrow' + (it.grp === 'waiting' ? ' muted' : '')} data-task={it.id} data-state={it.grp}>
-              <span className="qi"><Icon name={TYPE_ICON[it.type] || 'file'} /></span>
-              <div className="qbody">
-                <div className="qsrc"><span className={'state ' + (STATE[it.grp]?.[1] ?? '')}>{STATE[it.grp]?.[0] ?? it.grp}</span><SrcTag app={it.sourceApp} where={it.sourceWhere} /><span className="desc">{it.meta}</span></div>
-                <div className="qt">{it.title}{it.result && <span className="pill" style={{ marginLeft: 4 }}>{it.result}</span>}</div>
-                {(it.workflowId || it.skillId) && (
-                  <div className="qx">
-                    {it.workflowId && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}
-                    {it.skillId && <span className="mini"><Icon name="leaf" /> {sk[it.skillId]}{it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}</span>}
-                    {!it.skillId && it.workflowId === 'lic' && <span className="mini gapmini">No skill yet</span>}
-                  </div>
-                )}
-                {it.coach && <div className="coach">{it.coach}</div>}
-              </div>
-              {it.action && (it.go && GO[it.go] ? <Link className={'btn' + (it === first ? ' pri' : '')} href={GO[it.go]}>{it.action}</Link> : <TaskButton taskId={it.id} label={it.action} primary={it === first} />)}
-            </div>
-          ))}
-        </div>
+        <TodayList canSetAside={!alex} rows={tasks.slice().sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp)).map((it) => ({
+          id: it.id, grp: it.grp, type: it.type, title: it.title, meta: it.meta, sourceApp: it.sourceApp, sourceWhere: it.sourceWhere, result: it.result,
+          workflowId: it.workflowId, workflowName: it.workflowId ? wf[it.workflowId] ?? null : null,
+          skillName: it.skillId ? `${sk[it.skillId]}${it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}` : null,
+          noSkill: !it.skillId && it.workflowId === 'lic', coach: it.coach, action: it.action,
+          href: it.go && GO[it.go] ? GO[it.go] : null, primary: it === first, later: it.later,
+          steps: wfs.find((w) => w.id === it.workflowId)?.steps.map((x) => x.name) ?? [],
+        }))} />
       )}
     </section>
   );
@@ -158,9 +145,17 @@ async function HomeView() {
         <h1 className="hello">{s.day === 0 ? 'Good morning' : 'Morning'}, {s.persona.first}</h1>
         <p className="sub">{sentence}{lesson?.action ? ` Next lesson: ${lesson.title.charAt(0).toLowerCase() + lesson.title.slice(1)}.` : ''}</p>
       </header>
-      {!s.onboarded && <section className="panel trustask" style={{ marginTop: 14 }}><h2>Set up Tend for your work</h2><p className="desc" style={{ margin: '6px 0 10px' }}>Four short steps: connect, check the work Tend found, the skills for each step, and how it works. About two minutes.</p><Link className="btn pri" href="/onboarding">Set up my workflows</Link></section>}
+      {!s.onboarded && <section className="panel trustask setupbar" aria-label="Set up Tend for your work"><div><h2>Set up Tend for your work</h2><p className="desc">Connect, check the work Tend found, and see how it works. About two minutes.</p></div><Link className="btn pri" href="/onboarding">Set up my workflows</Link></section>}
       <StartComposer data={composer} placeholder="Ask anything, or type @ to run a workflow" down />
-      {firstWeek && cloud.length > 0 && <WorkCloud items={cloud} />}
+      {progressRow}
+      {alex && (
+        <section className="progress" aria-label="Operations this week">
+          <div className="qh"><h2>Operations this week</h2><span className="desc">Team totals only, never one person&rsquo;s numbers</span></div>
+          <div className="ptiles">
+            {TEAM_TILES.map(([n, l, sm]) => <div className="ptile" key={l}><b className="num">{n}</b><span>{l}</span><small>{sm}</small></div>)}
+          </div>
+        </section>
+      )}
       <div className="homelay">
         <div className="homemain">{today}</div>
         <aside className="homerail">
@@ -207,8 +202,7 @@ async function HomeView() {
           )}
         </aside>
       </div>
-      {progressRow}
-      {!firstWeek && cloud.length > 0 && <WorkCloud items={cloud} />}
+      {cloud.length > 0 && <WorkCloud items={cloud} day={s.day} />}
       {!alex && <p className="demo" style={{ marginTop: 14 }}>Sources are Outlook, Teams, the fund ledger and ServiceNow. Sample data: the Northbridge statement (Monday), Halden statement (Tuesday) and Larch Mining corporate action (Wednesday) run end to end.</p>}
     </div></div>
   );
