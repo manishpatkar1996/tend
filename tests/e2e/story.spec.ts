@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -47,6 +48,10 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
 
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
+  // The review, its sources and the feedback bar have no serious accessibility problems (once the rows have faded in).
+  await page.waitForTimeout(1500);
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   await page.getByRole('button', { name: 'Draft a custodian query' }).click();
   await expect(page.locator('.formcard', { hasText: 'Hi Ravi' })).toBeVisible();
   await expect(page.getByText('Draft query to Northbridge Custody. Not sent.')).toBeVisible();

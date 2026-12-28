@@ -270,3 +270,4 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Narrow pages (Access, Create a workflow, a skill, New skill) now start at the same left edge as Home and Workflows instead of floating in the middle.
 - Bug: running an item you had put off until later left it in Later today. Starting it now marks it started (unit test added).
 - Call: the autonomy ask still jumps from review-at-the-end to on its own, because the story and tests depend on it; the copy now justifies it with the rule.
+- Accessibility: new `tests/e2e/m9-a11y.spec.ts` runs axe (WCAG 2 A/AA) on nine main pages in dark and three in light; the story test checks the chat review too. Fixed the two serious findings: the work map was an image role holding links (now a group), and the workflow list rows had no list item role.
