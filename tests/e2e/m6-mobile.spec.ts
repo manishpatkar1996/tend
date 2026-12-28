@@ -24,9 +24,9 @@ test('Phone: pages fit the screen and the menu opens and closes', async ({ page 
     await noSideScroll(page);
   }
   await page.goto('/');
-  // In the first week the work cloud comes first; Today is one scroll down.
-  await page.locator('[data-task="in-lark"] button').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-task="in-lark"] button')).toBeInViewport();
+  // Today sits below the progress tiles on a phone.
+  await page.locator('[data-task="in-lark"] .qrowact button').scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-task="in-lark"] .qrowact button')).toBeInViewport();
   await page.getByRole('button', { name: 'Open menu' }).click();
   await expect(page.locator('.side').getByRole('link', { name: 'Workflows' })).toBeInViewport();
   await page.getByRole('button', { name: 'Close menu' }).click({ position: { x: 360, y: 400 } });

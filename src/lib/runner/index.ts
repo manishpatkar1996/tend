@@ -1,6 +1,7 @@
 // The workflow runner. State lives in Postgres; each call to advance() runs exactly one step and saves it.
 // Ported from docs/spike/spike.mjs. Step kinds: tend (code), skill (the skill executor), you (always pauses),
 // gap (blocks and asks for a skill). The client calls advance() until the run stops, and resume() at a gate.
+import { checkInputRules, type InputRule } from './rules';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
@@ -66,6 +67,13 @@ async function execute(ctx: RunContext, step: Step, deps: RunnerDeps): Promise<O
     if (missingRequired.length) {
       state.needs = { kind: 'inputs', missing: missingRequired };
       return { state, status: 'needs_input', stepIndex: pos, stepStatus: 'needs_input', output: { missingRequired } };
+    }
+    const rules = checkInputRules((workflow.inputRules ?? []) as InputRule[], found, workflow.inputs.map((i) => i.name));
+    if (rules.length) await emit(db, run.id, 'input_rules', { rules });
+    const stop = rules.find((r) => r.result === 'stop');
+    if (stop) {
+      state.needs = { kind: 'inputs', missing: stop.missing ?? [], rule: stop.text, why: stop.why };
+      return { state, status: 'needs_input', stepIndex: pos, stepStatus: 'needs_input', output: { rule: stop.text } };
     }
     delete state.needs;
     return next({ output: { found, missingOptional } });

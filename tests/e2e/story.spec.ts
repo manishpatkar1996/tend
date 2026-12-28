@@ -19,7 +19,14 @@ const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { na
 test('Monday: the Northbridge statement from Home through review, saved answer and the custodian query', async ({ page }) => {
   await signIn(page);
   await reset(page);
-  await page.locator('[data-task="in-lark"] button').click();
+  // Set an item aside for later today, then undo it.
+  await page.locator('[data-task="in-lark"] .qopen').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Later today' }).click();
+  await expect(page.getByText('Later today', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('[data-task="in-lark"]')).toContainText('Later');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('[data-task="in-lark"] .state')).toHaveText('Needs you');
+  await page.locator('[data-task="in-lark"] .qrowact button').click();
   await expect(page).toHaveURL(/\/chat\/c/);
   await expect(page.getByText('Checking the inputs')).toBeVisible();
   await expect(page.getByText('The fund ledger isn\u2019t connected, so I\u2019ll ask you')).toBeVisible();
@@ -163,7 +170,7 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await signIn(page);
   await reset(page);
   // Monday
-  await page.locator('[data-task="in-lark"] button').click();
+  await page.locator('[data-task="in-lark"] .qrowact button').click();
   await btn(page, 'Match the statement').click();
   await page.locator('.review').filter({ visible: true }).getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
@@ -174,7 +181,7 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(page.getByRole('heading', { name: /Morning, Sarah/ })).toBeVisible();
   await expect(page.getByText('Your Northbridge match is now a saved answer.')).toBeVisible();
   // Tuesday
-  await page.locator('[data-task="in-corv"] button').filter({ visible: true }).click();
+  await page.locator('[data-task="in-corv"] .qrowact button').filter({ visible: true }).click();
   await btn(page, 'Match the statement').click();
   await expect(page.getByRole('heading', { name: 'Halden Prime statement', level: 2 })).toBeVisible();
   const review = page.locator('.review').filter({ visible: true });
@@ -249,7 +256,7 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
     await night.getByRole('button', { name: `Start ${next}` }).click({ timeout: 15000 });
   }
   // The corporate action: wrong skill, fork it, match it with the new skill.
-  await page.locator('[data-task="in-lic"] button').filter({ visible: true }).click();
+  await page.locator('[data-task="in-lic"] .qrowact button').filter({ visible: true }).click();
   await expect(page.getByText('This is a corporate action, not a cash statement.')).toBeVisible();
   await btn(page, 'Fork Match and explain cash breaks into a corporate action skill').click();
   await expect(page.getByText('Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.')).toBeVisible();
@@ -313,7 +320,7 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
 
 test('The demo reset link puts the story back to Monday, after signing in if needed', async ({ page }) => {
   await signIn(page);
-  await page.locator('[data-task="in-lark"] button').click();
+  await page.locator('[data-task="in-lark"] .qrowact button').click();
   await expect(page).toHaveURL(/\/chat\/c/);
   await expect(page.locator('.recent', { hasText: 'Northbridge Custody statement' })).toBeVisible();
   await page.context().clearCookies();

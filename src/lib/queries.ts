@@ -7,10 +7,12 @@ import { DAYS } from './session';
 export async function tasksFor(db: Db, personaId: string, day: number, autoRun: boolean) {
   const [nda] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
   const v = nda?.liveVersion ?? 3;
-  const started = new Set((await db.select().from(t.startedTasks).where(eq(t.startedTasks.personaId, personaId))).map((s) => s.taskId));
+  const marks = await db.select().from(t.startedTasks).where(eq(t.startedTasks.personaId, personaId));
+  const hidden = new Set(marks.filter((m) => m.state !== 'later').map((m) => m.taskId));
+  const later = new Set(marks.filter((m) => m.state === 'later').map((m) => m.taskId));
   const rows = await db.select().from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day))).orderBy(t.tasks.position);
-  return rows.filter((r) => {
-    if (started.has(r.id)) return false;
+  return rows.map((r) => ({ ...r, later: later.has(r.id) })).filter((r) => {
+    if (hidden.has(r.id)) return false;
     if (r.cond === 'auto_run') return autoRun;
     if (r.cond === 'not_auto_run') return !autoRun;
     if (r.cond === 'skill_v5') return v >= 5;

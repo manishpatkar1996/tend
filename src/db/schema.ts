@@ -164,6 +164,7 @@ export const tasks = pgTable('tasks', {
 export const startedTasks = pgTable('started_tasks', {
   taskId: text('task_id').notNull(),
   personaId: text('persona_id').notNull(),
+  state: text('state').notNull().default('started'), // started | later | not_mine
 }, (t) => [primaryKey({ columns: [t.taskId, t.personaId] })]);
 
 // Runs

@@ -2,9 +2,9 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath, refresh } from 'next/cache';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, proposals, workflowPrefs, twinFacts, skills, twins } from '@/db/schema';
+import { demoState, proposals, workflowPrefs, twinFacts, skills, twins, startedTasks, events, tasks as tasksTable } from '@/db/schema';
 import { resetDemo } from '@/db/seed';
 import { PERSONAS, getPersonaId } from '@/lib/session';
 import { AUTH_COOKIE, passwordToken, safeNext } from '@/lib/auth';
@@ -300,4 +300,17 @@ export async function setPrepareAhead(workflowId: string, on: boolean) {
 export async function draftWorkflowFromSop(text: string) {
   const { draftFromSop } = await import('@/lib/skills/sop');
   return draftFromSop(text);
+}
+
+
+/** Today on Home: put an item off until later today, say it isn't yours, or undo either. Tend never deletes the item. */
+export async function setTaskState(taskId: string, state: 'later' | 'not_mine' | null) {
+  const db = await getDb();
+  const personaId = await getPersonaId();
+  const [task] = await db.select({ title: tasksTable.title, workflowId: tasksTable.workflowId }).from(tasksTable).where(and(eq(tasksTable.id, taskId), eq(tasksTable.personaId, personaId)));
+  if (!task) return;
+  await db.delete(startedTasks).where(and(eq(startedTasks.taskId, taskId), eq(startedTasks.personaId, personaId), ne(startedTasks.state, 'started')));
+  if (state) await db.insert(startedTasks).values({ taskId, personaId, state });
+  await db.insert(events).values({ type: 'task_set_aside', data: { taskId, personaId, state, title: task.title, workflowId: task.workflowId } });
+  refresh();
 }

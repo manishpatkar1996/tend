@@ -195,7 +195,7 @@
 ## Needs Manish
 - To turn on tracing: create a free Arize AX account, then in Vercel (Settings > Environment Variables, Production) add `ARIZE_SPACE_ID` and `ARIZE_API_KEY` from Arize's Settings > API keys, and redeploy. `/api/health` then shows `tracing: arize`.
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
-- The backlog is done. Add new items to BACKLOG.md, or pause the scheduled build task.
+- Tracing still returns 403 (refused credentials). Open `/api/trace-check` on production and share what it says (it shows masked hints, never the key). Usual causes: the Space ID copied from the wrong place (use the ID from Space Settings, not the space name), a key from another space, or an EU account (set `ARIZE_OTLP_ENDPOINT`).
 
 ## 2026-12-27: M8 design refresh (Vercel and Mem0 cues)
 - Tokens are now monochrome (black and white, neutral greys) with one violet accent kept for what Tend did; primary buttons are ink on paper.
@@ -239,3 +239,13 @@
 - Removed `scripts/tmp` (screenshot capture for the deck).
 - Deck for Diana: "Tend: from repeated work to adopted AI" (Claude Slides, private, 17 slides): https://claude.ai/artifact/1idUCso9TXdjTdJjSvmE7X
 - Still open: M10b (Today actions in place, J/K keys, cloud lanes and week views), removing Mike, enforcing input rules in the runner, renaming internal ids, Arize 403.
+
+## 2026-12-28: Home order, moving work map, Today actions, input rules (built in chat with Manish)
+- Home order: header, composer, Your progress, then Today beside the rail (Next lesson, What Tend learned, Featured for Operations), then Your work. The set-up card is a slim bar.
+- Your work moves: bubbles drift, dots show new work arriving (violet where Tend handles it), the fill is a moving water level, and faint lines with flowing dashes join work that shares inputs. All motion stops with reduced motion. Keyboard focus wins over the pointer for the info card.
+- Map, Lanes (daily, weekly, monthly, now and then, with hours and share) and Week (Mon to Fri, filled when done with Tend) views.
+- Today: open an item in a side sheet (what Tend will do, the workflow's steps, the tip), Later today and Not mine with Undo (new `started_tasks.state`, migration 0005; logged as `task_set_aside` events), J/K and Enter, Escape closes.
+- Input rules are enforced by the runner (see ARCHITECTURE). The Lantern rule "wait until 07:30" now stops a run while a statement is missing.
+- Alex's Home: Operations this week (team totals only).
+- Calls made: Mike stays for now (page tests rely on his data); internal id renames stay deferred (no user-visible change, large migration).
+- Tracing: the exporter sends every header Arize's own SDK sends; a 403 means Arize refused the credentials. See "Needs Manish".

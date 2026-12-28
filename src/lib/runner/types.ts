@@ -20,7 +20,7 @@ export type RunState = {
   answer?: string;
   amount?: number;
   /** Why the run stopped, when it isn't running. */
-  needs?: { kind: 'inputs'; missing: string[] } | { kind: 'skill'; position: number; step: string };
+  needs?: { kind: 'inputs'; missing: string[]; rule?: string; why?: string } | { kind: 'skill'; position: number; step: string };
   waitingFor?: { position: number; kind: 'review' | 'ok'; step: string };
 };
 

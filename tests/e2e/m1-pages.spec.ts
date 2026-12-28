@@ -26,6 +26,20 @@ test.describe('Home', () => {
     await cloud.getByRole('link', { name: /^Position breaks/ }).focus();
     await expect(cloud.getByText(/Priya’s Match position breaks skill fits this/)).toBeVisible();
     await expect(page.getByText('From setting up your workflows. Nothing changes until you accept.')).toBeVisible();
+    // Other views of the same work.
+    await cloud.getByRole('tab', { name: 'Lanes' }).click();
+    await expect(cloud.getByText('Now and then')).toBeVisible();
+    await cloud.getByRole('tab', { name: 'Week' }).click();
+    await expect(cloud.getByRole('columnheader', { name: 'Fri' })).toBeVisible();
+    // Today: J moves to the first item, Enter opens it in a side sheet, Escape closes it.
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('j');
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByText('What Tend will do')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Not mine' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
   });
 
   test('Mike sees his numbers, Alex sees what runs on its own across Operations', async ({ page }) => {
