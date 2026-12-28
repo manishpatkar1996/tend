@@ -249,3 +249,8 @@
 - Alex's Home: Operations this week (team totals only).
 - Calls made: Mike stays for now (page tests rely on his data); internal id renames stay deferred (no user-visible change, large migration).
 - Tracing: the exporter sends every header Arize's own SDK sends; a 403 means Arize refused the credentials. See "Needs Manish".
+
+## 2026-12-28: Workflows list simplified
+- My workflows is now one simple list: name with how often and where it comes from, the skill(s), step count (and "1 step has no skill" when there's a gap), done with Tend this week, health, Run. The whole row opens the workflow; the step-by-step detail lives on its page.
+- Removed the step chain, the legend and the Add a workflow card (Create a workflow in the header, and a link under the list). Spotted work is a one-line bar with Set it up and Not mine.
+- On a phone each row stacks into name and Run, skills, then coverage and health.
