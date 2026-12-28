@@ -32,7 +32,8 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
       name: w.name,
       isNew: w.isNew,
       sub: (w.perLabel || (w.perWeek ? `About ${w.perWeek} a week` : '')) + (apps.length ? ', from ' + apps.join(' and ') : ''),
-      health: health(w.outcomes),
+      // A workflow Tend already did this week has run, even before its first logged run: say so instead of "No runs yet".
+      health: w.outcomes.length || !c[0] ? health(w.outcomes) : { cls: 'ok', label: 'Ran this week' },
       coverage: `${c[0]} of ${c[1]} ${w.perWeek ? 'this week' : 'this month'}`,
       done: c[0],
       total: c[1],

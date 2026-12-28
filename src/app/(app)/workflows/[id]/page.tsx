@@ -93,7 +93,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
           </>
         ) : <span className="desc">No runs yet.</span>}
         <div className="hbstat"><b>{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
-        <div className="hbstat"><b>{w.timeWith ?? '\u2014'}</b><span>typical, was {w.timeBefore ?? '\u2014'}</span></div>
+        {w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? <div className="hbstat"><b>{w.timeWith}</b><span>typical{w.timeBefore ? `, was ${w.timeBefore}` : ''}</span></div> : w.timeBefore ? <div className="hbstat"><b>{w.timeBefore}</b><span>by hand, each time</span></div> : null}
       </div>
 
       <div className="wfdgrid">
@@ -155,7 +155,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
               <>
                 <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
                   <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
-                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
+                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs. <Link className="linkbtn" href={`/workflows/${w.id}?tab=improve`}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link></p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
                 </section>
                 <RecentRuns runs={runs.slice(0, 3)} />
               </>

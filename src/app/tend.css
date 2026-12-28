@@ -50,7 +50,8 @@ p{margin:0}
 .main{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
 .top{display:none;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .scrollarea{flex:1;overflow:auto}
-.wrap{max-width:780px;margin:0 auto;padding:40px 24px 120px}
+.wrap{max-width:780px;margin:0 auto 0 max(0px,calc((100% - 1120px) / 2));padding:40px 24px 120px}
+.wrap.wide{margin-left:auto}
 .wide{max-width:1120px}
 
 /* composer */

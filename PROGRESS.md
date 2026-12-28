@@ -260,3 +260,13 @@
 - Chat: `askLantern` reopens the latest Lantern, or writes one for the run in view. Stuck triggers still fire once per run. The chat column moves left while Lantern is open on wide screens.
 - Workflow page: Lantern explains the workflow from its runs and suggestions (no model call), with links to settings, runs, fixes and the skill.
 - Spotted work on My workflows is a clear row: what it is, the evidence, how many steps, Set it up and Not mine as buttons.
+
+## 2026-12-28: QA pass (Manish away; calls logged here)
+Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and phone (48 screens, no page or console errors). Fixed:
+- Workflows list: a workflow Tend already did this week said "No runs yet" next to "1 of 1 this week". It now says "Ran this week".
+- Workflow page: "Needs attention: 1 suggestion" sat over "Nothing right now". It now says there are no problems and links to the suggestion.
+- Workflow page: a workflow with no runs showed "— typical". It now shows the time by hand, or nothing.
+- Home: the "Let Daily cash breaks run on its own?" card quoted numbers that didn't match the autonomy rule. It now cites the rule (19 of the last 20 accepted, no misses in 14 days) and says you can step back at any time.
+- Narrow pages (Access, Create a workflow, a skill, New skill) now start at the same left edge as Home and Workflows instead of floating in the middle.
+- Bug: running an item you had put off until later left it in Later today. Starting it now marks it started (unit test added).
+- Call: the autonomy ask still jumps from review-at-the-end to on its own, because the story and tests depend on it; the copy now justifies it with the rule.

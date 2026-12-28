@@ -19,6 +19,13 @@ const msgs = async (id: string) => db.select().from(schema.chatMessages).where(e
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
 
 describe('chat', () => {
+  it('running an item that was put off until later marks it started, so it leaves Today', async () => {
+    const { tasksFor } = await import('@/lib/queries');
+    await db.insert(schema.startedTasks).values({ taskId: 'msg-priya', personaId: 'sarah', state: 'later' });
+    expect((await tasksFor(db, 'sarah', 0, false)).find((r) => r.id === 'msg-priya')?.later).toBe(true);
+    await chat.openTask(db, 'sarah', 0, 'msg-priya');
+    expect((await tasksFor(db, 'sarah', 0, false)).some((r) => r.id === 'msg-priya')).toBe(false);
+  });
   it('Northbridge from Home: inputs, form, review, accept as a saved answer, custodian query, done', async () => {
     const id = (await chat.openTask(db, 'sarah', 0, 'in-lark'))!;
     expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'inputs', 'form']);
