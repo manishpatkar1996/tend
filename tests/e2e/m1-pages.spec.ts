@@ -70,12 +70,19 @@ test.describe('Workflows', () => {
     await expect(page.locator('[data-workflow="lic"]').getByText('1 step has no skill')).toBeVisible();
     await inv.getByRole('link', { name: 'Daily cash breaks', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Daily cash breaks' })).toBeVisible();
+    // Lantern on the workflow page: the header button opens it, Escape closes it.
+    await page.locator('.wfdhead .lanbtn').click();
+    const lan = page.getByRole('complementary', { name: 'Lantern' });
+    await expect(lan.getByText('What happened')).toBeVisible();
+    await expect(lan.getByRole('link', { name: 'Ask Tend about this workflow' })).toHaveAttribute('href', '/chat?workflow=nda');
+    await page.keyboard.press('Escape');
+    await expect(lan).toHaveCount(0);
   });
 
   test('suggested workflow can be dismissed', async ({ page }) => {
     await login(page);
     await page.goto('/workflows');
-    const box = page.getByText('Work Tend spotted that isn’t set up yet');
+    const box = page.getByRole('region', { name: 'Work Tend spotted that isn’t set up yet' });
     await expect(box).toBeVisible();
     await expect(page.getByText('Settlement instruction changes')).toBeVisible();
     await page.getByRole('button', { name: 'Not mine' }).click();

@@ -56,6 +56,14 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await page.locator('#composer-input').filter({ visible: true }).fill('can you summarise where this is?');
   await page.keyboard.press('Enter');
   await expect(page.locator('.a', { hasText: '9 lines matched, 2 explained, 1 open. You accepted the review.' })).toBeVisible();
+  // A "how do I" question opens Lantern with where that lives in Tend.
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I add a rule so it waits for statements?');
+  await page.keyboard.press('Enter');
+  const how = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(how).toContainText('You asked how');
+  await expect(how.getByRole('link', { name: 'Open Daily cash breaks settings' })).toHaveAttribute('href', '/workflows/nda?tab=settings');
+  await how.getByRole('button', { name: 'Close' }).click();
+  await expect(how).toHaveCount(0);
 
   // Memory: what Sarah says about how she works is remembered (Mem0 live, a local stand-in in tests) and shows on her twin.
   await page.locator('#composer-input').filter({ visible: true }).fill('Rachel Kim clears anything over $1,000,000, so loop her in.');
@@ -99,6 +107,13 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   await expect(lantern).toContainText('The EUR statement hadn\u2019t arrived');
   await lantern.getByRole('button', { name: 'Add a rule: wait until 07:30 for every account' }).click();
   await expect(lantern.getByRole('button', { name: /Add a rule/ })).toBeDisabled();
+  // The Lantern button in the chat header closes it, shows a dot while it has something, and ? opens it again.
+  const lanBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
+  await lanBtn.click();
+  await expect(lantern).toHaveCount(0);
+  await expect(lanBtn.locator('.landot')).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(lantern).toContainText('The EUR statement hadn\u2019t arrived');
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   // Feedback on the run: Partly, wrong answer.
   const fb = page.getByRole('group', { name: 'Feedback on this run' });

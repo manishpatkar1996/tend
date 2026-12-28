@@ -5,6 +5,7 @@ import { SuggestionItem } from '@/components/improve-client';
 import { FlowEditor } from '@/components/flow-editor';
 import { notFound } from 'next/navigation';
 import { getSession, DAYS } from '@/lib/session';
+import { WfLantern, type WfLanternData } from '@/components/wf-lantern';
 import { workflowDetail, weekFor, type RunSummary } from '@/lib/queries';
 import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
@@ -49,12 +50,30 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
   const suggestedRule = w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
 
+  // Lantern for this workflow: what's stuck (from runs and suggestions, no model), what to do, and where to learn more.
+  const issue = bad.find((r) => r.outcome === 'issue') ?? bad[0];
+  const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: `/skills/${stepSkills[0]}` } : null;
+  const lantern: WfLanternData = issue ? {
+    head: 'Something needs you here', dot: issue.outcome === 'issue' || !!suggestedRule,
+    happened: `${issue.title}: ${issue.why || issue.cat || 'needed a fix'}`,
+    todo: [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: `/workflows/${w.id}?tab=settings` }] : []), { label: 'See the runs', href: `/workflows/${w.id}?tab=runs` }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: `/workflows/${w.id}?tab=improve` }] : [])],
+    why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
+    learn: [{ label: 'Inputs and rules for this workflow', href: `/workflows/${w.id}?tab=settings` }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
+  } : {
+    head: runs.length ? 'Nothing is stuck' : 'Before the first run', dot: false,
+    happened: runs.length ? `${w.name} ran ${runs.length} times recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
+    todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: `/workflows/${w.id}?tab=improve` }],
+    why: 'Lantern opens by itself in a chat when a run stops or an input is missing. Here it explains the workflow as a whole.',
+    learn: [{ label: 'Inputs and rules for this workflow', href: `/workflows/${w.id}?tab=settings` }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
+  };
+
   return (
     <div className="scrollarea"><div className="wrap wide">
       <Link className="btn ghost" style={{ paddingLeft: 0 }} href="/workflows">All workflows</Link>
       <div className="wfdhead">
         <span className="wfic"><Icon name="flow" /></span>
         <div style={{ flex: 1, minWidth: 0 }}><h1>{w.name}{w.isNew && <> <span className="pill">New this month</span></>}</h1><p className="sub" style={{ margin: '2px 0 0' }}>{w.description}</p></div>
+        <WfLantern data={lantern} />
         <ShareButton />
         <Link className="btn pri" href={`/chat?workflow=${w.id}`}><Icon name="send" /> Run workflow</Link>
       </div>
