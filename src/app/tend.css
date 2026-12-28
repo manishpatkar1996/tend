@@ -1019,3 +1019,16 @@ h2{letter-spacing:-.02em}
 .readyhint{margin:12px 2px 0;font-size:13.5px;color:var(--muted)}
 .readyhint b{color:var(--ink)}
 .ecrow.hl{border-left:3px solid var(--moss);background:color-mix(in srgb,var(--moss) 6%,var(--card))}
+
+/* Today row: steps while a run opens, and a Chase draft on waiting items */
+.taskbtn{display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px}
+.taskbtn .desc{font-size:12px;max-width:220px;text-align:right}
+.qrow.running{background:color-mix(in srgb,var(--moss) 7%,transparent)}
+.qprog{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:var(--ink)}
+.qprogbar{flex:0 0 72px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.qprogbar i{display:block;height:100%;background:var(--moss);transition:width .5s ease}
+.chase{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;display:grid;gap:6px;max-width:560px}
+.chase p{margin:0;font-size:13px;color:var(--ink)}
+.chaseact{display:flex;gap:10px;align-items:center}
+.chase .desc{font-size:12px}
+.qbody>.btn{margin-top:8px}

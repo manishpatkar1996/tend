@@ -5,7 +5,8 @@ async function loginAs(page: Page, who: 'Sarah' | 'Mike' | 'Alex') {
   await page.getByLabel('Password').fill('demo-pass');
   await page.getByRole('button', { name: 'Enter' }).click();
   await expect(page).toHaveURL(/\/$/);
-  if (who !== 'Sarah') await page.getByRole('button', { name: new RegExp(who) }).click();
+  if (who === 'Mike') { await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]); await page.goto('/'); }
+  else if (who !== 'Sarah') await page.getByRole('button', { name: new RegExp(who) }).click();
   await expect(page.getByRole('heading', { name: `Good morning, ${who}` })).toBeVisible();
 }
 

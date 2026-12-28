@@ -15,11 +15,12 @@ import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
 import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable, events as eventsTable, signals as signalsTable, workflows as workflowsTable } from '@/db/schema';
 import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
+import { wfPath, skillPath } from '@/lib/slugs';
 
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
 // Alex's insight tasks open a page; everything else opens a chat with the task.
-const GO: Record<string, string> = { 'summarize-edit': '/skills/summarize', newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
+const GO: Record<string, string> = { 'summarize-edit': skillPath('summarize'), newskill: '/skills/new?fork=nda', picks: '/adoption?tab=people', people: '/adoption?tab=people' };
 
 // The work cloud: what Tend understands of Sarah's work. Effort and cadence are made up; share comes from this week's runs.
 const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cadenceLabel: string; cluster: string; insight: string }> = {
@@ -79,7 +80,7 @@ async function HomeView() {
       const skillId = w.firstSkill && skillIds.has(w.firstSkill) ? w.firstSkill : null;
       // A teammate's shared skill she hasn't picked up yet shows a team badge (Priya's Match position breaks).
       const status: CloudItem['skill'] = !skillId ? 'none' : w.id === 'stmt' && !s.toolkit.includes(skillId) ? 'team' : 'mine';
-      return { id: w.id, name: w.name, href: `/workflows/${w.id}`, effort: meta.effort, steps: w.steps.length, cadence: meta.cadence, cadenceLabel: meta.cadenceLabel, share: c[1] ? c[0] / c[1] : 0, skill: status, skillName: skillId ? sk[skillId] ?? null : null, insight: status === 'none' || w.id !== 'lic' ? meta.insight : 'Uses your forked corporate action skill.', cluster: meta.cluster };
+      return { id: w.id, name: w.name, href: wfPath(w.id), effort: meta.effort, steps: w.steps.length, cadence: meta.cadence, cadenceLabel: meta.cadenceLabel, share: c[1] ? c[0] / c[1] : 0, skill: status, skillName: skillId ? sk[skillId] ?? null : null, insight: status === 'none' || w.id !== 'lic' ? meta.insight : 'Uses your forked corporate action skill.', cluster: meta.cluster };
     }),
     ...spotted.map((p) => ({ id: p.apply ?? p.id, name: p.title, href: `/workflows/new?from=${p.apply}`, effort: CLOUD[p.apply ?? '']?.effort ?? 2, steps: ((p.diff as { steps?: unknown[] } | null)?.steps ?? []).length || 4, cadence: CLOUD[p.apply ?? '']?.cadence ?? 'monthly', cadenceLabel: CLOUD[p.apply ?? '']?.cadenceLabel ?? 'Spotted', share: 0, skill: 'spotted' as const, skillName: null, insight: CLOUD[p.apply ?? '']?.insight ?? p.detail ?? '', cluster: CLOUD[p.apply ?? '']?.cluster ?? 'Cash' })),
   ];
@@ -169,7 +170,7 @@ async function HomeView() {
                 <span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span>
                 <div><b>{pick.name}</b><span className="desc">{pick.description}</span></div>
               </div>
-              <div style={{ marginTop: 10 }}>{pickTask ? <TaskButton taskId={pickTask.id} label="Try it now" /> : <Link className="btn" href={`/skills/${pick.id}`}>See the skill</Link>}</div>
+              <div style={{ marginTop: 10 }}>{pickTask ? <TaskButton taskId={pickTask.id} label="Try it now" /> : <Link className="btn" href={skillPath(pick.id)}>See the skill</Link>}</div>
             </section>
           )}
           {alex && (

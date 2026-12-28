@@ -1,4 +1,5 @@
 // The adoption engine (spec section 11): always exactly one next lesson, picked from signals in the person's work.
+import { wfPath } from '@/lib/slugs';
 // Lessons are done when their signal shows in the data (a run, a correction, an accepted fix), not when clicked.
 
 export type LessonKind = 'Try' | 'Deepen' | 'Teach' | 'Expand' | 'Let go';
@@ -42,7 +43,7 @@ const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   4: (s) => (s.day === 1 ? { label: 'Open the Halden statement', taskId: 'in-corv' } : null),
   5: () => ({ label: 'See the fix', href: '#learned' }),
   6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic' } : { label: 'See spotted work', href: '/workflows' }),
-  7: () => ({ label: 'Open Settings', href: '/workflows/nda?tab=settings' }),
+  7: () => ({ label: 'Open Settings', href: wfPath('nda', '?tab=settings') }),
   8: () => null,
 };
 

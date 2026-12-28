@@ -1,6 +1,7 @@
 import { PageLoading } from '@/components/page-loading';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense } from 'react';
+import { skillId } from '@/lib/slugs';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { and, asc, desc, eq } from 'drizzle-orm';
@@ -14,7 +15,7 @@ const GOOD: Record<string, [string, string]> = (seedData as any).good;
 const vs = (n: number) => `v1.${n}`;
 
 async function View({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+  const id = skillId((await params).id);
   const s = await getSession();
   const [k] = await s.db.select().from(skills).where(eq(skills.id, id));
   if (!k) notFound();

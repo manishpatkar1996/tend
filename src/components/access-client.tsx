@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { confirmFact, forgetFact, clearRightNow, setAccess, forgetMemory } from '@/app/actions';
+import { wfPath } from '@/lib/slugs';
 
 export type Fact = { id: number; text: string; source: string; when: string | null; used: number | null; expires: string | null; conflict: string | null; learned: boolean };
 export type ActivityRow = [string, string, string, string];
@@ -68,7 +69,7 @@ export function AccessView({ stages, memories, work, everywhere, rightNow, workf
           </section>
           <section className="sec" aria-label="Preferences in your workflows"><h2>Preferences in your workflows</h2>
             <div className="list">{workflows.map((w) => (
-              <Link key={w.id} className="lrow" style={{ width: '100%', textAlign: 'left', borderBottom: '1px solid var(--line)' }} href={`/workflows/${w.id}`}><span className="t"><b>{w.name}</b><br /><small>{w.prefs} preference{w.prefs === 1 ? '' : 's'}</small></span><span className="desc">Open</span></Link>
+              <Link key={w.id} className="lrow" style={{ width: '100%', textAlign: 'left', borderBottom: '1px solid var(--line)' }} href={wfPath(w.id)}><span className="t"><b>{w.name}</b><br /><small>{w.prefs} preference{w.prefs === 1 ? '' : 's'}</small></span><span className="desc">Open</span></Link>
             ))}</div></section>
           <div className="callout warn"><b>Never stored</b><span>Document text, account numbers, statement amounts, anything that could be material non-public information, and facts about other people beyond the names you work with.</span></div>
         </div>
@@ -92,7 +93,7 @@ export function AccessView({ stages, memories, work, everywhere, rightNow, workf
           </div>
           <h2 style={{ margin: '22px 0 8px' }}>Each workflow</h2>
           <div className="list">{stages.map((w) => (
-            <Link key={w.id} className="lrow" href={`/workflows/${w.id}`} data-stage={w.id}><span className="t"><b>{w.name}</b><br /><small>{w.stage === 'On its own' ? 'Runs when work arrives. You still review and clear every break.' : w.stage === 'Draft' ? 'Not on yet: it has a step with no skill.' : 'Runs when you start it. You review the result.'}</small></span><span className={'pill' + (w.stage === 'On its own' ? ' on' : '')}>{w.stage}</span></Link>
+            <Link key={w.id} className="lrow" href={wfPath(w.id)} data-stage={w.id}><span className="t"><b>{w.name}</b><br /><small>{w.stage === 'On its own' ? 'Runs when work arrives. You still review and clear every break.' : w.stage === 'Draft' ? 'Not on yet: it has a step with no skill.' : 'Runs when you start it. You review the result.'}</small></span><span className={'pill' + (w.stage === 'On its own' ? ' on' : '')}>{w.stage}</span></Link>
           ))}</div>
           <p className="desc" style={{ marginTop: 10 }}>A workflow can run on its own once 95% of its last 20 runs were accepted as is, with no missed breaks in 14 days.</p>
         </div>

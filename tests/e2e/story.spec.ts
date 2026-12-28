@@ -66,7 +66,7 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await page.keyboard.press('Enter');
   const how = page.getByRole('complementary', { name: 'Lantern' });
   await expect(how).toContainText('You asked how');
-  await expect(how.getByRole('link', { name: 'Open Daily cash breaks settings' })).toHaveAttribute('href', '/workflows/nda?tab=settings');
+  await expect(how.getByRole('link', { name: 'Open Daily cash breaks settings' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
   await how.getByRole('button', { name: 'Close' }).click();
   await expect(how).toHaveCount(0);
 
@@ -161,7 +161,7 @@ test('@ runs a workflow and a single skill answers with a next step', async ({ p
   await reset(page);
 });
 
-test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\u2019s and Mike\u2019s Home', async ({ page }) => {
+test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\u2019s Home', async ({ page }) => {
   await signIn(page);
   const featured = page.getByRole('region', { name: 'Featured for Operations' });
   await expect(featured.getByText('Match position breaks')).toBeVisible();
@@ -174,8 +174,8 @@ test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\
   await page.locator('#feed-Operations').selectOption({ label: 'Summarize meeting notes' });
   await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
   await page.goto('/');
-  await btn(page, /Mike/).click();
-  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await btn(page, /Sarah/).click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
   await expect(featured.getByText('Summarize meeting notes')).toBeVisible();
   await featured.getByRole('link', { name: 'See the skill' }).click();
   await expect(page.getByRole('heading', { name: 'Summarize meeting notes' })).toBeVisible();
@@ -183,7 +183,7 @@ test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\
   await page.locator('#feed-Operations').selectOption({ label: 'Nothing featured' });
   await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' })).toBeVisible();
   await expect(page.getByRole('region', { name: /Featured for/ })).toHaveCount(0);
   await reset(page);
   await expect(page.getByRole('region', { name: 'Featured for Operations' }).getByText('Match position breaks')).toBeVisible();

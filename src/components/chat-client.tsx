@@ -8,6 +8,7 @@ import type { Finding, FindingStatus } from '@/lib/runner/types';
 import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
 import { money } from '@/lib/format';
+import { wfPath, skillPath } from '@/lib/slugs';
 
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
@@ -75,7 +76,7 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
   return (
     <>
       <div className="chathead"><h2>{chat.title}</h2>
-        {wf ? (chat.title !== wf.name && <Link className="wfchip" href={`/workflows/${wf.id}`}><Icon name="flow" /> {wf.name}</Link>) : s && <span className="skillchip"><Icon name="leaf" /> {s.name} {vs(s.version)}</span>}
+        {wf ? (chat.title !== wf.name && <Link className="wfchip" href={wfPath(wf.id)}><Icon name="flow" /> {wf.name}</Link>) : s && <span className="skillchip"><Icon name="leaf" /> {s.name} {vs(s.version)}</span>}
         {stage >= 0 && <span className="stages" aria-label="Progress">{STAGES.map((t, i) => <span key={t} className={'stg' + (i < stage ? ' done' : i === stage ? ' on' : '')}>{t}</span>)}</span>}
         <LanternButton chatId={chat.id} msgs={msgs} />
       </div>
@@ -171,14 +172,14 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'how': {
       const items: [string, string][] = [['nda', 'Mike used it on 12 statements last week'], ['reply', 'Writes the query to the custodian from your match'], ['markup', 'For daily position files']];
       return <div className="a"><p>For cash breaks, three skills fit. Each is cleared for this kind of work:</p>
-        <div className="howlist">{items.filter(([id]) => ctx.skills[id]).map(([id, ex]) => <Link key={id} className="howitem" href={`/skills/${id}`}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span><span><b>{ctx.skills[id].name}</b><span className="desc">{ex}</span><br /><span className="badge" style={{ marginTop: 6 }}><Icon name="shield" /> {ctx.skills[id].cleared}</span></span></Link>)}</div>
+        <div className="howlist">{items.filter(([id]) => ctx.skills[id]).map(([id, ex]) => <Link key={id} className="howitem" href={skillPath(id)}><span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span><span><b>{ctx.skills[id].name}</b><span className="desc">{ex}</span><br /><span className="badge" style={{ marginTop: 6 }}><Icon name="shield" /> {ctx.skills[id].cleared}</span></span></Link>)}</div>
         <p style={{ marginTop: 12 }}>To start, press + and attach the statement, or type @ to pick one of these.</p></div>;
     }
     case 'wrongskill': return <div className="a"><p>This is a corporate action, not a cash statement. Match and explain cash breaks isn&rsquo;t meant for it: it would look for cash, and it wouldn&rsquo;t check the position before and after the split.</p>
       <p style={{ marginTop: 10 }}>Some of its checks still apply, including duplicates and the account. There&rsquo;s no corporate action skill yet; people in Operations have asked about these breaks 6 times this week.</p>
       {!p.done && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Match and explain cash breaks into a corporate action skill'}</button></div>}</div>;
     case 'forked': return <div className="offer"><div><b>Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.</b> It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
-      <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>}<Link className="btn" href="/skills/license">Open the skill</Link></div></div>;
+      <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>}<Link className="btn" href={skillPath('license')}>Open the skill</Link></div></div>;
     default: return null;
   }
 }
@@ -344,6 +345,6 @@ function Offer({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   return <div className="offer" role="region" aria-label="Update the skill">
     <div><b>{p.total === 0 ? 'No saved answers to check against yet' : p.pass === p.total ? `${p.total} still right` : `${p.pass} of ${p.total} still right`}. Applied as {vs(p.version)}.</b> Everyone using {skill?.name} gets it from now on.</div>
     <div className="diff" style={{ marginTop: 4 }}><span className="plus">+ {p.rule}</span></div>
-    <div className="acts"><button className="btn" disabled={pending} onClick={() => run(() => act.undoSkillAction(ctx.chatId, m.id))}><Icon name="undo" /> Undo</button><Link className="btn ghost" href={`/skills/${p.skillId}`}>See what it learned</Link></div>
+    <div className="acts"><button className="btn" disabled={pending} onClick={() => run(() => act.undoSkillAction(ctx.chatId, m.id))}><Icon name="undo" /> Undo</button><Link className="btn ghost" href={skillPath(p.skillId)}>See what it learned</Link></div>
   </div>;
 }
