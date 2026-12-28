@@ -138,3 +138,9 @@ export async function lanternAction(chatId: string, msgId: number, action: 'quer
   await chat.lanternAct(db, personaId, chatId, msgId, action);
   refresh();
 }
+
+export async function openLanternAction(chatId: string) {
+  const { db, personaId } = await ctx();
+  await chat.askLantern(db, personaId, chatId, null);
+  refresh();
+}

@@ -254,3 +254,9 @@
 - My workflows is now one simple list: name with how often and where it comes from, the skill(s), step count (and "1 step has no skill" when there's a gap), done with Tend this week, health, Run. The whole row opens the workflow; the step-by-step detail lives on its page.
 - Removed the step chain, the legend and the Add a workflow card (Create a workflow in the header, and a link under the list). Spotted work is a one-line bar with Set it up and Not mine.
 - On a phone each row stacks into name and Run, skills, then coverage and health.
+
+## 2026-12-28: Lantern you can open, clearer spotted work
+- Lantern now has three ways in: it opens by itself when a run stops or an input is missing (as before); a "how do I…" question in chat opens it with where that lives in Tend; and a Lantern button opens it on any chat or workflow page (also `?`). The button shows a pulsing dot when Lantern closed with something still open for the run.
+- Chat: `askLantern` reopens the latest Lantern, or writes one for the run in view. Stuck triggers still fire once per run. The chat column moves left while Lantern is open on wide screens.
+- Workflow page: Lantern explains the workflow from its runs and suggestions (no model call), with links to settings, runs, fixes and the skill.
+- Spotted work on My workflows is a clear row: what it is, the evidence, how many steps, Set it up and Not mine as buttons.

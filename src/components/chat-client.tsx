@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { Icon } from './icon';
 import { Composer, type ComposerData, type ComposerInput } from './composer';
@@ -77,6 +77,7 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
       <div className="chathead"><h2>{chat.title}</h2>
         {wf ? (chat.title !== wf.name && <Link className="wfchip" href={`/workflows/${wf.id}`}><Icon name="flow" /> {wf.name}</Link>) : s && <span className="skillchip"><Icon name="leaf" /> {s.name} {vs(s.version)}</span>}
         {stage >= 0 && <span className="stages" aria-label="Progress">{STAGES.map((t, i) => <span key={t} className={'stg' + (i < stage ? ' done' : i === stage ? ' on' : '')}>{t}</span>)}</span>}
+        <LanternButton chatId={chat.id} msgs={msgs} />
       </div>
       <div className="scrollarea"><div className="msgs">
         {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
@@ -259,19 +260,46 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[] };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
-  const p = m.payload as { happened: string; todo: { label: string; action: 'query' | 'rule' | 'ask' }[]; why: string; learn: string; dismissed?: boolean; done?: string[] };
+  const p = m.payload as LanPayload;
   const { pending, run } = useAct();
-  if (p.dismissed) return <p className="note"><Icon name="spark" /> Lantern looked at this run.</p>;
+  if (p.dismissed) return <p className="note"><span className="lanmark sm" aria-hidden="true" /> Lantern {p.trigger === 'how_to' ? 'answered a how-to question' : p.trigger === 'asked' ? 'was opened' : 'looked at this run'}. Open it again from the Lantern button.</p>;
   return (
     <aside className="lantern" aria-label="Lantern">
-      <div className="lanh"><span className="lanmark" aria-hidden="true" /><b>Lantern</b><span className="desc">This run got stuck</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'close'))}>Close</button></div>
+      <div className="lanh"><span className="lanmark" aria-hidden="true" /><b>Lantern</b><span className="desc">{p.head ?? 'This run got stuck'}</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'close'))}>Close</button></div>
       <h4>What happened</h4><p>{p.happened}</p>
       <h4>What to do</h4>
-      <div className="lantodo">{p.todo.map((t) => <button key={t.action} className="btn sm" disabled={pending || p.done?.includes(t.action)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action))}>{p.done?.includes(t.action) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
+      <div className="lantodo">{p.todo.map((t) => t.href
+        ? <Link key={t.label} className="btn sm" href={t.href}>{t.label}</Link>
+        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action!))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
       <h4>Why</h4><p>{p.why}</p>
-      <h4>Learn more</h4><p><Link href={p.learn}>Rules on the inputs, in this workflow&rsquo;s settings</Link></p>
+      <h4>Learn more</h4><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
     </aside>
+  );
+}
+
+/** The Lantern button in the chat header: opens Lantern for what's on screen, and shows a dot when it has something to say. Also opens with ?. */
+function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
+  const lan = [...msgs].reverse().find((x) => x.kind === 'lantern');
+  const p = lan?.payload as LanPayload | undefined;
+  const open = !!lan && !p?.dismissed;
+  const dot = !!lan && !!p?.dismissed && ['missing_input', 'stopped_input'].includes(p.trigger ?? 'missing_input');
+  const { pending, run } = useAct();
+  const toggle = useCallback(() => run(() => (open && lan ? act.lanternAction(chatId, lan.id, 'close') : act.openLanternAction(chatId))), [open, lan, chatId, run]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '?' || (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)))) return;
+      e.preventDefault(); toggle();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggle]);
+  return (
+    <button className={'lanbtn' + (open ? ' on' : '')} aria-pressed={open} disabled={pending} onClick={toggle} title="Lantern: what happened and what to do (?)">
+      <span className="lanmark sm" aria-hidden="true" />Lantern{dot && <i className="landot" aria-label="Lantern has something for this run" />}
+    </button>
   );
 }
 

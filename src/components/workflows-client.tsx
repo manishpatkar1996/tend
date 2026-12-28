@@ -39,11 +39,21 @@ function SuggestedWf({ list }: { list: SuggestedWfData[] }) {
   const [pending, start] = useTransition();
   if (!list.length) return null;
   return (
-    <section className="sugbar" style={pending ? { opacity: 0.7 } : undefined} aria-label="Work Tend spotted that isn’t set up yet">
-      <span className="sugbadge"><Icon name="spark" /> Spotted</span>
-      <span className="sugbar-t"><span className="desc">Work Tend spotted that isn’t set up yet:</span> {list.map((x, i) => (
-        <span key={x.id} className="sugitem">{i > 0 && ', '}<b title={x.ev}>{x.name}</b> <Link className="linkbtn" href={`/workflows/new?from=${x.id.replace(/^sw-/, '')}`}>Set it up</Link> <button className="linkbtn muted" disabled={pending} onClick={() => start(() => dismissSuggestedWorkflow(x.id))}>Not mine</button></span>
-      ))}</span>
+    <section className="sugcards" style={pending ? { opacity: 0.7 } : undefined} aria-label="Work Tend spotted that isn’t set up yet">
+      {list.map((x) => (
+        <div className="sugrow" key={x.id}>
+          <span className="sugic" aria-hidden="true"><Icon name="spark" /></span>
+          <div className="sugmain">
+            <span className="kicker">Spotted in your email and chats</span>
+            <b>{x.name}</b>
+            <span className="desc">{x.ev}{x.ev && !/[.!?]$/.test(x.ev.trim()) ? '.' : ''}{x.steps.length ? ` Tend would do it in ${x.steps.length} steps.` : ''}</span>
+          </div>
+          <div className="sugact">
+            <Link className="btn pri sm" href={`/workflows/new?from=${x.id.replace(/^sw-/, '')}`}>Set it up</Link>
+            <button className="btn ghost sm" disabled={pending} onClick={() => start(() => dismissSuggestedWorkflow(x.id))}>Not mine</button>
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // Chat: what happens when a person opens a task, sends a message, or acts on a card in a chat.
 // Messages are rows in chat_messages ({ kind, payload }). Workflow runs go through the runner, so every step is
 // saved and traced; the chat only shows where the run is and what the person decided.
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus, type RunState } from '@/lib/runner';
@@ -127,6 +127,7 @@ export async function startChat(db: Db, personaId: string, day: number, i: ChatI
   const id = await createChat(db, personaId, day, { title, workflowId: i.workflowId, skillId: i.skillId, documentId: i.documentId });
   await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, id, i);
+  if (i.text && HOW_TO.test(i.text.trim())) await askLantern(db, personaId, id, i.text.trim());
   return id;
 }
 
@@ -136,6 +137,7 @@ export async function sendInChat(db: Db, personaId: string, day: number, chatId:
   const d = i.documentId ? await doc(db, i.documentId) : null;
   await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, chatId, i);
+  if (i.text && HOW_TO.test(i.text.trim())) await askLantern(db, personaId, chatId, i.text.trim());
 }
 
 /** Open a task from Home. Returns the chat to show, or null when the task isn't part of the sample story. */
@@ -454,11 +456,46 @@ export async function submitFeedback(db: Db, personaId: string, chatId: string, 
   await db.insert(t.events).values({ runId: p.runId ?? null, type: 'feedback', data: { answer, reasons: clean, cause } });
 }
 
+
+/** "How do I…" questions and the Lantern button: the same panel, written for what's in front of her. */
+const HOW_TO = /^(how (do|can|should|would) (i|we)|where (do|can) i|what('s| is) the way to)\b/i;
+type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string };
+function howTo(q: string): { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string } {
+  const t = q.toLowerCase();
+  if (/rule|wait|input/.test(t)) return { happened: 'You asked about input rules. They live in each workflow\u2019s settings, and Tend checks them before the skill runs.', todo: [{ label: 'Open Daily cash breaks settings', href: '/workflows/nda?tab=settings' }, { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' }], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: '/workflows/nda?tab=settings', learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' };
+  if (/skill|teach|correct|fix|better/.test(t)) return { happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: '/skills/nda' }, { label: 'See this workflow\u2019s fix history', href: '/workflows/nda?tab=improve' }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: '/skills/nda', learnLabel: 'What Match and explain cash breaks is good at, and not for' };
+  if (/own|automatic|autonom|without me/.test(t)) return { happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: '/workflows/nda' }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: '/workflows/nda', learnLabel: 'Daily cash breaks: autonomy path' };
+  return { happened: 'You asked how to do something. Most work starts from Home, where each item has its workflow attached, or from @ in a chat.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Type @ in the message box to run a workflow or a skill on one item. Tend reads and drafts; you decide.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' };
+}
+
+export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
+  await getChat(db, chatId, personaId);
+  const [existing] = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id)).limit(1);
+  if (!question && existing) {
+    await setPayload(db, existing.id, { ...existing.payload, dismissed: false });
+    await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
+    return;
+  }
+  if (existing && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
+  const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
+  const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
+  const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
+  const h = question ? howTo(question) : run ? {
+    happened: run.status === 'needs_input' ? 'This run is waiting for an input before it can match.' : run.status === 'done' ? 'This run finished. Nothing is stuck.' : 'This run is waiting for your review.',
+    todo: [{ label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: `/workflows/${run.workflowId}` }] : [])],
+    why: 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something. You can open it any time from the Lantern button or with ?.',
+    learn: run.workflowId ? `/workflows/${run.workflowId}?tab=settings` : '/workflows', learnLabel: 'Inputs and rules for this workflow',
+  } : howTo('');
+  await add(db, chatId, personaId, 'lantern', { runId: run?.id ?? null, trigger: question ? 'how_to' : 'asked', head: question ? 'You asked how' : 'You opened Lantern', ...h, dismissed: false });
+  await db.insert(t.events).values({ runId: run?.id ?? null, type: 'lantern_open', data: { trigger: question ? 'how_to' : 'asked', cause: question ? 'how_to' : 'asked' } });
+}
+
 /** Lantern: when a run gets stuck, a side panel explains what happened, what to do and why (spec section 9).
  *  Triggers are in code; the diagnosis is cached per run (Haiku in live mode, written here for the demo). */
 export async function openLantern(db: Db, personaId: string, chatId: string, runId: number, trigger: 'missing_input' | 'stopped_input', who: string) {
-  const existing = (await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')))).length;
-  if (existing) return;
+  const prior = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  if (prior.some((m) => ['missing_input', 'stopped_input'].includes((m.payload as { trigger?: string }).trigger ?? ''))) return;
+  for (const m of prior) if (!(m.payload as { dismissed?: boolean }).dismissed) await setPayload(db, m.id, { ...m.payload, dismissed: true });
   const eur = /halden/i.test(who) || trigger === 'missing_input';
   await add(db, chatId, personaId, 'lantern', {
     runId, trigger,
@@ -469,7 +506,7 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
       { label: 'Ask Tend about this run', action: 'ask' },
     ],
     why: 'EUR statements from Halden arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.',
-    learn: '/workflows/nda?tab=settings',
+    learn: '/workflows/nda?tab=settings', learnLabel: 'Rules on the inputs, in this workflow\u2019s settings', head: 'This run got stuck',
     dismissed: false,
   });
   await db.insert(t.events).values({ runId, type: 'lantern_open', data: { trigger, cause: 'missing_input' } });
@@ -490,5 +527,6 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
     if (w && !w.inputRules.some((r) => /07:30/.test(r.text))) await db.update(t.workflows).set({ inputRules: [...w.inputRules, { text: 'Wait until 07:30 for every account\u2019s statement', on: true, source: 'Added from Lantern' }] }).where(eq(t.workflows.id, 'nda'));
   }
+  if (action === 'ask' && !['missing_input', 'stopped_input'].includes((p as { trigger?: string }).trigger ?? '')) return void (await add(db, chatId, personaId, 'assistant', { text: 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results and sources.' }));
   if (action === 'ask') await add(db, chatId, personaId, 'assistant', { text: 'The run matched 11 of 12 checks. It marked the EUR lines as not checked because the EUR statement wasn\u2019t in yet: it usually lands near 07:30, and the run starts at 07:05. Once it arrives, run the workflow again, or add the 07:30 rule so it waits next time.' });
 }
