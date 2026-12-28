@@ -91,7 +91,7 @@ function Bubble({ it, i, on, hover, setHover, setFocus }: { it: CloudItem; i: nu
 function MapView({ items, on, hover, setHover, setFocus }: { items: CloudItem[]; on: boolean; hover: string | null; setHover: (id: string | null) => void; setFocus: (id: string | null) => void }) {
   const ids = new Set(items.map((x) => x.id));
   return (
-    <svg viewBox="0 0 900 380" role="img" aria-label="Your work as a cloud of bubbles">
+    <svg viewBox="0 0 900 380" role="group" aria-label="Your work as a cloud of bubbles">
       {CLUSTERS.map(([l, x, y]) => <text key={l} className="cb-cluster" x={x} y={y} textAnchor="middle">{l}</text>)}
       <g className={'cb-links' + (on ? ' on' : '')}>
         {LINKS.filter(([a, b]) => ids.has(a) && ids.has(b)).map(([a, b]) => {

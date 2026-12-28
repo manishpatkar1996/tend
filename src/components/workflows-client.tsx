@@ -17,7 +17,7 @@ export function WfRow({ w }: { w: WfCardData }) {
   const skills = w.steps.filter((st) => st.skillId).map((st) => st.note.split('. ')[0]).filter((v, i, arr) => arr.indexOf(v) === i);
   const gaps = w.steps.filter((st) => st.kind === 'gap' || (!st.skillId && st.kind !== 'you' && st.kind !== 'tend')).length;
   return (
-    <div className="wfrow" data-workflow={w.id}>
+    <div className="wfrow" role="listitem" data-workflow={w.id}>
       <span className="wfic"><Icon name="flow" /></span>
       <div className="wfr-main">
         <span className="wfr-title"><Link className="wfr-name" href={`/workflows/${w.id}`}>{w.name}</Link>{w.isNew && <span className="pill">New</span>}</span>
