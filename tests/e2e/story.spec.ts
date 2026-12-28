@@ -20,8 +20,12 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await signIn(page);
   await reset(page);
   // Set an item aside for later today, then undo it.
-  await page.locator('[data-task="in-lark"] .qopen').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Later today' }).click();
+  // Reset refreshes Home in the background; retry until the sheet survives that refresh.
+  await page.waitForLoadState('networkidle');
+  await expect(async () => {
+    if (!(await page.getByRole('dialog').count())) await page.locator('[data-task="in-lark"] .qopen').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Later today' }).click({ timeout: 3000 });
+  }).toPass({ timeout: 20000 });
   await expect(page.getByText('Later today', { exact: true }).first()).toBeVisible();
   await expect(page.locator('[data-task="in-lark"]')).toContainText('Later');
   await page.getByRole('button', { name: 'Undo' }).click();
