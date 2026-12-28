@@ -11,8 +11,8 @@ export function AutoRunAsk({ ask }: { ask: boolean }) {
   return (
     <section className="panel trustask" style={pending ? { opacity: 0.6 } : undefined}>
       <h2>Let Daily cash breaks run on its own?</h2>
-      <p className="desc" style={{ margin: '6px 0 10px' }}>You accepted 5 of its checks this week and left 91% of findings as they were. Nothing was missed since v1.5.</p>
-      <p className="desc" style={{ marginBottom: 12 }}>On its own, new statements are matched as they arrive and wait for you in Ready for you. You still clear every break.</p>
+      <p className="desc" style={{ margin: '6px 0 10px' }}>It has earned it: 19 of its last 20 runs were accepted as they were, and no break was missed in 14 days.</p>
+      <p className="desc" style={{ marginBottom: 12 }}>On its own, new statements are matched as they arrive and wait for you on Home. You still clear every break, and you can step back to reviewing every run at any time.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button className="btn pri" disabled={pending} onClick={() => start(async () => { await answerAutoRun(true); setSaid('On its own is on. New statements are matched as they arrive.'); })}>Let it run on its own</button>
         <button className="btn" disabled={pending} onClick={() => start(async () => { await answerAutoRun(false); setSaid('OK. Tend will ask again after a few more checks.'); })}>Not yet</button>

@@ -149,7 +149,7 @@ export async function openTask(db: Db, personaId: string, day: number, taskId: s
     if (c) return c.id;
   }
   if (!task.documentId && !task.skillId) return null;
-  await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoNothing();
+  await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoUpdate({ target: [t.startedTasks.taskId, t.startedTasks.personaId], set: { state: 'started' } });
   if (task.documentId) {
     const d = await doc(db, task.documentId);
     const id = await createChat(db, personaId, day, { title: docTitle(d), documentId: d.id, workflowId: d.kind === 'statement' ? 'nda' : null, skillId: 'nda' });
@@ -169,7 +169,7 @@ export async function pickInvoice(db: Db, personaId: string, day: number, chatId
   await setPayload(db, m.id, { ...m.payload, picked: documentId });
   await add(db, chatId, personaId, 'user', { text: 'Run it on this one', documentId });
   const taskId = documentId === 'larkspur' ? 'in-lark' : documentId === 'corvane' ? 'in-corv' : null;
-  if (taskId) await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoNothing();
+  if (taskId) await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoUpdate({ target: [t.startedTasks.taskId, t.startedTasks.personaId], set: { state: 'started' } });
   await beginDocument(db, personaId, day, chatId, documentId, taskId ?? undefined);
 }
 
