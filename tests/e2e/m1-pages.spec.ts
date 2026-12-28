@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
+/** Mike isn't in the switcher; tests still view as him (his data keeps Sarah's story untouched). */
+async function viewAsMike(page: Page) {
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/');
+}
+
 async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Password').fill('demo-pass');
@@ -42,9 +48,19 @@ test.describe('Home', () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test('a waiting item offers a Chase note to copy; Tend never sends it', async ({ page }) => {
+    await login(page);
+    const row = page.locator('[data-task="w-orb"]');
+    await row.getByRole('button', { name: 'Chase' }).click();
+    await expect(row.getByText('Hi Rachel, checking in on')).toBeVisible();
+    await expect(row.getByText('Tend doesn\u2019t send it.')).toBeVisible();
+    await row.getByRole('button', { name: 'Copy' }).click();
+    await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
+  });
+
   test('Mike sees his numbers, Alex sees what runs on its own across Operations', async ({ page }) => {
     await login(page);
-    await page.getByRole('button', { name: /Mike/ }).click();
+    await viewAsMike(page);
     await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your progress' }).getByText('31 min')).toBeVisible();
     await page.getByRole('button', { name: /Alex/ }).click();
@@ -70,6 +86,7 @@ test.describe('Workflows', () => {
     await expect(page.locator('[data-workflow="lic"]').getByText('1 step has no skill')).toBeVisible();
     await inv.getByRole('link', { name: 'Daily cash breaks', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Daily cash breaks' })).toBeVisible();
+    await expect(page).toHaveURL(/\/workflows\/daily-cash-breaks$/);
     // Lantern on the workflow page: the header button opens it, Escape closes it.
     await page.locator('.wfdhead .lanbtn').click();
     const lan = page.getByRole('complementary', { name: 'Lantern' });
@@ -108,7 +125,7 @@ test.describe('Workflows', () => {
 
   test('Mike sees his skills first', async ({ page }) => {
     await login(page);
-    await page.getByRole('button', { name: /Mike/ }).click();
+    await viewAsMike(page);
     await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
     await page.goto('/workflows');
     await expect(page.getByRole('tab', { name: 'My skills (4)' })).toHaveAttribute('aria-selected', 'true');

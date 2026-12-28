@@ -14,6 +14,7 @@ import { RecentRuns, PrefsPanel, ShareButton, type RunRow } from '@/components/w
 import { WfTabs, InputRules, PrepareAhead } from '@/components/wf-tabs';
 import { skillVersions } from '@/db/schema';
 import { inArray, desc } from 'drizzle-orm';
+import { wfPath, skillPath, wfId } from '@/lib/slugs';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
@@ -21,7 +22,7 @@ const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed:
 const vs = (n: number) => `v1.${n}`;
 
 async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; tab?: string }> }) {
-  const { id } = await params;
+  const id = wfId((await params).id);
   const sp = await searchParams;
   const editing = sp.edit === '1';
   const s = await getSession();
@@ -52,19 +53,19 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
 
   // Lantern for this workflow: what's stuck (from runs and suggestions, no model), what to do, and where to learn more.
   const issue = bad.find((r) => r.outcome === 'issue') ?? bad[0];
-  const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: `/skills/${stepSkills[0]}` } : null;
+  const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: skillPath(stepSkills[0]) } : null;
   const lantern: WfLanternData = issue ? {
     head: 'Something needs you here', dot: issue.outcome === 'issue' || !!suggestedRule,
     happened: `${issue.title}: ${issue.why || issue.cat || 'needed a fix'}`,
-    todo: [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: `/workflows/${w.id}?tab=settings` }] : []), { label: 'See the runs', href: `/workflows/${w.id}?tab=runs` }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: `/workflows/${w.id}?tab=improve` }] : [])],
+    todo: [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: wfPath(w.id, '?tab=settings') }] : []), { label: 'See the runs', href: wfPath(w.id, '?tab=runs') }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: wfPath(w.id, '?tab=improve') }] : [])],
     why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
-    learn: [{ label: 'Inputs and rules for this workflow', href: `/workflows/${w.id}?tab=settings` }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
+    learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
   } : {
     head: runs.length ? 'Nothing is stuck' : 'Before the first run', dot: false,
     happened: runs.length ? `${w.name} ran ${runs.length} times recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
-    todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: `/workflows/${w.id}?tab=improve` }],
+    todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: wfPath(w.id, '?tab=improve') }],
     why: 'Lantern opens by itself in a chat when a run stops or an input is missing. Here it explains the workflow as a whole.',
-    learn: [{ label: 'Inputs and rules for this workflow', href: `/workflows/${w.id}?tab=settings` }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
+    learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
   };
 
   return (
@@ -99,7 +100,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
       <div className="wfdgrid">
         <div className="wfdmain">
           <section className="panel flowpanel" aria-label="How it works">
-            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2>{!editing && <Link className="btn ghost sm" href={`/workflows/${w.id}?edit=1`}>Edit steps</Link>}</div>
+            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2>{!editing && <Link className="btn ghost sm" href={wfPath(w.id, '?edit=1')}>Edit steps</Link>}</div>
             <p className="sub">What happens on every run, in order.</p>
             <div className="flegend"><span><span className="fnode xs tend"><Icon name="spark" /></span>Tend, automatically</span><span><span className="fnode xs skill"><Icon name="leaf" /></span>A skill</span><span><span className="fnode xs you"><Icon name="users" /></span>You</span><span><span className="gatechip">Waits</span>Pauses for you</span></div>
             {editing ? <FlowEditor workflowId={w.id} skills={Object.values(skills).map((k) => ({ id: k.id, name: k.name }))} initial={steps.map((x) => ({ name: x.name, kind: x.kind, skillId: x.skillId, description: x.description ?? '', whenText: x.whenText ?? '', produces: x.produces ?? '', gate: x.gate }))} /> : (
@@ -131,7 +132,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                           </div>
                         )}
                         <div className="fmeta">
-                          {sk && <Link className="skillchip" href={`/skills/${sk.id}`}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
+                          {sk && <Link className="skillchip" href={skillPath(sk.id)}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
                           {sk?.id === 'nda' && ndaNew && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
                           {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={`/skills/new${w.id === 'lic' ? '?fork=nda' : ''}`}>{w.id === 'lic' ? 'Fork a skill for this step' : 'Create a skill for this step'}</Link>}
                           {st.produces && <span className="fout">Produces: {st.produces}</span>}
@@ -155,7 +156,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
               <>
                 <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
                   <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
-                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs. <Link className="linkbtn" href={`/workflows/${w.id}?tab=improve`}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link></p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
+                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs. <Link className="linkbtn" href={wfPath(w.id, '?tab=improve')}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link></p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
                 </section>
                 <RecentRuns runs={runs.slice(0, 3)} />
               </>

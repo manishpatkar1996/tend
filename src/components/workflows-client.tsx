@@ -5,6 +5,7 @@ import { dismissSuggestedWorkflow } from '@/app/actions';
 import type { Health } from '@/lib/stats';
 import { Icon } from './icon';
 import { Ring } from './ring';
+import { wfPath, skillPath } from '@/lib/slugs';
 
 export type WfStepData = { name: string; kind: string; skillId: string | null; cls: string; note: string };
 export type WfCardData = { id: string; name: string; isNew: boolean; sub: string; health: Health; coverage: string; done: number; total: number; steps: WfStepData[] };
@@ -20,7 +21,7 @@ export function WfRow({ w }: { w: WfCardData }) {
     <div className="wfrow" role="listitem" data-workflow={w.id}>
       <span className="wfic"><Icon name="flow" /></span>
       <div className="wfr-main">
-        <span className="wfr-title"><Link className="wfr-name" href={`/workflows/${w.id}`}>{w.name}</Link>{w.isNew && <span className="pill">New</span>}</span>
+        <span className="wfr-title"><Link className="wfr-name" href={wfPath(w.id)}>{w.name}</Link>{w.isNew && <span className="pill">New</span>}</span>
         <span className="desc">{w.sub}</span>
       </div>
       <div className="wfr-skill">
@@ -62,7 +63,7 @@ function SkillRow({ s, mine }: { s: SkillRowData; mine: boolean }) {
   const trendCls = /up/.test(s.trend) ? 'up' : /down/.test(s.trend) ? 'down' : 'desc';
   return (
     <div className="srow" role="row" data-skill={s.id}>
-      <Link className="sname" href={`/skills/${s.id}`}>
+      <Link className="sname" href={skillPath(s.id)}>
         <b>{s.name}</b>{s.isNew && <span className="pill" style={{ marginLeft: 6 }}>New</span>}
         {s.approval && <span title="Changes need approval" style={{ color: 'var(--muted)', marginLeft: 6, display: 'inline-flex', width: 13, verticalAlign: -1 }}><Icon name="lock" /></span>}
         <span className="desc">{s.description}</span>
@@ -130,7 +131,7 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
       {tab === 'sugg' && (
         <div className="homegrid" style={{ marginTop: 0 }}>
           <section className="sec"><h2>Recommended for you</h2><div className="list">
-            {recs.map((s) => <div className="lrow" key={s.id}><span className="t"><b>{s.name}</b><br /><small>{s.note}</small></span><Link className="btn" href={`/skills/${s.id}`} aria-label={`Open ${s.name}`}>Open</Link></div>)}
+            {recs.map((s) => <div className="lrow" key={s.id}><span className="t"><b>{s.name}</b><br /><small>{s.note}</small></span><Link className="btn" href={skillPath(s.id)} aria-label={`Open ${s.name}`}>Open</Link></div>)}
           </div></section>
           <section className="sec"><h2>Asked for, with no skill yet</h2><div className="list">
             {!hasCreditSkill && <div className="lrow"><span className="t"><b>Match corporate action breaks</b><br /><small>6 asks from 4 people in Operations this week. Forking Match and explain cash breaks covers most of it</small></span><Link className="btn pri" href="/skills/new?fork=nda">Fork a skill</Link></div>}

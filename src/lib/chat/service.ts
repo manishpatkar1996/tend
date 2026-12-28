@@ -9,6 +9,7 @@ import { runnerDeps } from '@/lib/skills/executor';
 import { CANNED, LICENSE_BODY } from '@/lib/skills/fixtures';
 import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
 import { memory, safely } from '@/lib/ai/memory';
+import { wfPath, skillPath } from '@/lib/slugs';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -462,9 +463,9 @@ const HOW_TO = /^(how (do|can|should|would) (i|we)|where (do|can) i|what('s| is)
 type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string };
 function howTo(q: string): { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string } {
   const t = q.toLowerCase();
-  if (/rule|wait|input/.test(t)) return { happened: 'You asked about input rules. They live in each workflow\u2019s settings, and Tend checks them before the skill runs.', todo: [{ label: 'Open Daily cash breaks settings', href: '/workflows/nda?tab=settings' }, { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' }], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: '/workflows/nda?tab=settings', learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' };
-  if (/skill|teach|correct|fix|better/.test(t)) return { happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: '/skills/nda' }, { label: 'See this workflow\u2019s fix history', href: '/workflows/nda?tab=improve' }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: '/skills/nda', learnLabel: 'What Match and explain cash breaks is good at, and not for' };
-  if (/own|automatic|autonom|without me/.test(t)) return { happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: '/workflows/nda' }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: '/workflows/nda', learnLabel: 'Daily cash breaks: autonomy path' };
+  if (/rule|wait|input/.test(t)) return { happened: 'You asked about input rules. They live in each workflow\u2019s settings, and Tend checks them before the skill runs.', todo: [{ label: 'Open Daily cash breaks settings', href: wfPath('nda', '?tab=settings') }, { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' }], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath('nda', '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' };
+  if (/skill|teach|correct|fix|better/.test(t)) return { happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: skillPath('nda') }, { label: 'See this workflow\u2019s fix history', href: wfPath('nda', '?tab=improve') }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: skillPath('nda'), learnLabel: 'What Match and explain cash breaks is good at, and not for' };
+  if (/own|automatic|autonom|without me/.test(t)) return { happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath('nda') }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath('nda'), learnLabel: 'Daily cash breaks: autonomy path' };
   return { happened: 'You asked how to do something. Most work starts from Home, where each item has its workflow attached, or from @ in a chat.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Type @ in the message box to run a workflow or a skill on one item. Tend reads and drafts; you decide.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' };
 }
 
@@ -482,9 +483,9 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
   const h = question ? howTo(question) : run ? {
     happened: run.status === 'needs_input' ? 'This run is waiting for an input before it can match.' : run.status === 'done' ? 'This run finished. Nothing is stuck.' : 'This run is waiting for your review.',
-    todo: [{ label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: `/workflows/${run.workflowId}` }] : [])],
+    todo: [{ label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: wfPath(run.workflowId) }] : [])],
     why: 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something. You can open it any time from the Lantern button or with ?.',
-    learn: run.workflowId ? `/workflows/${run.workflowId}?tab=settings` : '/workflows', learnLabel: 'Inputs and rules for this workflow',
+    learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
   } : howTo('');
   await add(db, chatId, personaId, 'lantern', { runId: run?.id ?? null, trigger: question ? 'how_to' : 'asked', head: question ? 'You asked how' : 'You opened Lantern', ...h, dismissed: false });
   await db.insert(t.events).values({ runId: run?.id ?? null, type: 'lantern_open', data: { trigger: question ? 'how_to' : 'asked', cause: question ? 'how_to' : 'asked' } });
@@ -506,7 +507,7 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
       { label: 'Ask Tend about this run', action: 'ask' },
     ],
     why: 'EUR statements from Halden arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.',
-    learn: '/workflows/nda?tab=settings', learnLabel: 'Rules on the inputs, in this workflow\u2019s settings', head: 'This run got stuck',
+    learn: wfPath('nda', '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings', head: 'This run got stuck',
     dismissed: false,
   });
   await db.insert(t.events).values({ runId, type: 'lantern_open', data: { trigger, cause: 'missing_input' } });

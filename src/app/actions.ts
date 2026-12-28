@@ -8,6 +8,7 @@ import { demoState, proposals, workflowPrefs, twinFacts, skills, twins, startedT
 import { resetDemo } from '@/db/seed';
 import { PERSONAS, getPersonaId } from '@/lib/session';
 import { AUTH_COOKIE, passwordToken, safeNext } from '@/lib/auth';
+import { wfPath, skillPath } from '@/lib/slugs';
 
 export async function setPersona(id: string) {
   if (!(PERSONAS as readonly string[]).includes(id)) return;
@@ -174,7 +175,7 @@ export async function saveWorkflowSteps(workflowId: string, steps: { name: strin
   const clean = steps.filter((s) => s.name.trim()).map((s, position) => ({ workflowId, position, name: s.name.trim().slice(0, 120), kind: ['tend', 'skill', 'you', 'gap'].includes(s.kind) ? s.kind : 'you', skillId: s.kind === 'skill' ? s.skillId : null, description: s.description || null, whenText: s.whenText || null, produces: s.produces || null, gate: s.kind === 'you' ? true : !!s.gate }));
   await db.delete(ws).where(eq(ws.workflowId, workflowId));
   if (clean.length) await db.insert(ws).values(clean);
-  revalidatePath(`/workflows/${workflowId}`);
+  revalidatePath('/workflows/[id]', 'page');
 }
 
 /** Create a workflow from the form (blank or from a suggested workflow) and open it. */
@@ -190,7 +191,7 @@ export async function createWorkflow(o: { suggestionId: string | null; name: str
   const add = o.steps.map((s) => s.skillId).filter((x): x is string => !!x && !tw.toolkit.includes(x));
   if (add.length) await db.update(twins).set({ toolkit: [...tw.toolkit, ...add] }).where(eq(twins.personaId, personaId));
   revalidatePath('/workflows');
-  redirect(`/workflows/${id}`);
+  redirect(wfPath(id));
 }
 
 const DAY_LABEL = async () => ['Monday', 'Tuesday', 'Wednesday', 'Thursday'][(await (await getDb()).select().from(demoState).where(eq(demoState.id, 1)))[0]?.day ?? 0];
@@ -200,7 +201,7 @@ export async function forkCreditNoteSkill() {
   const db = await getDb();
   const [state] = await db.select().from(demoState).where(eq(demoState.id, 1));
   await ensureCreditNoteSkill(db, await getPersonaId(), state?.day ?? 0);
-  redirect('/skills/license');
+  redirect(skillPath('license'));
 }
 
 export async function createSkillFromDescription(name: string, what: string) {
@@ -208,7 +209,7 @@ export async function createSkillFromDescription(name: string, what: string) {
   const personaId = await getPersonaId();
   const body = await draftSkillBody(name.trim(), what.trim());
   const id = await saveNewSkill(await getDb(), personaId, { name: name.trim(), body, source: `Described by ${personaId.charAt(0).toUpperCase() + personaId.slice(1)}, drafted by Tend`, whenLabel: await DAY_LABEL() });
-  redirect(`/skills/${id}`);
+  redirect(skillPath(id));
 }
 
 export async function createSkillFromFile(body: string) {
@@ -217,7 +218,7 @@ export async function createSkillFromFile(body: string) {
   const fm = matter(body).data as { name?: string };
   const name = (fm.name ?? 'New skill').replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
   const id = await saveNewSkill(await getDb(), await getPersonaId(), { name, body, source: 'Uploaded SKILL.md', whenLabel: await DAY_LABEL() });
-  redirect(`/skills/${id}`);
+  redirect(skillPath(id));
 }
 
 /** Finish onboarding: drop workflows that aren't theirs, add the ones they named, mark the twin as set up. */

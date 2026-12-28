@@ -6,6 +6,9 @@ import { PersonaSwitch, ResetButton, SideFrame } from './shell-client';
 import { NextDay } from './improve-client';
 import { ThemeToggle } from './theme-toggle';
 
+// The demo shows Sarah (an analyst) and Alex (her lead). Mike's work stays in the data as a teammate's.
+const SWITCHER = ['sarah', 'alex'];
+
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const s = await getSession();
   const chats = await recentChats(s.db, s.personaId);
@@ -20,7 +23,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <div className="sideh">Recent chats</div>
       {chats.length ? chats.map((c) => <Link key={c.id} className="recent" href={`/chat/${c.id}`}>{c.title}</Link>) : <p className="demo" style={{ padding: '4px 10px' }}>No chats yet</p>}
       <div className="sidefoot">
-        <PersonaSwitch current={s.personaId} personas={s.personas.map((p) => ({ id: p.id, first: p.first, initials: p.initials }))} />
+        <PersonaSwitch current={s.personaId} personas={s.personas.filter((p) => SWITCHER.includes(p.id) || p.id === s.personaId).map((p) => ({ id: p.id, first: p.first, initials: p.initials }))} />
         <div className="story">
           <div className="demotag">Demo controls</div>
           <div className="row"><span>Demo day: <b>{DAYS[s.day]}</b></span><ResetButton /></div>

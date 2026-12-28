@@ -1,12 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 
+/** Mike isn't in the switcher; tests still view as him (his data keeps Sarah's story untouched). */
+async function viewAsMike(page: Page) {
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/');
+}
+
 // Uses Mike's data, so the story test's demo state is untouched.
 async function loginAsMike(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Password').fill('demo-pass');
   await page.getByRole('button', { name: 'Enter' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.getByRole('button', { name: /Mike/ }).click();
+  await viewAsMike(page);
   await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
 }
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' }).filter({ visible: true });

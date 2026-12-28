@@ -3,6 +3,7 @@ import { TaskButton } from './chat-client';
 import { DAYS } from '@/lib/session';
 import { type Impact as ImpactData, DAY_SHORT, PEERS, PEER_MAX, PEER_MEDIAN, barHeight } from '@/lib/stats';
 import { Icon } from './icon';
+import { skillPath } from '@/lib/slugs';
 
 /** "This week with AI" on Home: hours back, tiles, peers and the next skill to try. */
 export function Impact({ imp, day, nextSkill, nextTask }: { imp: ImpactData; day: number; nextSkill: { id: string; name: string } | null; nextTask: { id: string; title: string } | null }) {
@@ -47,7 +48,7 @@ export function Impact({ imp, day, nextSkill, nextTask }: { imp: ImpactData; day
         <div className="impnext">
           <span className="ic av" style={{ borderRadius: 8 }}><Icon name="leaf" /></span>
           <div><b>Next: try {nextSkill.name}</b><span className="desc">{nextTask ? `On “${nextTask.title}”. ` : ''}Analysts who use it get about 30 minutes back each time.</span></div>
-          {nextTask ? <TaskButton taskId={nextTask.id} label="Try it now" /> : <Link className="btn" href={`/skills/${nextSkill.id}`}>See the skill</Link>}
+          {nextTask ? <TaskButton taskId={nextTask.id} label="Try it now" /> : <Link className="btn" href={skillPath(nextSkill.id)}>See the skill</Link>}
         </div>
       )}
     </section>

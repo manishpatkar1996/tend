@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createWorkflow, saveWorkflowSteps, draftWorkflowFromSop } from '@/app/actions';
 import { SAMPLE_SOP } from '@/lib/skills/sop-sample';
 import { Icon } from './icon';
+import { wfPath } from '@/lib/slugs';
 
 export type EditStep = { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean };
 const WHO: Record<string, string> = { tend: 'Tend', skill: 'Skill', you: 'You', gap: 'No skill yet' };
@@ -60,8 +61,8 @@ export function FlowEditor({ workflowId, initial, skills, onChange }: { workflow
         })}
       </div>
       {workflowId && <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button className="btn pri" disabled={pending || !!form} onClick={() => start(async () => { await saveWorkflowSteps(workflowId, steps); router.push(`/workflows/${workflowId}`); })}>{pending ? 'Saving\u2026' : 'Save steps'}</button>
-        <Link className="btn ghost" href={`/workflows/${workflowId}`}>Cancel</Link>
+        <button className="btn pri" disabled={pending || !!form} onClick={() => start(async () => { await saveWorkflowSteps(workflowId, steps); router.push(wfPath(workflowId)); })}>{pending ? 'Saving\u2026' : 'Save steps'}</button>
+        <Link className="btn ghost" href={wfPath(workflowId)}>Cancel</Link>
       </div>}
     </div>
   );

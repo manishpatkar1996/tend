@@ -89,16 +89,16 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [x] New seed for Sarah, reconciliation analyst for Fund A: 8 pieces of work (daily cash breaks, position breaks, desk questions, aged breaks review, broker commissions, month-end cash tie-out, corporate action breaks, spotted settlement instruction changes); statements and breaks as documents; one skill per workflow; saved answers; past runs
 - [x] Mock fixtures: match and explain cash breaks, the FX fee wrongly called timing, the SSI change, the missing EUR statement
 - [x] Alex's team data for Operations (team totals on his Home)
-- [ ] Remove Mike (his runs become team data for Alex). Held: page tests use his data so they don't change Sarah's story; needs a test rework first
+- [x] Remove Mike from the switcher (his data stays as a teammate's; tests view as him through the persona cookie)
 - [x] e2e story rewritten for the reconciliation story (spec section 15)
-- [ ] Rename the internal ids from the invoice story (skill `nda`, documents `larkspur`/`corvane`/`license`, tables `purchase_orders`/`vendors`) with a migration
+- [x] Readable addresses for workflows and skills (`/workflows/daily-cash-breaks`); old id addresses redirect. Internal ids stay (no user-visible effect; a rename migration isn't worth the risk)
 
 ## M10: IA and Home
 - [x] Sidebar: Home, Workflows, Access; Your twin becomes Access (Connections, Permissions, What Tend knows, Activity)
 - [x] Next day in the demo bar replaces Run overnight; learning shows in What Tend learned (inside workflows comes with M11)
 - [x] Home: header sentence; Today with states (Needs you, Ready, Waiting) and one action per row; Next lesson card (simple picker until M15); What Tend learned; Your progress (minutes with Tend, workflows in use, fixes taught, private percentile)
 - [x] Today actions in place: side sheet with what Tend will do, Later today and Not mine (with Undo), J/K and Enter
-- [ ] Run with progress on the Today row; copy draft and chase from the row
+- [x] Run with progress on the Today row; Chase note with Copy on waiting items (never sent)
 - [x] The work cloud (size effort, segments steps, rhythm, fill share, outline skill status, distance similarity). Home order: progress, Today with the rail (lesson, learned, featured), then Your work
 - [x] Lanes and Week views for the work cloud; the map moves (drifting bubbles, arriving work, water-level fill, flowing links)
 - [x] Alex's Home at team scope

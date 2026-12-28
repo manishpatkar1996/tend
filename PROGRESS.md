@@ -272,3 +272,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Call: the autonomy ask still jumps from review-at-the-end to on its own, because the story and tests depend on it; the copy now justifies it with the rule.
 - Accessibility: new `tests/e2e/m9-a11y.spec.ts` runs axe (WCAG 2 A/AA) on nine main pages in dark and three in light; the story test checks the chat review too. Fixed the two serious findings: the work map was an image role holding links (now a group), and the workflow list rows had no list item role.
 - Run and Try land somewhere useful: Run on a workflow page opens the chat with that workflow picked, today's item for it highlighted first, and a line saying what to do (or that nothing came in today). Try on a library skill that isn't in her skills yet now picks it in the composer instead of silently dropping it.
+
+## 2026-12-28: Finish the open M9 and M10 items
+- Readable addresses: workflow and skill pages now live at their names (`/workflows/daily-cash-breaks`, `/skills/match-and-explain-cash-breaks`). Old id addresses still work: the proxy redirects them (308) before anything renders, so there's one address per page. Internal ids are unchanged. Map in `src/lib/slugs.ts` (unit tests).
+- Mike is gone from the switcher: the demo shows Sarah and Alex. His data stays as a teammate's (Alex's team totals, page tests). Tests view as him by setting the persona cookie, or `/reset?as=mike`.
+- Today rows: pressing Run shows the steps on the row while Tend opens the run (it stops at the steps it does before anyone is needed), then opens the chat. Waiting items with nothing to run get Chase: a short note to whoever has it, with Copy. Tend never sends it.
+- Tests: 93 unit, 34 e2e (new: Chase, readable address on the workflow link, switcher shows Sarah and Alex).

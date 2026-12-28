@@ -1,4 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+/** Mike isn't in the switcher; tests still view as him (his data keeps Sarah's story untouched). */
+async function viewAsMike(page: Page) {
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/');
+}
 
 test('password gate, then Sarah sees Monday on Home', async ({ page }) => {
   await page.goto('/');
@@ -14,11 +20,13 @@ test('password gate, then Sarah sees Monday on Home', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'What Tend learned' })).toBeVisible();
 });
 
-test('switching persona shows Mike\u2019s work', async ({ page, context }) => {
+test('the switcher shows Sarah and Alex; Mike\u2019s work is still there as a teammate\u2019s', async ({ page, context }) => {
   await page.goto('/login');
   await page.getByLabel('Password').fill('demo-pass');
   await page.getByRole('button', { name: 'Enter' }).click();
-  await page.getByRole('button', { name: /Mike/ }).click();
+  const views = page.getByRole('group', { name: 'View as' }).filter({ visible: true });
+  await expect(views.getByRole('button')).toHaveText([/Sarah/, /Alex/]);
+  await viewAsMike(page);
   await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
   await expect(page.getByText('Northbridge Custody: Fund C cash statement')).toBeVisible();
   await page.getByRole('button', { name: /Sarah/ }).click();
