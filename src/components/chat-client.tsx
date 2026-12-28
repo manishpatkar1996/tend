@@ -39,9 +39,9 @@ export function TaskButton({ taskId, label, primary }: { taskId: string; label: 
 }
 
 /** Cards in the "Pick up today's work" list on the empty chat. */
-export function TaskRowButton({ taskId, children }: { taskId: string; children: React.ReactNode }) {
+export function TaskRowButton({ taskId, children, highlight }: { taskId: string; children: React.ReactNode; highlight?: boolean }) {
   const [pending, start] = useTransition();
-  return <button className="ecrow" disabled={pending} style={pending ? { opacity: 0.6 } : undefined} onClick={() => start(async () => { await act.openTaskAction(taskId); })}>{children}</button>;
+  return <button className={'ecrow' + (highlight ? ' hl' : '')} disabled={pending} style={pending ? { opacity: 0.6 } : undefined} onClick={() => start(async () => { await act.openTaskAction(taskId); })}>{children}</button>;
 }
 
 export function RunWorkflowCard({ id, name, steps }: { id: string; name: string; steps: string[] }) {

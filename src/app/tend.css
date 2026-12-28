@@ -1016,3 +1016,6 @@ h2{letter-spacing:-.02em}
 @media (max-width:640px){.sugrow{grid-template-columns:32px 1fr}.sugact{grid-column:2}}
 @media (min-width:1280px){.msgs:has(.lantern){margin-right:max(380px,calc((100% - 780px)/2))}}
 .wflantern{top:150px}
+.readyhint{margin:12px 2px 0;font-size:13.5px;color:var(--muted)}
+.readyhint b{color:var(--ink)}
+.ecrow.hl{border-left:3px solid var(--moss);background:color-mix(in srgb,var(--moss) 6%,var(--card))}

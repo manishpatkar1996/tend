@@ -117,6 +117,17 @@ test.describe('Workflows', () => {
   });
 });
 
+test.describe('Starting from a Run or Try button', () => {
+  test('Run from a workflow puts today\u2019s item for it first; Try works for a skill not yet in her skills', async ({ page }) => {
+    await login(page);
+    await page.goto('/chat?workflow=nda');
+    await expect(page.getByRole('status').filter({ hasText: 'Run Daily cash breaks on today\u2019s item below' })).toBeVisible();
+    await expect(page.locator('.ecrow.hl').first()).toContainText('Northbridge Custody: Fund A cash statement');
+    await page.goto('/chat?skill=cashbreak');
+    await expect(page.locator('.chipsel, .selchip, [class*="chip"]').filter({ hasText: 'Review aged breaks' }).first()).toBeVisible();
+  });
+});
+
 test.describe('Workflow page', () => {
   test('shows health, how it works, needs attention, runs, preferences and rules', async ({ page }) => {
     await login(page);
