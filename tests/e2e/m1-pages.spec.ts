@@ -57,17 +57,18 @@ test.describe('Home', () => {
 });
 
 test.describe('Workflows', () => {
-  test('Sarah sees workflow cards with health and the step chain', async ({ page }) => {
+  test('Sarah sees her workflows as a simple list with skill, coverage and health', async ({ page }) => {
     await login(page);
     await page.goto('/workflows');
     const inv = page.locator('[data-workflow="nda"]');
     await expect(inv.getByRole('link', { name: 'Daily cash breaks', exact: true })).toBeVisible();
     await expect(inv.getByText('Running well')).toBeVisible();
-    await expect(inv.getByText('6 of 10 done with Tend this week')).toBeVisible();
-    await expect(inv.getByText('Match and explain cash breaks. Used 2 times this week')).toBeVisible();
+    await expect(inv.getByText('6 of 10 this week')).toBeVisible();
+    await expect(inv.getByText('Match and explain cash breaks')).toBeVisible();
+    await expect(inv.getByText('5 steps')).toBeVisible();
     await expect(page.locator('[data-workflow="lic"]').getByText('No runs yet')).toBeVisible();
-    await expect(page.locator('[data-workflow="lic"]').getByText('Create or fork a skill')).toBeVisible();
-    await inv.getByRole('link', { name: 'Open Daily cash breaks' }).click();
+    await expect(page.locator('[data-workflow="lic"]').getByText('1 step has no skill')).toBeVisible();
+    await inv.getByRole('link', { name: 'Daily cash breaks', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Daily cash breaks' })).toBeVisible();
   });
 

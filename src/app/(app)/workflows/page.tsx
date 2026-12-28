@@ -33,7 +33,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
       isNew: w.isNew,
       sub: (w.perLabel || (w.perWeek ? `About ${w.perWeek} a week` : '')) + (apps.length ? ', from ' + apps.join(' and ') : ''),
       health: health(w.outcomes),
-      coverage: `${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}`,
+      coverage: `${c[0]} of ${c[1]} ${w.perWeek ? 'this week' : 'this month'}`,
       done: c[0],
       total: c[1],
       steps: w.steps.map((st) => {

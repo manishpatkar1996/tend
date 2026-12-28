@@ -1,7 +1,6 @@
 'use client';
-import { Fragment, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { dismissSuggestedWorkflow } from '@/app/actions';
 import type { Health } from '@/lib/stats';
 import { Icon } from './icon';
@@ -12,47 +11,26 @@ export type WfCardData = { id: string; name: string; isNew: boolean; sub: string
 export type SkillRowData = { id: string; name: string; description: string; team: string; clearedFor: string; isNew: boolean; approval: boolean; uses: number; accept: number; trend: string; learned: number; myRuns: number };
 export type SuggestedWfData = { id: string; name: string; ev: string; steps: string[] };
 
-const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 
-export function WfCard({ w }: { w: WfCardData }) {
+/** One workflow as a single row: what it is, the skill that does it, how much Tend did, and how it's going. The steps are on its page. */
+export function WfRow({ w }: { w: WfCardData }) {
+  const skills = w.steps.filter((st) => st.skillId).map((st) => st.note.split('. ')[0]).filter((v, i, arr) => arr.indexOf(v) === i);
+  const gaps = w.steps.filter((st) => st.kind === 'gap' || (!st.skillId && st.kind !== 'you' && st.kind !== 'tend')).length;
   return (
-    <section className="wf" data-workflow={w.id}>
-      <div className="wfh">
-        <span className="wfic"><Icon name="flow" /></span>
-        <div className="wft">
-          <h3 className="wflink"><Link href={`/workflows/${w.id}`}>{w.name}</Link>{w.isNew && <> <span className="pill">New this month</span></>}</h3>
-          <span className="desc">{w.sub}</span>
-        </div>
-        <div className="wfmeta">
-          <span className={'health ' + w.health.cls}>{w.health.label}</span>
-          <span className="desc" style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Ring done={w.done} total={w.total} size={18} />{w.coverage}</span>
-        </div>
-        <Link className="btn" href={`/workflows/${w.id}`} aria-label={`Open ${w.name}`}>Open</Link>
-        <Link className="btn ghost" href={`/chat?workflow=${w.id}`} aria-label={`Run ${w.name}`}>Run</Link>
+    <div className="wfrow" data-workflow={w.id}>
+      <span className="wfic"><Icon name="flow" /></span>
+      <div className="wfr-main">
+        <span className="wfr-title"><Link className="wfr-name" href={`/workflows/${w.id}`}>{w.name}</Link>{w.isNew && <span className="pill">New</span>}</span>
+        <span className="desc">{w.sub}</span>
       </div>
-      <div className="wfchain">
-        {w.steps.map((st, i) => {
-          const who = WHO[st.kind] ?? WHO.gap;
-          return (
-            <Fragment key={i}>
-              {i > 0 && <span className="wfarr"><Icon name="arrow" /></span>}
-              <Link className={'stc ' + who[1] + (st.cls ? ' ' + st.cls : '')} href={st.skillId ? `/skills/${st.skillId}` : `/workflows/${w.id}`}>
-                <span className={'who ' + who[1]}>{who[0]}</span><b>{st.name}</b><small>{st.note}</small>
-              </Link>
-            </Fragment>
-          );
-        })}
+      <div className="wfr-skill">
+        {skills.length ? skills.map((k) => <span className="mini" key={k}><Icon name="leaf" /> {k}</span>) : null}
+        {gaps > 0 && <span className="mini gapmini">{gaps === 1 ? '1 step has no skill' : `${gaps} steps have no skill`}</span>}
+        <span className="desc wfr-steps">{w.steps.length} steps</span>
       </div>
-    </section>
-  );
-}
-
-function Legend() {
-  return (
-    <div className="legend">
-      <span><span className="wfic sm"><Icon name="flow" /></span><span><b>Workflow</b><small>Work you do again and again</small></span></span>
-      <span><span className="skt"><Icon name="leaf" /> Skill</span><span><b>Skill</b><small>Does one step of it for you, and improves every night</small></span></span>
-      <span><span className="wfic sm add"><Icon name="plus" /></span><span><b>Add or create</b><small>More skills for a step, or new ones for anything not covered</small></span></span>
+      <div className="wfr-cov" title="Done with Tend"><Ring done={w.done} total={w.total} size={18} /><span>{w.coverage}</span></div>
+      <span className={'health ' + w.health.cls}>{w.health.label}</span>
+      <Link className="btn sm wfr-run" href={`/chat?workflow=${w.id}`} aria-label={`Run ${w.name}`}>Run</Link>
     </div>
   );
 }
@@ -61,16 +39,11 @@ function SuggestedWf({ list }: { list: SuggestedWfData[] }) {
   const [pending, start] = useTransition();
   if (!list.length) return null;
   return (
-    <section className="suggested" style={pending ? { opacity: 0.7 } : undefined}>
-      <div className="sughead"><span className="sugbadge"><Icon name="spark" /> Suggested</span><h2>Work Tend spotted that isn’t set up yet</h2></div>
-      <p className="desc" style={{ margin: '2px 0 4px' }}>Found by the overnight run in your email and chats. Set one up and new work like it shows up on Home with the right steps.</p>
-      {list.map((x) => (
-        <div className="sugcard" key={x.id}>
-          <div style={{ flex: 1, minWidth: 0 }}><b>{x.name}</b><span className="desc">{x.ev}</span><span className="sugsteps">{x.steps.join(' → ')}</span></div>
-          <Link className="btn sugbtn" href={`/workflows/new?from=${x.id.replace(/^sw-/, '')}`}>Set it up</Link>
-          <button className="btn ghost" disabled={pending} onClick={() => start(() => dismissSuggestedWorkflow(x.id))}>Not mine</button>
-        </div>
-      ))}
+    <section className="sugbar" style={pending ? { opacity: 0.7 } : undefined} aria-label="Work Tend spotted that isn’t set up yet">
+      <span className="sugbadge"><Icon name="spark" /> Spotted</span>
+      <span className="sugbar-t"><span className="desc">Work Tend spotted that isn’t set up yet:</span> {list.map((x, i) => (
+        <span key={x.id} className="sugitem">{i > 0 && ', '}<b title={x.ev}>{x.name}</b> <Link className="linkbtn" href={`/workflows/new?from=${x.id.replace(/^sw-/, '')}`}>Set it up</Link> <button className="linkbtn muted" disabled={pending} onClick={() => start(() => dismissSuggestedWorkflow(x.id))}>Not mine</button></span>
+      ))}</span>
     </section>
   );
 }
@@ -120,15 +93,12 @@ function SkillTable({ skills, mine }: { skills: SkillRowData[]; mine: boolean })
 export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, hasCreditSkill, suggested }: { initialTab?: string; persona: string; cards: WfCardData[]; skills: SkillRowData[]; mine: string[]; recs: { id: string; name: string; note: string }[]; hasCreditSkill: boolean; suggested: SuggestedWfData[] }) {
   const isS = persona === 'sarah';
   const [tab, setTab] = useState(initialTab && ['wf', 'mine', 'all', 'sugg'].includes(initialTab) && (initialTab !== 'wf' || isS) && (initialTab !== 'mine' || !isS) ? initialTab : isS ? 'wf' : 'mine');
-  const [newWf, setNewWf] = useState('');
-  const router = useRouter();
-  const addWf = () => { if (newWf.trim()) router.push('/workflows/new?name=' + encodeURIComponent(newWf.trim())); };
   const first: [string, string] = isS ? ['wf', `My workflows (${cards.length})`] : ['mine', `My skills (${mine.length})`];
   const tabs: [string, string][] = [first, ['all', `Skills library (${skills.length})`], ['sugg', 'Suggested skills']];
   return (
     <div className="scrollarea"><div className="wrap wide">
       <div className="pagehead"><h1>Workflows</h1><Link className="btn pri" href="/workflows/new"><Icon name="plus" /> Create a workflow</Link></div>
-      <p className="sub" style={{ margin: '-6px 0 14px', maxWidth: '72ch' }}>{isS ? 'The work you do again and again. Each workflow has steps, the skills that do them, and your preferences for how it’s done. Open one to see its inputs and rules, or run it.' : 'The skills you use. Tonight’s overnight run improves every skill here.'}</p>
+      <p className="sub" style={{ margin: '-6px 0 14px', maxWidth: '72ch' }}>{isS ? 'The work you do again and again, and the skills that do it.' : 'The skills you use. Tonight’s overnight run improves every skill here.'}</p>
       <div className="tabs" role="tablist" style={{ marginTop: 0 }}>
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
@@ -136,15 +106,11 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
       {tab === 'wf' && (
         <div>
           <SuggestedWf list={suggested} />
-          <Legend />
-          <div className="wflist">{cards.map((w) => <WfCard key={w.id} w={w} />)}</div>
-          <section className="wf addwf">
-            <div className="wfh"><span className="wfic add"><Icon name="plus" /></span><div className="wft"><h3>Add a workflow</h3><span className="desc">Work Tend hasn’t spotted yet. It will suggest skills for each step, or you can create one.</span></div></div>
-            <div className="agentedit" style={{ marginTop: 10 }}>
-              <input id="new-wf" placeholder="e.g. Settlement instruction changes" value={newWf} onChange={(e) => setNewWf(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addWf(); }} aria-label="New workflow" />
-              <button className="btn" disabled={!newWf.trim()} onClick={addWf}>Add workflow</button>
-            </div>
-          </section>
+          <div className="wflist2" role="list" aria-label="My workflows">
+            <div className="wfrow wfhead" aria-hidden="true"><span /><span>Workflow</span><span>Skill</span><span>Done with Tend</span><span>Health</span><span /></div>
+            {cards.map((w) => <WfRow key={w.id} w={w} />)}
+          </div>
+          <p className="desc" style={{ marginTop: 10 }}>Open a workflow to see its steps, inputs, rules and runs. <Link className="linkbtn" href="/workflows/new">Add a workflow</Link></p>
         </div>
       )}
 
