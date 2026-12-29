@@ -140,7 +140,7 @@ export async function feedbackAction(chatId: string, msgId: number, answer: 'yes
   refresh();
 }
 
-export async function lanternAction(chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'close') {
+export async function lanternAction(chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'close' | 'helpful' | 'not_helpful') {
   const { db, personaId } = await ctx();
   await chat.lanternAct(db, personaId, chatId, msgId, action);
   refresh();
