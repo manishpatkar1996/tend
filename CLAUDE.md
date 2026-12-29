@@ -2,6 +2,9 @@
 
 Tend is a demo: workflows that get better every day. A reconciliation analyst (Sarah) clears Fund A's daily cash breaks; skills do the steps; Tend learns from her corrections and proposes fixes that are replayed against saved answers before they go live. All data is made up.
 
+## Autopilot
+An hourly scheduled task improves Tend on its own. Its instructions are `docs/AUTOPILOT.md`; its memory is `docs/AUDIT-LOG.md`.
+
 ## Read first, every session
 1. `docs/SPEC-V2.md`: the v2 product spec (the reconciliation story, IA, Home, workflow page, Lantern, adoption engine). `docs/SPEC.md` is the original build spec (stack, data model, runner, learning loops). `docs/ARCHITECTURE.md` is what is built today; update it when you change how context, tools or the runner work. `docs/MEMORY.md` and `docs/TOOLS.md` cover memory and tools.
 2. `BACKLOG.md`: the ordered work list. Take the top unchecked item.
