@@ -55,7 +55,7 @@ export function summariseRun(run: { status: string; state: unknown }, inputCount
 
   if (run.status === 'failed') return { outcome: 'issue', result: 'A step failed', why: why || 'A step failed. Open the chat to see which one and run it again.', cat: cat ?? 'Step failed', steps, inputs };
   if (run.status === 'needs_input') {
-    const what = st.needs?.kind === 'skill' ? `Stopped: ${st.needs.step} has no skill yet` : st.needs?.kind === 'inputs' && st.needs.missing.length ? `Stopped and asked for the ${st.needs.missing.join(', ')}` : 'Stopped and asked for an input';
+    const what = st.needs?.kind === 'skill' ? `Stopped: ${st.needs.step} has no skill yet` : st.needs?.kind === 'inputs' && st.needs.missing.length ? (st.needs.rule ? `Held by your input rule until the ${st.needs.missing.join(' and ')} ${st.needs.missing.length > 1 ? 'arrive' : 'arrives'}` : `Stopped and asked for the ${st.needs.missing.join(', ')}`) : 'Stopped and asked for an input';
     return { outcome: 'wait', result: what, why, cat, steps, inputs };
   }
   if (reviewing) return { outcome: 'wait', result: counts ? `Waiting for your review. ${counts}` : 'Waiting for your review', why, cat, steps, inputs };

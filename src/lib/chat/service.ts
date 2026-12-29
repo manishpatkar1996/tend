@@ -475,16 +475,18 @@ type LanAnswer = { happened: string; todo: LanTodo[]; why: string; learn: string
 export function howTo(q: string, wf = 'nda'): LanAnswer | null {
   const x = q.toLowerCase();
   const name = wf === 'nda' ? 'Daily cash breaks' : 'this workflow';
+  // "How do I stop it waiting…" asks to turn a rule off, not to add one.
+  const off = /\b(stop|turn off|switch off|remove|delete|disable|without)\b/.test(x);
   const topics: [RegExp, () => LanAnswer][] = [
-    [/\brules?\b|\bwait\b|\binputs?\b|statement.*(late|arriv)/, () => ({ topic: 'rules', happened: 'You asked about input rules. They live in each workflow\u2019s settings, and Tend checks them before the skill runs.', todo: [{ label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') }, { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' }], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
-    [/\bundo\b|\brevert\b|\broll ?back\b|go back/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
+    [/\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv)/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.`, todo: [{ label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') }, ...(off ? [] : [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
+    [/\bundo\b|\brevert\b|\broll ?back\b|go back|\bfixes\b|fix history/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
     [/\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: skillPath('nda') }, { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: skillPath('nda'), learnLabel: 'What Match and explain cash breaks is good at, and not for' })],
     [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => ({ topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath(wf), learnLabel: `${name}: autonomy path` })],
     [/\bremember|\bforget|\bmemor|know about me/, () => ({ topic: 'memory', happened: 'You asked about what Tend remembers. Everything it keeps about how you work is listed in Access, with Delete on each line.', todo: [{ label: 'See what Tend knows', href: '/access?tab=knows' }], why: 'Say \u201cremember that\u2026\u201d or \u201cforget\u2026\u201d in any chat. Memory never changes a skill; fixes go through review first.', learn: '/access?tab=knows', learnLabel: 'What Tend knows about your work' })],
     [/\bconnect|\baccess\b|\bpermission|\bledger\b/, () => ({ topic: 'access', happened: 'You asked about connecting a system. Connections and what Tend may read are in Access.', todo: [{ label: 'Open permissions', href: '/access?tab=permissions' }], why: 'Connections are read-only. With the fund ledger connected, runs start without asking you for the account.', learn: '/access?tab=permissions', learnLabel: 'Connections and permissions' })],
     [/\bshare\b|\bteam\b|colleague|\bfeature\b/, () => ({ topic: 'share', happened: 'You asked about sharing. A skill\u2019s page has Share with a colleague; your lead can feature it for the team.', todo: [{ label: 'Open the skill', href: skillPath('nda') }], why: 'Sharing gives the skill, never your preferences or memories.', learn: skillPath('nda'), learnLabel: 'Sharing a skill' })],
     [/new workflow|\bcreate\b|\bautomate\b|\bset up\b|\bsop\b/, () => ({ topic: 'create', happened: 'You asked how to set up new work. Start from something Tend spotted, a sentence, or an SOP document.', todo: [{ label: 'Create a workflow', href: '/workflows/new' }], why: 'A new workflow tries itself on past examples before you turn it on, and every run stops for your review at first.', learn: '/workflows', learnLabel: 'Your workflows' })],
-    [/\brun\b|\bstart\b|\bmatch\b|statement/, () => ({ topic: 'run', happened: 'You asked how to run work. Each item on Home has its workflow attached; in a chat, type @ to pick a workflow or press + to attach a statement.', todo: [{ label: 'Go to Home', href: '/' }], why: 'Tend reads, matches and drafts; you review and send.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' })],
+    [/\brun\b|\bstart\b|\bmatch\b|(attach|upload|add) (a |the )?\w* ?statement/, () => ({ topic: 'run', happened: 'You asked how to run work. Each item on Home has its workflow attached; in a chat, type @ to pick a workflow or press + to attach a statement.', todo: [{ label: 'Go to Home', href: '/' }], why: 'Tend reads, matches and drafts; you review and send.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' })],
   ];
   const hit = topics.find(([re]) => re.test(x));
   return hit ? hit[1]() : null;
@@ -531,15 +533,19 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, runId));
   const st = (run?.state ?? {}) as RunState;
   const wf = run?.workflowId ?? 'nda';
-  const [w] = await db.select({ name: t.workflows.name }).from(t.workflows).where(eq(t.workflows.id, wf));
+  const [w] = await db.select({ name: t.workflows.name, inputRules: t.workflows.inputRules }).from(t.workflows).where(eq(t.workflows.id, wf));
   const missing = trigger === 'stopped_input' ? (st.needs?.kind === 'inputs' ? st.needs.missing : st.missingRequired ?? []) : (st.missingOptional?.length ? st.missingOptional : ['EUR statement']);
   const what = missing.join(' and ') || 'a required input';
   const statement = /statement/i.test(what);
   const ledger = /ledger/i.test(what);
   const needs = st.needs?.kind === 'inputs' ? st.needs : null;
   const rule = needs?.rule;
+  // Offer the 07:30 rule only for a late statement, and only when the workflow doesn't already have it switched on.
+  const hasWaitRule = !!w?.inputRules.some((r) => r.on && /07:30/.test(r.text));
+  const offerRule = statement && !rule && !hasWaitRule;
+  const until = rule?.match(/until (\d{1,2}:\d{2})/)?.[1];
   const happened = rule
-    ? `Your input rule is holding the run: \u201c${rule}\u201d. ${needs?.why ?? ''}`.trim()
+    ? `Tend is waiting, as your input rule asks: \u201c${rule}\u201d. The ${what} hasn\u2019t arrived, so nothing has been matched yet.`
     : trigger === 'missing_input'
       ? `The ${what} hadn\u2019t arrived when the run started at 07:05, so Tend couldn\u2019t match the lines that need it. Everything else was matched.`
       : `${w?.name ?? 'The workflow'} stopped before the match: the ${what} ${missing.length > 1 ? 'are' : 'is'} required and wasn\u2019t there.`;
@@ -547,12 +553,17 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
     ? [{ label: 'Connect the fund ledger (read-only)', href: '/access?tab=permissions' }, { label: 'Ask Tend about this run', action: 'ask' }]
     : [
       ...(statement ? [{ label: `Draft a query asking for the ${what}`, action: 'query' as const }] : []),
-      { label: 'Add a rule: wait until 07:30 for every account', action: 'rule' },
+      ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : []),
+      ...(rule ? [{ label: 'Change or turn off the rule', href: wfPath(wf, '?tab=settings') }] : []),
       { label: 'Ask Tend about this run', action: 'ask' },
     ];
   const why = ledger
     ? 'Without ledger access Tend has to ask which account each time. Connected, the match starts on its own. It stays read-only.'
-    : `${who} statements arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.`;
+    : rule
+      ? `The rule stops the run so no line is matched without the ${what}${until ? `. Waiting until ${until} means one complete match instead of a second pass` : ''}. Once it\u2019s in, run the workflow again.`
+      : statement && offerRule
+        ? `${who} statements arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.`
+        : `Tend doesn\u2019t match on partial inputs. Once the ${what} ${missing.length > 1 ? 'are' : 'is'} there, run the workflow again.`;
   await add(db, chatId, personaId, 'lantern', {
     runId, trigger, missing,
     happened, todo, why,
@@ -584,13 +595,16 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
   if (action === 'rule') {
     const wf = run?.workflowId ?? (await chatWorkflow(db, chatId));
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, wf));
-    if (w && !w.inputRules.some((r) => /07:30/.test(r.text))) await db.update(t.workflows).set({ inputRules: [...w.inputRules, { text: 'Wait until 07:30 for every account\u2019s statement', on: true, source: 'Added from Lantern' }] }).where(eq(t.workflows.id, wf));
+    // Add the rule, or switch it back on if it's there but off.
+    const has = w?.inputRules.some((r) => /07:30/.test(r.text));
+    if (w && (!has || w.inputRules.some((r) => /07:30/.test(r.text) && !r.on))) await db.update(t.workflows).set({ inputRules: has ? w.inputRules.map((r) => (/07:30/.test(r.text) ? { ...r, on: true } : r)) : [...w.inputRules, { text: 'Wait until 07:30 for every account\u2019s statement', on: true, source: 'Added from Lantern' }] }).where(eq(t.workflows.id, wf));
   }
   if (action === 'ask') {
     const st = (run?.state ?? {}) as RunState;
-    if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything. Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
+    const held = st.needs?.kind === 'inputs' && st.needs.rule ? ` Your input rule \u201c${st.needs.rule}\u201d is holding it.` : '';
+    if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything.${held} Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
     const n = (s: string) => st.findings!.filter((f) => f.status === s).length;
     const miss = (p.missing ?? []).join(' and ');
-    await add(db, chatId, personaId, 'assistant', { text: `The run checked ${st.findings.length} things: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open${n('couldnt') ? `, and ${n('couldnt')} not checked${miss ? ` because the ${miss} wasn\u2019t in yet` : ''}` : ''}. ${miss ? `Once the ${miss} arrives, run the workflow again, or add the 07:30 rule so it waits next time.` : 'Open a line\u2019s sources in the review to see why it was called that way.'}` });
+    await add(db, chatId, personaId, 'assistant', { text: `The run checked ${st.findings.length} things: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open${n('couldnt') ? `, and ${n('couldnt')} not checked${miss ? ` because the ${miss} wasn\u2019t in yet` : ''}` : ''}. ${miss ? `Once the ${miss} arrives, run the workflow again${done.has('rule') ? '' : ', or add the 07:30 rule so it waits next time'}.` : 'Open a line\u2019s sources in the review to see why it was called that way.'}` });
   }
 }

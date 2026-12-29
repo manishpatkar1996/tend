@@ -63,17 +63,36 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const suggestedRule = w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
 
   // Lantern for this workflow: what's stuck (from runs and suggestions, no model), what to do, and where to learn more.
-  const issue = bad.find((r) => r.outcome === 'issue') ?? bad[0];
+  // What needs her now comes first: an open problem, then runs waiting for her. A run that needed a fix and was learned from needs nothing.
+  const issue = runs.find((r) => r.outcome === 'issue');
+  const waits = runs.filter((r) => r.outcome === 'wait');
+  const lastFix = bad.find((r) => r.outcome === 'fixed');
+  // Seeded titles already carry the day ("Halden statement, Thursday"); runs made in the demo don't.
+  const named = (r: RunRow) => (r.when && !r.title.includes(',') ? `${r.title}, ${r.when}` : r.title);
   const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: skillPath(stepSkills[0]) } : null;
+  const fixTodo = [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: wfPath(w.id, '?tab=settings') }] : []), { label: 'See the runs', href: wfPath(w.id, '?tab=runs') }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: wfPath(w.id, '?tab=improve') }] : [])];
+  const learnLinks = [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])];
   const lantern: WfLanternData = issue ? {
-    head: 'Something needs you here', dot: issue.outcome === 'issue' || !!suggestedRule,
-    happened: `${issue.title}: ${issue.why || issue.cat || 'needed a fix'}`,
-    todo: [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: wfPath(w.id, '?tab=settings') }] : []), { label: 'See the runs', href: wfPath(w.id, '?tab=runs') }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: wfPath(w.id, '?tab=improve') }] : [])],
+    head: 'Something needs you here', dot: true,
+    happened: `${named(issue)}: ${issue.why || issue.cat || 'a problem is still open'}`,
+    todo: fixTodo,
     why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
-    learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
+    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
+  } : waits.length ? {
+    head: waits.length > 1 ? `${waits.length} runs are waiting for you` : 'A run is waiting for you', dot: true,
+    happened: `${named(waits[0])}: ${waits[0].result}.${waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : ''}`,
+    todo: [...(waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []), ...fixTodo],
+    why: suggestedRule ?? 'Every run stops for your review at the end, and earlier when an input is missing or a rule holds it. Nothing goes out until you accept it.',
+    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
+  } : lastFix || suggestedRule ? {
+    head: 'Nothing is stuck', dot: !!suggestedRule,
+    happened: `No open problems.${lastFix ? ` The last run that needed a fix: ${named(lastFix)}. ${lastFix.why || ''}`.trimEnd() : ''}`,
+    todo: fixTodo,
+    why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
+    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
   } : {
     head: runs.length ? 'Nothing is stuck' : 'Before the first run', dot: false,
-    happened: runs.length ? `${w.name} ran ${runs.length} times recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
+    happened: runs.length ? `${w.name} ran ${runs.length === 1 ? 'once' : `${runs.length} times`} recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
     todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: wfPath(w.id, '?tab=improve') }],
     why: 'Lantern opens by itself in a chat when a run stops or an input is missing. Here it explains the workflow as a whole.',
     learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,

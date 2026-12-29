@@ -18,6 +18,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Chat follow-ups: suggestions must leave out questions already asked in the chat (`suggestionsFor` takes `asked`). Mock replies should answer every suggested question from the review, so e2e can follow a suggestion end to end.
 - Copy that describes a future step ("your correction became a fix") must check the step has happened; the demo's Next day makes before and after easy to test.
 - Seeded data and live data take different paths. Seeded runs carry `outcome` and `summary`; runs made in the demo carry only `status` and `state`. Any screen that reads seeded fields must also read live runs (`summariseRun` in `src/lib/run-summary.ts`), or it looks right on Monday morning and wrong after the first click.
+- Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action.
 
 ## Ideas
 
@@ -31,8 +32,10 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Lantern: cluster unanswered how-to questions into candidate topics (rules in mock mode).
 - Harness: a tool eval in mock mode: a set of questions and the tool each should call, run in unit tests.
 - Sarah: after a reply finishes, Enter pressed within about a second (while the saved answer replaces the streamed one) did nothing and left the text in the composer. Check whether `busy` blocks the send, and queue or allow it.
-- Sarah: a run waiting for her (review or a draft's OK) could show in the workflow page's Needs attention with Open the chat. Today Needs attention lists only runs that needed a fix, including last week's that are already learned (v1.2), which need nothing from her. Check with Manish whether "Needs attention" should mean "needs you now".
+- Sarah: a run waiting for her (review or a draft's OK) could show in the workflow page's Needs attention with Open the chat. Today Needs attention lists only runs that needed a fix, including last week's that are already learned (v1.2), which need nothing from her. Lantern on that page now points at runs waiting for her (run 4); the Needs attention panel still needs Manish's call on whether it means "needs you now".
 - Sarah: on Thursday the Next lesson (Turn spotted work into a workflow) has no button, because the Larch task it points at is done. Point it at the Corporate action breaks workflow or the spotted work instead.
+- Sarah: when the 07:30 rule holds a run, a "Match without the EUR lines this once" action in Lantern (the runner has no override yet; the run sits held until she runs it again).
+- Lantern: when a how-to answer is open and the next question goes to the model, the old answer stays open beside the new reply. Close a how-to Lantern when a later question isn't a how-to.
 
 ## Entries
 
@@ -80,3 +83,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Not a problem: the Halden re-run on Wednesday still "Needs you" on Thursday; Sarah never reviewed it in the walk, so that's true.
 - Learned: 49 page loads in one temporary spec took 6.7 minutes and hit the timeout (the first loads after a fresh build are slow); about 10 loads took 18 s. Keep audit specs short and aimed. Screens that look right on a fresh reset can be wrong one click later: always audit after doing the story's actions, not only after Reset.
 - Next focus: D (Lantern).
+
+### Run 4, 30 Dec 2026, 04:35 IST
+- Focus: D (Lantern), as Sarah on Monday: Halden with the EUR statement missing, every Lantern action, a second Halden run after the 07:30 rule, Lantern on four workflow pages, and how-to questions; desktop dark, phone light.
+- Fixed (PR in this branch):
+  - Bug: after Sarah added the 07:30 rule from Lantern, the next Halden run was held by it and Lantern offered "Add a rule: wait until 07:30", the very rule holding it, with a why arguing for it. Now it says Tend is waiting as the rule asks, offers the EUR query, "Change or turn off the rule" and Ask; the why explains the wait. Ask names the rule. The run reads "Held by your input rule until the EUR statement arrives" on the workflow page. Hurts Sarah (Lantern contradicts itself at the moment she's stuck) and adoption.
+  - Friction: Lantern on the workflow page said "Something needs you here" for last Thursday's run, already learned in v1.2, and ignored the two runs waiting for her. Now: open problem first, then "2 runs are waiting for you" with Open the chat, else "Nothing is stuck" with the last fix. Hurts Sarah.
+  - Polish: how-to matching. "How do I stop it waiting for the EUR statement?" got "how to run work"; "Where can I see the fixes?" fell to the model; "Where is the Halden statement?" got "how to run work". Now rules (settings only, no add-rule offer), fix history, and the model.
+  - Polish: "ran 1 times" reads "ran once"; "Add a rule" switches an existing rule back on if it's off.
+  - Tests: unit for the held run's Lantern and Ask, the how-to topics, and the held run summary; a new story test at the end (reset, Halden, rule, Halden again, workflow page Lantern).
+- Deferred: on a phone in light theme, the workflow page's Lantern panel opens with its top edge under the top bar (focus G). A "match without the EUR lines this once" action (added to Ideas: needs a runner override).
+- Not a problem: "Checking the inputs" on the held run says the EUR statement is optional and it'll carry on, then the rule holds it. Both are true in order (the input is optional; the rule makes the run wait), and the reply below says so.
+- Learned: in audit specs, `locator.innerText()` on an element that may not exist waits until the test timeout, even inside `.catch()`. Pass `{ timeout: 1000 }`. A temporary unit test that prints `howTo()` for a list of questions (via `process.stderr.write`, since vitest hides `console.log` from passing tests) checks topic matching in under a second.
+- Next focus: E (Adoption): numbers that contradict each other, including the deferred "No runs yet" next to "1 of 1 this week with Tend" from run 3.

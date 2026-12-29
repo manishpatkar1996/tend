@@ -103,12 +103,32 @@ describe('feedback and Lantern', () => {
     await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
     const res = (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_resolved'))).filter((e) => e.data.chatId === id);
     expect(res).toHaveLength(1);
+    // The next Halden run is held by the rule: Lantern says so, doesn't offer the same rule again, and links to where it can be turned off.
+    const id2 = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', id2, (await last(id2, 'form')).id);
+    const held = (await last(id2, 'lantern')).payload as { trigger: string; happened: string; why: string; todo: { label: string; action?: string; href?: string }[] };
+    expect(held.trigger).toBe('stopped_input');
+    expect(held.happened).toMatch(/^Tend is waiting, as your input rule asks: \u201cWait until 07:30/);
+    expect(held.todo.map((x) => x.action ?? x.href)).toEqual(['query', '/workflows/daily-cash-breaks?tab=settings', 'ask']);
+    expect(held.why).not.toMatch(/would have caught/);
+    await chat.lanternAct(db, 'mike', id2, (await last(id2, 'lantern')).id, 'ask');
+    expect(String((await last(id2, 'assistant')).payload.text)).toMatch(/Your input rule \u201cWait until 07:30.*\u201d is holding it\./);
+    // Put the workflow back for the other tests.
+    await db.update(schema.workflows).set({ inputRules: w.inputRules.filter((r) => !/07:30/.test(r.text)) }).where(eq(schema.workflows.id, 'nda'));
   });
   it('how-to questions about Tend get Lantern and no model reply; other questions go to the model', async () => {
     expect(chat.howTo('How do I undo a fix?')?.topic).toBe('undo');
     expect(chat.howTo('Where can I see what Tend remembers?')?.topic).toBe('memory');
     expect(chat.howTo('How do I connect the ledger?')?.topic).toBe('access');
     expect(chat.howTo('How do I calculate FX timing differences?')).toBeNull();
+    expect(chat.howTo('Where can I see the fixes?')?.topic).toBe('undo');
+    expect(chat.howTo('Where is the Halden statement?')).toBeNull(); // a question about the work: the model answers
+    expect(chat.howTo('Where can I see what is waiting for me?')).toBeNull();
+    // Asking to stop waiting gets the settings, not an offer to add the rule.
+    const stop = chat.howTo('How do I stop it waiting for the EUR statement?');
+    expect(stop?.topic).toBe('rules');
+    expect(stop?.todo.some((x) => x.action === 'rule')).toBe(false);
+    expect(chat.howTo('How can I make it wait until 07:30?')?.todo.some((x) => x.action === 'rule')).toBe(true);
     const id = await chat.startChat(db, 'mike', 0, { text: 'How do I undo a fix?' });
     expect((await last(id, 'lantern')).payload).toMatchObject({ topic: 'undo', trigger: 'how_to' });
     expect((await last(id, 'user')).payload).not.toHaveProperty('awaitingReply');

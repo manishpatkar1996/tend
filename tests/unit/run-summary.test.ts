@@ -46,6 +46,12 @@ describe('summariseRun', () => {
     expect(v.inputs).toEqual([3, 4, 'Missing: Cash ledger']);
   });
 
+  it('a run held by an input rule says the rule is holding it, not that Tend asked', () => {
+    const v = summariseRun({ status: 'needs_input', state: { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30 for every account\u2019s statement' } } }, 4);
+    expect(v.outcome).toBe('wait');
+    expect(v.result).toBe('Held by your input rule until the EUR statement arrives');
+  });
+
   it('a failed run is an open problem', () => {
     expect(summariseRun({ status: 'failed', state: {} }, 4).outcome).toBe('issue');
   });

@@ -313,3 +313,10 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Runs made in the demo now say what happened: reviewed or waiting for review, what Sarah changed or flagged, a draft waiting for her OK, inputs found or missing (`src/lib/run-summary.ts`). A corrected run counts as "Needed a fix"; a run waiting for her shows "Needs you". Each links to its chat.
 - Tests: 111 unit, 37 e2e (story extended).
 
+## 2026-12-30: Autopilot run 4 (Lantern)
+- When the 07:30 rule holds a run, Lantern says Tend is waiting as the rule asks, offers "Change or turn off the rule" (settings) instead of adding the same rule again, and explains why the rule waits. "Ask Tend about this run" names the rule. The workflow's runs say "Held by your input rule until the EUR statement arrives".
+- Lantern only offers the 07:30 rule for a late statement when the workflow doesn't already have it on; "Add a rule" switches an existing rule back on.
+- Lantern on the workflow page points at what needs Sarah now: an open problem, then runs waiting for her (with Open the chat). A run that needed a fix last week and was learned from no longer reads "Something needs you here". "ran 1 times" reads "ran once".
+- How-to matching: "stop it waiting for the EUR statement" gets the settings (no offer to add a rule), "where can I see the fixes" gets the fix history, and a question about a statement ("where is the Halden statement?") goes to the model instead of the "run work" answer.
+- Tests: 112 unit, 38 e2e (new story test for the held run).
+

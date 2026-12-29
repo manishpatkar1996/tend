@@ -16,6 +16,9 @@ Lantern is Tend's guide: it explains what happened, what to do and why when a ru
 | 8 | "How do I calculate an FX timing difference?" (a work question, not about Tend) | Lantern opened with the generic panel, and the model answered too | Not Lantern's job: only the chat model answers |
 | 9 | Lantern didn't help | No way to say so; no signal for the team | "Not really" logs a gap with the topic and points to the message box |
 | 10 | Opening Lantern by hand (button or ?) with nothing stuck | Worked: explains the run's state | Same |
+| 11 | The next Halden run after Sarah added the 07:30 rule (30 Dec) | **Wrong.** Lantern offered "Add a rule: wait until 07:30", the rule already holding the run, and argued for adding it | Says Tend is waiting as the rule asks, offers "Change or turn off the rule" and the EUR query, and explains why the rule waits |
+| 12 | Lantern on the workflow page with runs waiting for Sarah (30 Dec) | **Misleading.** "Something needs you here" pointed at last week's run that was already learned in v1.2, and ignored the runs waiting for her | Open problems first, then runs waiting for her with Open the chat; a learned fix reads "Nothing is stuck" |
+| 13 | "How do I stop it waiting for the EUR statement?", "Where can I see the fixes?" (30 Dec) | **Wrong topic.** The first got "how to run work"; the second fell to the model | Rules (settings, no offer to add a rule) and fix history. A question about a statement itself goes to the model |
 
 ## How it's measured
 
