@@ -84,16 +84,21 @@ export function LiveReply({ live, onStop, openLine }: { live: Live; onStop: () =
 // Inline marks: **bold**, `code`, and "line 6" / "lines 4 and 7" as links into the document.
 function inline(text: string, openLine?: (n: number) => void, key = '') {
   const out: React.ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*)|(`[^`]+`)|(\blines? (\d+)(?:(?:,| and| to|-)\s?(\d+))?)/gi;
+  const re = /(\*\*[^*]+\*\*)|(`[^`]+`)|(\b(lines? (\d+))(?:((?:,| and| to|-)\s?)(\d+))?)/gi;
   let i = 0; let m: RegExpExecArray | null; let n = 0;
+  const lineBtn = (k: string, label: string, a: number) => <button key={k} className="lineref" onClick={() => openLine!(a)} title={`Open line ${a} in the document`}>{label}</button>;
   while ((m = re.exec(text))) {
     if (m.index > i) out.push(text.slice(i, m.index));
     const k = `${key}-${n++}`;
     if (m[1]) out.push(<b key={k}>{m[1].slice(2, -2)}</b>);
     else if (m[2]) out.push(<code key={k}>{m[2].slice(1, -1)}</code>);
     else if (m[3]) {
-      const a = Number(m[4]);
-      out.push(openLine ? <button key={k} className="lineref" onClick={() => openLine(a)} title={`Open line ${a} in the document`}>{m[3]}</button> : m[3]);
+      // "lines 4 and 7": each number opens its own line.
+      if (!openLine) out.push(m[3]);
+      else {
+        out.push(lineBtn(k, m[4], Number(m[5])));
+        if (m[7]) out.push(m[6], lineBtn(`${k}b`, m[7], Number(m[7])));
+      }
     }
     i = m.index + m[0].length;
   }
@@ -128,15 +133,18 @@ export function RichText({ text, openLine }: { text: string; openLine?: (n: numb
   );
 }
 
-/** Next questions worth asking, from where the chat stands. Clicking one sends it. */
-export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string }): string[] {
+const plain = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Next questions worth asking, from where the chat stands, leaving out any already asked in this chat. Clicking one sends it. */
+export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string; asked?: string[] }): string[] {
   const out: string[] = [];
-  if (s.hasReview && !s.accepted) out.push('What still needs my decision?', 'Why is anything marked open?');
-  else if (s.hasReview && !s.drafted) out.push('What\u2019s still open?', 'Who should I query about it?');
+  if (s.hasReview && !s.accepted) out.push('What still needs my decision?', 'Why is anything marked open?', 'Summarise where this stands');
+  else if (s.hasReview && !s.drafted) out.push('What\u2019s still open?', 'Who should I query about it?', 'Summarise where this stands');
   else if (s.drafted) out.push('Summarise where this stands', 'What do I do after sending the query?');
   else if (s.hasDoc) out.push('What does this statement show?', 'Which workflow fits this?');
   else out.push('What can Tend do for cash breaks?', 'What did my last runs find?');
-  return out.filter((q) => !s.lastAnswer.toLowerCase().includes(q.toLowerCase().slice(0, 18))).slice(0, 3);
+  const asked = new Set((s.asked ?? []).map(plain));
+  return out.filter((q) => !asked.has(plain(q)) && !s.lastAnswer.toLowerCase().includes(q.toLowerCase().slice(0, 18))).slice(0, 2);
 }
 
 export function Suggestions({ items, onPick, disabled }: { items: string[]; onPick: (q: string) => void; disabled?: boolean }) {

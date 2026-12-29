@@ -82,7 +82,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const busy = !!waitingId || !!sent || (!!live && !live.done);
   const docId = chat.documentId ?? null;
   const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
-  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!(reviewMsg?.payload as { accepted?: boolean } | undefined)?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? '') }) : [];
+  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!(reviewMsg?.payload as { accepted?: boolean } | undefined)?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])) }) : [];
   const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;

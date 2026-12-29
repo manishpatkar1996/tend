@@ -302,3 +302,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Fixes taught still count the day after (the night archives accepted suggestions); Next lesson no longer goes back to "Accept your first improvement" on Thursday.
 - Right after a correction, Next lesson and the fixes tile say the fix is drafted overnight instead of pointing at a fix that doesn't exist yet.
 - Today's count matches the header ("3 for you, 2 waiting on others"); "Same as your usual" at exactly the usual minutes; no repeated source name on the waiting $1M break.
+
+## 2026-12-30: Autopilot run 2 (Chat and harness)
+- Follow-up suggestions under a reply leave out questions already asked in the chat.
+- "lines 4 and 7" in a reply links each line on its own.
+- Mock replies answer the suggested questions from the review, citing lines (CI and local runs).
+- Tests: 107 unit, 37 e2e.

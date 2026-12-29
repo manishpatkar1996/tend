@@ -84,7 +84,23 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
 }
 
 /** A deterministic reply for mock mode, built from the same context the model would get. */
-function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; hasDraft: boolean; workflowStarted: boolean }) {
+export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean }) {
+  const r = ctx.review;
+  const status = (f: Finding) => r!.edits[f.check] ?? f.status;
+  const cite = (f: Finding) => `${f.name ?? f.check}${f.line ? ` (line ${f.line})` : ''}: ${f.note.replace(/\.?$/, '.')}`;
+  if (r && /needs? my decision|decide|before i accept/i.test(text)) {
+    if (r.accepted) return 'Nothing. You accepted the review.';
+    const look = r.findings.filter((f) => status(f) !== 'fine');
+    return `${look.length ? `Check ${look.length === 1 ? 'this line' : `these ${look.length} lines`}, then Accept:\n${look.map((f) => `- ${cite(f)}`).join('\n')}` : 'Every line matched.'}\n\nIf a status is wrong, tap it to change it, or flag the line. Your changes are what Tend learns from.`;
+  }
+  if (r && /\bopen\b/i.test(text) && /why|what|which|still/i.test(text)) {
+    const open = r.findings.filter((f) => status(f) === 'red');
+    return open.length ? `${open.length === 1 ? 'One line is' : `${open.length} lines are`} open, because Tend couldn\u2019t match ${open.length === 1 ? 'it' : 'them'} to the ledger:\n${open.map((f) => `- ${cite(f)}`).join('\n')}` : 'Nothing is open. Every line is matched or explained.';
+  }
+  if (r && /who.*(query|ask|contact)/i.test(text)) {
+    const open = r.findings.filter((f) => status(f) === 'red');
+    return open.length ? `${ctx.who ?? 'The custodian'}, since the open ${open.length === 1 ? 'line is' : 'lines are'} on their statement. Draft a custodian query writes it for you to send from your email.` : 'No one: nothing is open.';
+  }
   if (/summar|status|where are we|what.*(left|next)/i.test(text)) {
     if (ctx.review) {
       const f = ctx.review.findings.map((x) => ctx.review!.edits[x.check] ?? x.status);
@@ -169,7 +185,8 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
 
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
-  const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered) ?? mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
+  const who = review && !live && !o.model ? (await db.select({ who: t.documents.who }).from(t.documents).where(eq(t.documents.id, review.docId)))[0]?.who : undefined;
+  const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered) ?? mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
