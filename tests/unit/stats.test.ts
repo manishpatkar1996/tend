@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { skillStatus, coverage, health, impact, barHeight, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, impact, barHeight, share, plural, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -71,5 +71,24 @@ describe('impact', () => {
     expect(barHeight(undefined)).toBe(4);
     expect(barHeight(3)).toBe(46);
     expect(barHeight(1.5)).toBe(27);
+  });
+});
+
+describe('share (Adoption rates)', () => {
+  it('shows a dash when there is nothing to count', () => {
+    expect(share(0, 0)).toEqual({ big: '\u2014', of: '' });
+  });
+  it('shows counts, not a percentage, under 5', () => {
+    expect(share(1, 1)).toEqual({ big: '1 of 1', of: '' });
+    expect(share(2, 4)).toEqual({ big: '2 of 4', of: '' });
+  });
+  it('shows a percentage with its denominator from 5', () => {
+    expect(share(4, 5)).toEqual({ big: '80%', of: '4 of 5' });
+    expect(share(2, 3 * 3)).toEqual({ big: '22%', of: '2 of 9' });
+  });
+  it('plural', () => {
+    expect(plural(1, 'how-to question')).toBe('1 how-to question');
+    expect(plural(0, 'answer')).toBe('0 answers');
+    expect(plural(2, 'stuck run')).toBe('2 stuck runs');
   });
 });

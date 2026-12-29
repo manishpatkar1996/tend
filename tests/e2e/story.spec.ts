@@ -89,6 +89,15 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
 
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.locator('[data-task="in-lark"]')).toHaveCount(0);
+
+  // Adoption's live figures follow the page's own rule: one accepted run reads "1 of 1", not "100%".
+  await page.goto('/adoption');
+  const live = page.getByRole('region', { name: 'Live from this demo' });
+  await expect(live).toContainText('1 of 1');
+  await expect(live).toContainText('runs accepted');
+  await expect(live).not.toContainText('100%');
+  await page.getByRole('tab', { name: 'Lantern' }).click();
+  await expect(page.locator('.kpi').first()).toContainText('0 stuck runs, 1 how-to question');
 });
 
 test('Halden from +: an edit is a skill gap, the missing EUR statement is context, a flag goes to tonight', async ({ page }) => {

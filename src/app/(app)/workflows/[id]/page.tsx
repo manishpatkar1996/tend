@@ -49,6 +49,10 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   });
   const counts = { good: 0, fixed: 0, issue: 0 } as Record<string, number>;
   runs.forEach((r) => { counts[r.outcome] = (counts[r.outcome] ?? 0) + 1; });
+  // Coverage can show Tend already did this period's work before any run is kept here (the Workflows list says "Ran this week"): don't also say "No runs yet".
+  const period = w.perWeek ? 'this week' : 'this month';
+  const ranBefore = !runs.length && c[0] > 0;
+  const emptyRuns = ranBefore ? `Ran ${period}, ${c[0]} of ${c[1]} done with Tend. Its runs show here from the next one.` : undefined;
   const bad = runs.filter((r) => r.outcome === 'fixed' || r.outcome === 'issue');
   const openProps = props.filter((p) => p.status === 'open');
   const tsReq = props.some((p) => p.id === 'w-ts' && p.status === 'accepted');
@@ -91,8 +95,8 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
   } : {
-    head: runs.length ? 'Nothing is stuck' : 'Before the first run', dot: false,
-    happened: runs.length ? `${w.name} ran ${runs.length === 1 ? 'once' : `${runs.length} times`} recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${w.perWeek ? 'this week' : 'this month'}.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
+    head: runs.length || ranBefore ? 'Nothing is stuck' : 'Before the first run', dot: false,
+    happened: runs.length ? `${w.name} ran ${runs.length === 1 ? 'once' : `${runs.length} times`} recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${period}.` : ranBefore ? `${w.name} ran ${period} with no open problems: ${c[0]} of ${c[1]} done with Tend. Its runs show here from the next one.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
     todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: wfPath(w.id, '?tab=improve') }],
     why: 'Lantern opens by itself in a chat when a run stops or an input is missing. Here it explains the workflow as a whole.',
     learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
@@ -122,7 +126,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             <div className="hbstat"><b>{counts.fixed}</b><span>needed a fix</span></div>
             <div className={'hbstat' + (counts.issue ? ' badtxt' : '')}><b>{counts.issue}</b><span>open problem{counts.issue === 1 ? '' : 's'}</span></div>
           </>
-        ) : <span className="desc">No runs yet.</span>}
+        ) : <span className="desc">{ranBefore ? `Ran ${period}.` : 'No runs yet.'}</span>}
         <div className="hbstat"><b className="withring"><Ring done={c[0]} total={c[1]} size={22} />{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
         {w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? <div className="hbstat"><b>{w.timeWith}</b><span>typical{w.timeBefore ? `, was ${w.timeBefore}` : ''}</span></div> : w.timeBefore ? <div className="hbstat"><b>{w.timeBefore}</b><span>by hand, each time</span></div> : null}
       </div>
@@ -188,10 +192,10 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                   <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
                   {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs. <Link className="linkbtn" href={wfPath(w.id, '?tab=improve')}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link></p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
                 </section>
-                <RecentRuns runs={runs.slice(0, 3)} />
+                <RecentRuns runs={runs.slice(0, 3)} empty={emptyRuns} />
               </>
             ) },
-            { key: 'runs', label: `Runs (${runs.length})`, node: <RecentRuns runs={runs} /> },
+            { key: 'runs', label: `Runs (${runs.length})`, node: <RecentRuns runs={runs} empty={emptyRuns} /> },
             { key: 'improve', label: 'Improve', node: (
               <>
                 <section className="panel" aria-label="For everyone">
