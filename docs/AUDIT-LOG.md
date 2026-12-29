@@ -15,6 +15,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Class names collide easily in the one big stylesheet (`.h3`, `.fname` were already taken). Prefix new classes by area.
 - Duplicate answers: when Lantern answers a how-to, the chat model must not also answer.
 - The night job archives every settled suggestion (`status: 'archived'`). Anything that counts accepted proposals must also count archived ones that were applied (`acceptedFixes` in `src/lib/stats.ts`), or numbers drop the next day.
+- Chat follow-ups: suggestions must leave out questions already asked in the chat (`suggestionsFor` takes `asked`). Mock replies should answer every suggested question from the review, so e2e can follow a suggestion end to end.
 - Copy that describes a future step ("your correction became a fix") must check the step has happened; the demo's Next day makes before and after easy to test.
 
 ## Ideas
@@ -28,6 +29,7 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Adoption: definitions versioned on the page (a small "definition changed" marker on charts).
 - Lantern: cluster unanswered how-to questions into candidate topics (rules in mock mode).
 - Harness: a tool eval in mock mode: a set of questions and the tool each should call, run in unit tests.
+- Sarah: after a reply finishes, Enter pressed within about a second (while the saved answer replaces the streamed one) did nothing and left the text in the composer. Check whether `busy` blocks the send, and queue or allow it.
 - Sarah: on Thursday the Next lesson (Turn spotted work into a workflow) has no button, because the Larch task it points at is done. Point it at the Corporate action breaks workflow or the spotted work instead.
 
 ## Entries
@@ -51,3 +53,15 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Deferred: Thursday's Next lesson has no button (added to Ideas). Alex's Home looked right (team totals only).
 - Learned: a full Monday to Thursday walk in one temporary spec (about 40 s) with a 2600 px tall viewport catches day-to-day regressions that single-day page tests miss; full-page screenshots don't work because the page scrolls inside `.scrollarea`. The full e2e takes about 3 minutes, so run it with a 10 minute timeout.
 - Next focus: B (Chat and harness).
+
+### Run 2, 30 Dec 2026, 01:17 IST
+- Focus: B (Chat and harness), as Sarah in a new chat and in the Monday Northbridge chat, then as Mike; desktop dark, phone light.
+- Fixed (PR in this branch):
+  - Friction: after Sarah asked "Why is anything marked open?", the follow-ups under the answer offered the same question again. Suggestions now leave out anything already asked in the chat and fall back to "Summarise where this stands". Hurts Sarah (looks like Tend isn't listening) and adoption.
+  - Polish: "lines 4 and 7" in a reply was one link that opened line 4 only. Each number is now its own link (the live model cites lines this way).
+  - Mock: the suggested questions ("What still needs my decision?", "Why is anything marked open?", "Who should I query about it?") got the generic "I can explain the checks" answer. Mock now answers them from the review, citing lines, so CI and local runs show a real answer and the e2e can follow a suggestion.
+  - Tests: unit for `suggestionsFor`, the line links (`renderToStaticMarkup`) and the mock answers; e2e in `m10-chat` as Mike (ask, open line 8 from the answer, follow a suggestion, check it isn't offered again).
+- Deferred: Enter right after a reply finishes was swallowed once in a quick script (added to Ideas; check it by hand next time, it may be the script typing faster than a person).
+- Not a problem: in mock, "remember that I prefer short answers" echoes "I'll remember that I prefer short answers" and "forget that" deleted an unrelated local memory. Both are the local stand-in and mock model; production uses Mem0 and Sonnet. Production is `LLM_MODE=live` (PROGRESS, health check), so mock replies only matter for CI and local demos.
+- Learned: reply text fades in, so screenshots taken right after `.a.live` disappears can look empty; wait about 1.5 s. Page tests that chat as Mike save local memories from every question of 12+ characters; keep their words away from the ones `m7-tools` searches ("Northbridge", "statement", "sends") so its mock "forget" still deletes the right memory. Get the time with `TZ=Asia/Kolkata date` (run 1's time looks off).
+- Next focus: C (Workflow page).

@@ -9,6 +9,9 @@ import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat, chatMessagesFor } from '@/lib/chat/reply';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { suggestionsFor, RichText } from '@/components/chat-stream';
 
 let db: Db;
 beforeAll(async () => {
@@ -62,4 +65,28 @@ describe('chat replies', () => {
     expect(chat.needsModelReply({ text: 'Draft a custodian query' })).toBe(false);
     expect(chat.needsModelReply({ text: 'How do I use you for cash breaks?' })).toBe(false);
   });
+  it('the suggested questions get answers from the review in mock mode, citing lines', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    const ask = async (text: string) => { await chat.sendInChat(db, 'mike', 0, id, { text }); return ((await replyToChat(db, 'mike', id))!.payload as { text: string }).text; };
+    expect(await ask('Why is anything marked open?')).toMatch(/^One line is open[\s\S]*Wires \(line 8\): No expected receipt/);
+    const decide = await ask('What still needs my decision?');
+    expect(decide).toContain('Check these 3 lines, then Accept');
+    expect(decide).toContain('Dividends and interest (line 6)');
+    expect(await ask('Who should I query about it?')).toMatch(/^Northbridge Custody, since the open line is on their statement/);
+  });
+
+  it('suggested questions leave out what was already asked in the chat', () => {
+    const base = { hasReview: true, accepted: false, drafted: false, hasDoc: true, lastAnswer: '' };
+    expect(suggestionsFor(base)).toEqual(['What still needs my decision?', 'Why is anything marked open?']);
+    expect(suggestionsFor({ ...base, asked: ['why is anything marked open'] })).toEqual(['What still needs my decision?', 'Summarise where this stands']);
+    expect(suggestionsFor({ ...base, accepted: true, asked: ["What's still open?"] })).toEqual(['Who should I query about it?', 'Summarise where this stands']);
+  });
+  it('"lines 4 and 7" in a reply links each line on its own', () => {
+    const html = renderToStaticMarkup(createElement(RichText, { text: 'See lines 4 and 7, and line 8.', openLine: () => {} }));
+    expect(html.match(/<button[^>]*>[^<]*<\/button>/g)?.map((b) => b.replace(/<[^>]+>/g, ''))).toEqual(['lines 4', '7', 'line 8']);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('See lines 4 and 7, and line 8.');
+    expect(renderToStaticMarkup(createElement(RichText, { text: 'lines 4 and 7' }))).toBe('<p>lines 4 and 7</p>');
+  });
+
 });
