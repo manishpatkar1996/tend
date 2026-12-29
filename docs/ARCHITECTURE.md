@@ -53,9 +53,12 @@ Skill steps get their records in the prompt (one call per step, comparable answe
 The user message carries the statement, the ledger account and counterparty records and the missing inputs. After the call, a **quote check** compares every quote with the line it cites; a miss is shown as "not found on that line".
 
 ### Chat replies (`src/lib/chat/reply.ts`, prompt in `src/lib/ai/prompts.ts`)
-- **System prompt**: who the person is, their twin facts (all sections except per-skill ones), their workflows and skills, today's demo day, what Tend does and never does, how to write.
-- **Messages**: every row in the chat in order. The person's words are user turns; every card is turned into text as an assistant turn: inputs check, the two questions, the review with each finding's final status and whether the person changed or flagged it, the wrap-up, the draft, single-skill answers. If the chat has a document, its numbered lines go first.
-- One reply per message: the user message carries `awaitingReply`, claimed with an atomic update, so a double click can't answer twice. The page shows "Thinking" and asks for the reply after the message appears.
+See `docs/HARNESS.md` for the full design. In short:
+- **Instructions** (cached): role, tools, limits, how to write, the person's facts, workflows and skills. Nothing in it changes turn to turn.
+- **Document** (cached): the chat's numbered lines, and the PDF for uploads.
+- **Conversation**: the person's words as user turns, every card as text in assistant turns. The last 14 turns go word for word; older ones are shortened to a line each, and only the latest review goes in full. A cache breakpoint sits before the newest message.
+- **This turn** (on the newest message): today's demo day and up to 5 memories found for the question plus the chat's title.
+- Replies stream from `POST /api/chat/[id]/reply` (status, tool labels, words, done). `replyToChat` is the same pipeline without streaming (tests, server actions). One reply per message: the waiting flag is claimed with an atomic update. Stop is `POST /api/chat/[id]/stop`; failures offer Ask again (`retryReply`).
 
 ## Long-term memory (Mem0) (`src/lib/ai/memory.ts`)
 - With `MEM0_API_KEY` set, the twin's long-term memory is Mem0's hosted platform (`mem0ai` SDK, `MemoryClient`). Without it (tests, CI, local) a small in-process store with the same interface stands in.

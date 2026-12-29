@@ -1,0 +1,151 @@
+'use client';
+// The live parts of a chat: the answer being written (streamed from /api/chat/[id]/reply), the text renderer for
+// Tend's replies, and the follow-up suggestions under the last answer.
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Icon } from './icon';
+
+type Live = { status: string; steps: string[]; text: string; done: boolean; error: string | null };
+const EMPTY: Live = { status: 'Reading the chat', steps: [], text: '', done: false, error: null };
+
+/** Streams the reply to the waiting message. Returns what to show while it's written, and a way to stop it. */
+export function useReplyStream(chatId: string, waitingId: number | null) {
+  const router = useRouter();
+  const [live, setLive] = useState<Live | null>(null);
+  const started = useRef<number | null>(null);
+  const ctrl = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (waitingId == null || started.current === waitingId) return;
+    started.current = waitingId;
+    const ac = new AbortController();
+    ctrl.current = ac;
+    setLive(EMPTY);
+    (async () => {
+      try {
+        const res = await fetch(`/api/chat/${chatId}/reply`, { method: 'POST', signal: ac.signal });
+        if (!res.body) throw new Error('No reply stream');
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl: number;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const e = JSON.parse(line) as { t: string; text?: string; d?: string; label?: string };
+            setLive((l) => {
+              const cur = l ?? EMPTY;
+              if (e.t === 'status') return { ...cur, status: e.text ?? cur.status };
+              if (e.t === 'tool') return { ...cur, status: e.label ?? cur.status, steps: cur.steps.includes(e.label ?? '') ? cur.steps : [...cur.steps, e.label ?? ''] };
+              if (e.t === 'text') return { ...cur, status: 'Writing', text: cur.text + (e.d ?? '') };
+              if (e.t === 'error') return { ...cur, error: e.text ?? 'Something went wrong' };
+              if (e.t === 'done') return { ...cur, done: true };
+              return cur;
+            });
+          }
+        }
+      } catch {
+        // Stopped, or the connection dropped: the server saves what it had either way.
+      }
+      setLive((l) => (l ? { ...l, done: true } : l));
+      router.refresh();
+    })();
+    return () => { /* keep streaming across re-renders; leaving the page ends only the reading, not the answer */ };
+  }, [chatId, waitingId, router]);
+
+  // Stop asks the server to stop; the stream then ends on its own with what was written.
+  const stop = useCallback(() => { setLive((l) => (l ? { ...l, status: 'Stopping' } : l)); void fetch(`/api/chat/${chatId}/stop`, { method: 'POST' }); }, [chatId]);
+  const clear = useCallback(() => setLive(null), []);
+  return { live, stop, clear };
+}
+
+/** The answer while it's being written: what Tend is doing, then the words, with a caret. */
+export function LiveReply({ live, onStop, openLine }: { live: Live; onStop: () => void; openLine?: (n: number) => void }) {
+  const writing = live.text.length > 0;
+  return (
+    <div className="a live" aria-live="polite" aria-busy={!live.done}>
+      {(!writing || live.steps.length > 0) && (
+        <div className="livesteps">
+          {live.steps.map((s) => <span key={s} className="livestep done"><Icon name="check" /> {s}</span>)}
+          {!writing && <span className="livestep now"><span className="pulse" aria-hidden="true" /> <span className="shimmer">{live.status}</span></span>}
+        </div>
+      )}
+      {writing && <div className="rich"><RichText text={live.text} openLine={openLine} /><span className="caret" aria-hidden="true" /></div>}
+      {!live.done && <button className="stopbtn" onClick={onStop}><span className="sq" aria-hidden="true" /> Stop</button>}
+    </div>
+  );
+}
+
+// Inline marks: **bold**, `code`, and "line 6" / "lines 4 and 7" as links into the document.
+function inline(text: string, openLine?: (n: number) => void, key = '') {
+  const out: React.ReactNode[] = [];
+  const re = /(\*\*[^*]+\*\*)|(`[^`]+`)|(\blines? (\d+)(?:(?:,| and| to|-)\s?(\d+))?)/gi;
+  let i = 0; let m: RegExpExecArray | null; let n = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > i) out.push(text.slice(i, m.index));
+    const k = `${key}-${n++}`;
+    if (m[1]) out.push(<b key={k}>{m[1].slice(2, -2)}</b>);
+    else if (m[2]) out.push(<code key={k}>{m[2].slice(1, -1)}</code>);
+    else if (m[3]) {
+      const a = Number(m[4]);
+      out.push(openLine ? <button key={k} className="lineref" onClick={() => openLine(a)} title={`Open line ${a} in the document`}>{m[3]}</button> : m[3]);
+    }
+    i = m.index + m[0].length;
+  }
+  if (i < text.length) out.push(text.slice(i));
+  return out;
+}
+
+/** Tend's replies: paragraphs, "- " lists and numbered steps, with the inline marks above. No HTML is ever injected. */
+export function RichText({ text, openLine }: { text: string; openLine?: (n: number) => void }) {
+  const blocks = text.replace(/\r/g, '').split(/\n{2,}/);
+  return (
+    <>
+      {blocks.map((b, bi) => {
+        const lines = b.split('\n').filter((l) => l.trim());
+        if (!lines.length) return null;
+        const bullet = lines.every((l) => /^\s*[-*•]\s+/.test(l));
+        const num = lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
+        if (bullet) return <ul key={bi}>{lines.map((l, li) => <li key={li}>{inline(l.replace(/^\s*[-*•]\s+/, ''), openLine, `${bi}-${li}`)}</li>)}</ul>;
+        if (num) return <ol key={bi}>{lines.map((l, li) => <li key={li}>{inline(l.replace(/^\s*\d+[.)]\s+/, ''), openLine, `${bi}-${li}`)}</li>)}</ol>;
+        // A paragraph followed by a list in the same block.
+        const firstList = lines.findIndex((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l));
+        if (firstList > 0) {
+          const head = lines.slice(0, firstList).join(' ');
+          const rest = lines.slice(firstList);
+          const ordered = /^\s*\d/.test(rest[0]);
+          const items = rest.map((l, li) => <li key={li}>{inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ''), openLine, `${bi}-l${li}`)}</li>);
+          return <Fragment key={bi}><p>{inline(head, openLine, `${bi}-h`)}</p>{ordered ? <ol>{items}</ol> : <ul>{items}</ul>}</Fragment>;
+        }
+        return <p key={bi}>{inline(lines.join(' '), openLine, String(bi))}</p>;
+      })}
+    </>
+  );
+}
+
+/** Next questions worth asking, from where the chat stands. Clicking one sends it. */
+export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string }): string[] {
+  const out: string[] = [];
+  if (s.hasReview && !s.accepted) out.push('What still needs my decision?', 'Why is anything marked open?');
+  else if (s.hasReview && !s.drafted) out.push('What\u2019s still open?', 'Who should I query about it?');
+  else if (s.drafted) out.push('Summarise where this stands', 'What do I do after sending the query?');
+  else if (s.hasDoc) out.push('What does this statement show?', 'Which workflow fits this?');
+  else out.push('What can Tend do for cash breaks?', 'What did my last runs find?');
+  return out.filter((q) => !s.lastAnswer.toLowerCase().includes(q.toLowerCase().slice(0, 18))).slice(0, 3);
+}
+
+export function Suggestions({ items, onPick, disabled }: { items: string[]; onPick: (q: string) => void; disabled?: boolean }) {
+  if (!items.length) return null;
+  return <div className="sugg" role="group" aria-label="Suggested questions">{items.map((q) => <button key={q} className="suggbtn" disabled={disabled} onClick={() => onPick(q)}>{q}</button>)}</div>;
+}
+
+/** Copy a reply's text. */
+export function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return <button className="msgact" aria-label={done ? 'Copied' : 'Copy reply'} title="Copy" onClick={async () => { try { await navigator.clipboard.writeText(text); } catch { /* blocked */ } setDone(true); setTimeout(() => setDone(false), 1500); }}><Icon name={done ? 'check' : 'copy'} />{done ? 'Copied' : 'Copy'}</button>;
+}

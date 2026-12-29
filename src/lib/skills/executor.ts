@@ -11,6 +11,9 @@ import { llmMode, liveModel, mockModel } from '@/lib/ai/models';
 import { draftFixture, findingsFixture, NDA_CHECKS } from './fixtures';
 import { memory, safely } from '@/lib/ai/memory';
 
+/** Skill instructions are the same for every statement and every replay, so they are cached (read at a tenth of the input price). */
+const cached = (content: string) => ({ role: 'system' as const, content, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const } } } });
+
 export const FindingsSchema = z.object({
   findings: z.array(z.object({
     check: z.string().describe('Short id of the check, e.g. fx'),
@@ -97,7 +100,7 @@ export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; cont
   const messages = doc.fileData
     ? [{ role: 'user' as const, content: [{ type: 'text' as const, text: `${prompt}\n\nThe original PDF is attached. Quote from the numbered lines above, not from the PDF.` }, { type: 'file' as const, data: doc.fileData, mediaType: doc.mediaType ?? 'application/pdf', filename: doc.fileName }] }]
     : [{ role: 'user' as const, content: prompt }];
-  const call = () => generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${o.skillId}` }, system: instructionsFor(c), messages, output: Output.object({ schema: FindingsSchema }) });
+  const call = () => generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${o.skillId}` }, instructions: cached(instructionsFor(c)), messages, output: Output.object({ schema: FindingsSchema }) });
   // A malformed structured answer gets one more try before the step fails.
   const res = await call().catch((e) => { if (live) return call(); throw e; });
   return { findings: quoteCheck(res.output.findings, doc.lines), usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
@@ -140,7 +143,7 @@ export async function runSkillStep(ctx: RunContext, step: Step, o: { model?: Lan
   ].join('\n');
   const fixture: Draft = draftFixture({ id: doc?.id ?? 'larkspur', who: doc?.who ?? '' }, wantsShort(c));
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify(fixture)));
-  const res = await generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${skillId}` }, system: instructionsFor(c), prompt, output: Output.object({ schema: DraftSchema }) });
+  const res = await generateText({ model, telemetry: { isEnabled: true, functionId: `skill-${skillId}` }, instructions: cached(instructionsFor(c)), prompt, output: Output.object({ schema: DraftSchema }) });
   return { kind: 'draft', draft: res.output, version: c.version, usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens } };
 }
 

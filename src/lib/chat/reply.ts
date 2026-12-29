@@ -1,14 +1,14 @@
 // Free-text replies in chat. The chat's cards are turned into plain text so the model sees what the person sees:
 // the document, the inputs check, the findings with their final statuses, the wrap-up, the draft.
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { generateText, stepCountIs, type LanguageModel, type ModelMessage } from 'ai';
+import { generateText, streamText, stepCountIs, type LanguageModel, type ModelMessage, type SystemModelMessage } from 'ai';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { docMeta } from '@/lib/queries';
 import { costOf, llmMode, liveModel, mockModel, mockToolModel } from '@/lib/ai/models';
-import { memoryTools, readOnlyTools, webTools, WEB_SEARCH_COST, type MemoryChange } from '@/lib/ai/tools';
+import { memoryTools, readOnlyTools, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
 import { memory, safely, type Remembered } from '@/lib/ai/memory';
-import { assistantSystem } from '@/lib/ai/prompts';
+import { assistantStable, assistantTurn } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
 import { composerData } from '@/lib/queries';
 import { CANNED } from '@/lib/skills/fixtures';
@@ -19,7 +19,7 @@ type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
 
 /** One card as the text the model reads. */
-function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>): string | null {
+function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, latestReview = true): string | null {
   const p = m.payload as Record<string, unknown>;
   switch (m.kind) {
     case 'steps': return `[Steps] ${(p.items as string[]).join('; ')}`;
@@ -28,6 +28,11 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>):
     case 'form': return `[Questions before the match] Fund: ${p.entity}. Ledger account: ${p.po}. Counterparty type: ${p.vendorKind}. ${p.done ? 'Answered.' : 'Not answered yet.'}`;
     case 'review': {
       const r = p as unknown as ReviewPayload;
+      if (!latestReview) {
+        // An earlier review: the counts are enough. The latest review is the one questions are about.
+        const n = (st: string) => r.findings.filter((f) => (r.edits[f.check] ?? f.status) === st).length;
+        return `[Earlier review on ${docs.get(r.docId)?.who} statement: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open. ${r.accepted ? 'Accepted.' : 'Not accepted.'}]`;
+      }
       const lines = r.findings.map((f: Finding) => {
         const st = r.edits[f.check] ?? f.status;
         return `- ${f.name ?? f.check}: ${LABEL[st]}${r.edits[f.check] ? ` (changed by the person from ${LABEL[f.status]})` : ''}${r.flags[f.check] ? ` (flagged: ${r.flags[f.check]})` : ''}. ${f.note}${f.quote ? ` [line ${f.line}: "${f.quote}"]` : ''}`;
@@ -46,14 +51,19 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>):
   }
 }
 
+/** How many recent turns go to the model word for word. Older turns are shortened to a line each (the full chat stays in the database). */
+const KEEP_TURNS = 14;
+const clip = (x: string, n: number) => (x.length > n ? x.slice(0, n - 1).trimEnd() + '\u2026' : x);
+
 /** The chat as model messages: the person's words as user turns, everything Tend showed as assistant turns. */
 export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMessage[]> {
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id));
   const docs = new Map((await db.select(docMeta).from(t.documents)).map((d) => [d.id, d]));
-  const out: ModelMessage[] = [];
+  const lastReview = rows.filter((r) => r.kind === 'review').pop()?.id;
+  const out: { role: 'user' | 'assistant'; content: string }[] = [];
   const push = (role: 'user' | 'assistant', text: string) => {
     const last = out[out.length - 1];
-    if (last && last.role === role && typeof last.content === 'string') last.content += '\n\n' + text;
+    if (last && last.role === role) last.content += '\n\n' + text;
     else out.push({ role, content: text });
   };
   for (const m of rows) {
@@ -61,11 +71,16 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
     if (m.kind === 'user') {
       const bits = [p.workflowId ? `(chose the workflow ${p.workflowId === 'nda' ? 'Daily cash breaks' : p.workflowId})` : '', p.skillId ? `(chose the skill ${p.skillId})` : '', p.documentId ? `(attached ${docs.get(p.documentId as string)?.fileName})` : '', String(p.text ?? '')].filter(Boolean);
       push('user', bits.join(' ') || '(no text)');
-    } else if (m.kind === 'assistant') push('assistant', String(p.text));
-    else { const c = cardText(m, docs); if (c) push('assistant', c); }
+    } else if (m.kind === 'assistant') { if (!p.error) push('assistant', String(p.text)); }
+    else { const c = cardText(m, docs, m.id === lastReview); if (c) push('assistant', c); }
   }
   if (out[0]?.role === 'assistant') out.unshift({ role: 'user', content: '(opened this chat)' });
-  return out;
+  if (out.length <= KEEP_TURNS) return out;
+  // Long chat: keep the recent turns verbatim, and the gist of the rest, so the model's attention goes to what matters now.
+  let cut = out.length - KEEP_TURNS;
+  if (out[cut].role === 'assistant') cut++;
+  const gist = out.slice(0, cut).map((m) => `- ${m.role === 'user' ? 'Person' : 'Tend'}: ${clip(m.content.replace(/\s+/g, ' '), 180)}`).join('\n');
+  return [{ role: 'user', content: `(Earlier in this chat, shortened to a line each:)\n${gist}` }, { role: 'assistant', content: 'Noted.' }, ...out.slice(cut)];
 }
 
 /** A deterministic reply for mock mode, built from the same context the model would get. */
@@ -96,8 +111,19 @@ export function mockMemoryModel(text: string, remembered: Remembered[]): Languag
   return null;
 }
 
-/** Answer the person's last message, if it's still waiting for a reply. Safe to call twice: only one call answers. */
-export async function replyToChat(db: Db, personaId: string, chatId: string, o: { model?: LanguageModel; web?: boolean; defer?: (f: () => Promise<unknown>) => void } = {}) {
+const CACHE = { anthropic: { cacheControl: { type: 'ephemeral' as const } } };
+
+/** What the chat shows while a reply is being made. */
+export type ReplyEvent = { t: 'status'; text: string } | { t: 'text'; d: string } | { t: 'tool'; name: string; label: string };
+
+type ReplyOpts = { model?: LanguageModel; web?: boolean; defer?: (f: () => Promise<unknown>) => void };
+
+/**
+ * Everything a reply needs, assembled in the order that keeps Claude's prompt cache warm (see docs/HARNESS.md):
+ * 1. stable instructions (cached), 2. the chat's document (cached), 3. the conversation, older turns shortened, with a
+ * breakpoint before the newest message, 4. this turn's context (day, memories) on the newest message.
+ */
+async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyOpts) {
   const claimed = await db.update(t.chatMessages)
     .set({ payload: sql`${t.chatMessages.payload} - 'awaitingReply'` })
     .where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.personaId, personaId), sql`${t.chatMessages.payload} ->> 'awaitingReply' = 'true'`))
@@ -110,54 +136,140 @@ export async function replyToChat(db: Db, personaId: string, chatId: string, o: 
   const [state] = await db.select().from(t.demoState);
   const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), eq(t.twinFacts.status, 'ok')))).filter((f) => f.section !== 'skill').map((f) => f.text);
   const cd = await composerData(db, personaId, twin?.toolkit ?? []);
-  const asked0 = String((asked.payload as { text?: string }).text ?? '');
+  const text = String((asked.payload as { text?: string }).text ?? '');
   const live = llmMode() === 'live' && !o.model;
   const web = o.web ?? live;
   const logErr = (msg: string) => db.insert(t.events).values({ type: 'memory_error', data: { personaId, chatId, msg } });
+
+  // Memory: search with the question and what the chat is about, so "what did Ravi say?" in the Northbridge chat finds Northbridge memories.
   const t0 = Date.now();
-  const remembered: Remembered[] = await safely('search', () => memory().search(personaId, asked0, 5), [], logErr);
+  const query = [text, chat?.title].filter(Boolean).join(' \u2014 ');
+  const factSet = new Set(facts.map((f) => f.toLowerCase().trim()));
+  const found: Remembered[] = await safely('search', () => memory().search(personaId, query, 8), [], logErr);
+  const remembered = found.filter((m, i, a) => !factSet.has(m.text.toLowerCase().trim()) && a.findIndex((x) => x.text === m.text) === i).slice(0, 5);
   await db.insert(t.events).values({ type: 'memory_search', data: { personaId, chatId, store: memory().kind, found: remembered.length, ms: Date.now() - t0, memories: remembered.map((m) => m.text) } });
-  const system = assistantSystem({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, today: DAYS[state?.day ?? 0], remembered: remembered.map((m) => ({ id: m.id, text: m.text })), web });
-  const messages = await chatMessagesFor(db, chatId);
+
+  const instructions: SystemModelMessage = { role: 'system', content: assistantStable({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, web }), providerOptions: CACHE };
+  const history = await chatMessagesFor(db, chatId);
+  const messages: ModelMessage[] = [];
   if (chat?.documentId) {
     const [d] = await db.select().from(t.documents).where(eq(t.documents.id, chat.documentId));
     if (d) {
-      const text = `(The document in this chat, ${d.fileName}:)\n${d.lines.map(([n, h, x]) => `Line ${n}. ${h}: ${x}`).join('\n')}`;
+      const docText = `(The document in this chat, ${d.fileName}:)\n${d.lines.map(([n, h, x]) => `Line ${n}. ${h}: ${x}`).join('\n')}`;
       // An uploaded PDF goes to the model too, so it can read the layout; line numbers refer to the text above.
-      messages.unshift({ role: 'user', content: d.fileData ? [{ type: 'text', text }, { type: 'file', data: d.fileData, mediaType: d.mediaType ?? 'application/pdf', filename: d.fileName }] : text }, { role: 'assistant', content: 'Noted.' });
+      messages.push({ role: 'user', content: d.fileData ? [{ type: 'text', text: docText }, { type: 'file', data: d.fileData, mediaType: d.mediaType ?? 'application/pdf', filename: d.fileName }] : docText, providerOptions: CACHE }, { role: 'assistant', content: 'Noted.' });
     }
   }
+  const turn = assistantTurn({ today: DAYS[state?.day ?? 0], remembered: remembered.map((m) => ({ id: m.id, text: m.text })) });
+  history.forEach((m, i) => {
+    const isLast = i === history.length - 1;
+    if (isLast && m.role === 'user') messages.push({ role: 'user', content: `${m.content}\n\n${turn}` });
+    else messages.push(i === history.length - 2 ? { ...m, providerOptions: CACHE } as ModelMessage : m);
+  });
+
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
-  const text = String((asked.payload as { text?: string }).text ?? '');
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered) ?? mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
-  let answer: string;
   const changes: MemoryChange[] = [];
-  let sources: { url: string; title: string }[] = [];
-  let toolsUsed: string[] = [];
-  try {
-    const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
-    const res = await generateText({ model, telemetry: { isEnabled: true, functionId: 'chat-reply' }, system, messages, maxOutputTokens: 1200, tools, stopWhen: stepCountIs(6) });
-    answer = res.text.trim() || 'I don\u2019t have an answer for that.';
-    const usage = res.totalUsage ?? res.usage;
-    toolsUsed = res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName));
-    const seen = new Set<string>();
-    sources = res.sources.flatMap((x) => (x.sourceType === 'url' && !seen.has(x.url) && seen.add(x.url) ? [{ url: x.url, title: x.title ?? new URL(x.url).hostname }] : [])).slice(0, 6);
-    const searches = toolsUsed.filter((n) => n === 'webSearch').length;
-    const cost = (costOf('skill', usage) ?? 0) + searches * WEB_SEARCH_COST;
-    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, cost, tools: toolsUsed, searches, sources: sources.length } });
-    for (const c of changes) await db.insert(t.events).values({ type: c.kind === 'saved' ? 'memory_remember' : 'memory_forget', data: { personaId, chatId, store: memory().kind, text: c.text } });
-  } catch (e) {
-    answer = `I couldn\u2019t answer that: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`;
+  const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
+  return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
+}
+type Prepared = NonNullable<Awaited<ReturnType<typeof prepareReply>>>;
+type Outcome = { text: string; usage?: { inputTokens?: number; outputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }; toolsUsed: string[]; sources: { url: string; title: string }[]; error?: string; stopped?: boolean };
+
+/** Save the reply, log what it cost, and hand the turn to memory. */
+async function finishReply(db: Db, personaId: string, chatId: string, p: Prepared, r: Outcome, o: ReplyOpts) {
+  if (!r.error) {
+    const searches = r.toolsUsed.filter((n) => n === 'webSearch').length;
+    const cost = (costOf('skill', r.usage) ?? 0) + searches * WEB_SEARCH_COST;
+    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: r.usage?.inputTokens ?? null, outputTokens: r.usage?.outputTokens ?? null, cacheRead: r.usage?.inputTokenDetails?.cacheReadTokens ?? null, cacheWrite: r.usage?.inputTokenDetails?.cacheWriteTokens ?? null, cost, tools: r.toolsUsed, searches, sources: r.sources.length, stopped: !!r.stopped } });
+    for (const c of p.changes) await db.insert(t.events).values({ type: c.kind === 'saved' ? 'memory_remember' : 'memory_forget', data: { personaId, chatId, store: memory().kind, text: c.text } });
+  } else {
+    await db.insert(t.events).values({ type: 'chat_error', data: { chatId, personaId, msg: r.error } });
   }
-  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: answer, remembered: remembered.map((r) => r.text), ...(sources.length ? { sources } : {}), ...(changes.length ? { memory: changes } : {}) } }).returning();
+  const payload = r.error
+    ? { text: 'I couldn\u2019t answer that just now.', error: true, detail: r.error.slice(0, 200), askedId: p.asked.id }
+    : { text: r.text || 'I don\u2019t have an answer for that.', remembered: p.remembered.map((x) => x.text), ...(r.stopped ? { stopped: true } : {}), ...(r.sources.length ? { sources: r.sources } : {}), ...(p.changes.length ? { memory: p.changes } : {}), ...(r.toolsUsed.some((n) => TOOL_DONE[n]) ? { tools: [...new Set(r.toolsUsed)].flatMap((n) => (TOOL_DONE[n] ? [TOOL_DONE[n]] : [])) } : {}) };
+  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload }).returning();
   // A turn that saved or deleted memories on purpose isn't also sent for extraction: "forget X" must not bring X back.
-  if (toolsUsed.some((n) => n === 'remember' || n === 'forget' || n === 'recall')) return m;
-  // Save the turn to memory after the answer is shown (Mem0 extracts what's worth keeping).
+  if (r.error || r.stopped || r.toolsUsed.some((n) => n === 'remember' || n === 'forget' || n === 'recall')) return m;
   const save = async () => {
-    await safely('add', () => memory().add(personaId, [{ role: 'user', content: asked0 }, { role: 'assistant', content: answer }], { chatId, kind: 'chat' }), undefined, logErr);
+    await safely('add', () => memory().add(personaId, [{ role: 'user', content: p.text }, { role: 'assistant', content: r.text }], { chatId, kind: 'chat' }), undefined, p.logErr);
     await db.insert(t.events).values({ type: 'memory_add', data: { personaId, chatId, store: memory().kind, kind: 'chat' } });
   };
   if (o.defer) o.defer(save); else await save();
   return m;
+}
+
+const sourcesOf = (list: { sourceType: string; url?: string; title?: string }[]) => {
+  const seen = new Set<string>();
+  return list.flatMap((x) => (x.sourceType === 'url' && x.url && !seen.has(x.url) && seen.add(x.url) ? [{ url: x.url, title: x.title ?? new URL(x.url).hostname }] : [])).slice(0, 6);
+};
+const call = (p: Prepared) => ({ model: p.model, telemetry: { isEnabled: true, functionId: 'chat-reply' }, instructions: p.instructions, messages: p.messages, maxOutputTokens: 1200, tools: p.tools, stopWhen: stepCountIs(6) });
+
+/** Answer the person's last message, if it's still waiting for a reply. Safe to call twice: only one call answers. */
+export async function replyToChat(db: Db, personaId: string, chatId: string, o: ReplyOpts = {}) {
+  const p = await prepareReply(db, personaId, chatId, o);
+  if (!p) return null;
+  let r: Outcome;
+  try {
+    const res = await generateText(call(p));
+    r = { text: res.text.trim(), usage: (res.totalUsage ?? res.usage) as Outcome['usage'], toolsUsed: res.steps.flatMap((st) => st.toolCalls.map((c) => c.toolName)), sources: sourcesOf(res.sources as never) };
+  } catch (e) {
+    r = { text: '', toolsUsed: [], sources: [], error: e instanceof Error ? e.message : String(e) };
+  }
+  return finishReply(db, personaId, chatId, p, r, o);
+}
+
+/** The same answer, streamed: status lines while Tend reads or looks things up, then the words as they're written. */
+export async function streamReply(db: Db, personaId: string, chatId: string, o: ReplyOpts & { signal?: AbortSignal; onEvent: (e: ReplyEvent) => void; shouldStop?: () => Promise<boolean> }) {
+  o.onEvent({ t: 'status', text: 'Reading the chat' });
+  const p = await prepareReply(db, personaId, chatId, o);
+  if (!p) return null;
+  if (p.remembered.length) o.onEvent({ t: 'status', text: `Using ${p.remembered.length} thing${p.remembered.length === 1 ? '' : 's'} Tend remembers` });
+  let text = '';
+  const toolsUsed: string[] = [];
+  let r: Outcome;
+  // Stop comes from the Stop button (a flag in the database, so it works whichever server holds the stream), or from
+  // the caller's signal. Leaving the page doesn't stop it: the answer is still saved.
+  const ac = new AbortController();
+  o.signal?.addEventListener('abort', () => ac.abort());
+  const poll = o.shouldStop ? setInterval(async () => { try { if (await o.shouldStop!()) ac.abort(); } catch { /* keep going */ } }, 400) : null;
+  try {
+    const res = streamText({ ...call(p), abortSignal: ac.signal });
+    for await (const part of res.stream) {
+      if (part.type === 'text-delta') { text += part.text; o.onEvent({ t: 'text', d: part.text }); }
+      else if (part.type === 'tool-input-start' || part.type === 'tool-call') {
+        if (part.type === 'tool-call') toolsUsed.push(part.toolName);
+        else o.onEvent({ t: 'tool', name: part.toolName, label: TOOL_LABEL[part.toolName] ?? 'Looking that up' });
+      } else if (part.type === 'error') throw part.error;
+    }
+    r = { text: text.trim(), usage: (await res.usage) as Outcome['usage'], toolsUsed, sources: sourcesOf((await res.sources) as never) };
+  } catch (e) {
+    if (ac.signal.aborted) r = { text: text.trim() || 'Stopped.', toolsUsed, sources: [], stopped: true };
+    else r = { text: '', toolsUsed, sources: [], error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    if (poll) clearInterval(poll);
+  }
+  return finishReply(db, personaId, chatId, p, r, o);
+}
+
+/** Ask again after a failed reply: drops the error and puts the question back in the queue. */
+export async function retryReply(db: Db, personaId: string, chatId: string, errorMsgId: number) {
+  const [m] = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.id, errorMsgId), eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.personaId, personaId)));
+  const p = m?.payload as { error?: boolean; askedId?: number } | undefined;
+  if (!m || !p?.error || !p.askedId) return false;
+  await db.delete(t.chatMessages).where(eq(t.chatMessages.id, m.id));
+  await db.update(t.chatMessages).set({ payload: sql`${t.chatMessages.payload} || '{"awaitingReply": true}'::jsonb` }).where(and(eq(t.chatMessages.id, p.askedId), eq(t.chatMessages.chatId, chatId)));
+  return true;
+}
+
+/** The Stop button: asks the reply being written in this chat to stop where it is. */
+export async function requestStop(db: Db, personaId: string, chatId: string) {
+  await db.insert(t.events).values({ type: 'chat_stop', data: { chatId, personaId } });
+}
+/** Whether Stop was pressed for this chat after the given time. */
+export async function stopRequested(db: Db, chatId: string, since: Date) {
+  const r = await db.select({ id: t.events.id }).from(t.events).where(and(eq(t.events.type, 'chat_stop'), sql`${t.events.data} ->> 'chatId' = ${chatId}`, sql`${t.events.at} > ${since.toISOString()}`)).limit(1);
+  return r.length > 0;
 }

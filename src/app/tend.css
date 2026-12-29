@@ -1037,3 +1037,49 @@ h2{letter-spacing:-.02em}
 .hbstat b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:500;font-size:21px;letter-spacing:-.02em}
 .withring{display:inline-flex;align-items:center;gap:8px}
 .withring .tendring{flex:none}
+
+/* ---------- Chat: live reply, rich text, actions, suggestions ---------- */
+.u.pending{opacity:.72;animation:sendin .22s ease-out}
+@keyframes sendin{from{opacity:0;transform:translateY(6px)}to{opacity:.72;transform:none}}
+.a.reply.fresh{animation:replyin .35s ease-out}
+@keyframes replyin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.a.live{display:grid;gap:10px}
+.livesteps{display:flex;flex-direction:column;gap:6px;font-family:var(--sans);font-size:13.5px}
+.livestep{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
+.livestep.done svg{width:14px;height:14px;color:var(--moss)}
+.livestep.now{color:var(--ink)}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--moss);box-shadow:0 0 0 0 color-mix(in srgb,var(--moss) 60%,transparent);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--moss) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.shimmer{background:linear-gradient(90deg,var(--muted) 0%,var(--ink) 45%,var(--muted) 90%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 1.8s linear infinite}
+@keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+.caret{display:inline-block;width:.5em;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--moss);border-radius:1px;animation:caret 1s steps(2) infinite}
+@keyframes caret{50%{opacity:0}}
+.stopbtn{justify-self:start;display:inline-flex;align-items:center;gap:8px;font:500 12.5px var(--sans);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 10px;cursor:pointer}
+.stopbtn:hover{color:var(--ink);border-color:var(--muted)}
+.stopbtn .sq{width:8px;height:8px;border-radius:2px;background:currentColor}
+.rich p{margin:0 0 .7em}.rich p:last-child{margin-bottom:0}
+.rich ul,.rich ol{margin:.2em 0 .8em;padding-left:1.3em;display:grid;gap:.25em}
+.rich li::marker{color:var(--muted)}
+.rich b{font-weight:600}
+.rich code{font-family:var(--mono);font-size:.82em;padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--side)}
+.lineref{font:inherit;color:var(--moss);background:none;border:0;padding:0;border-bottom:1px dashed color-mix(in srgb,var(--moss) 60%,transparent);cursor:pointer}
+.lineref:hover{border-bottom-style:solid}
+.msgacts{display:flex;align-items:center;gap:12px;margin-top:8px;font-family:var(--sans);font-size:12.5px;opacity:.55;transition:opacity .15s}
+.a.reply:hover .msgacts,.msgacts:focus-within{opacity:1}
+.msgacts .desc{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
+.msgacts svg{width:13px;height:13px}
+.msgact{display:inline-flex;align-items:center;gap:5px;font:inherit;color:var(--muted);background:none;border:0;padding:2px 0;cursor:pointer}
+.msgact:hover{color:var(--ink)}
+.usedtools{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;font-family:var(--sans);font-size:12.5px;color:var(--muted)}
+.usedtools span{display:inline-flex;align-items:center;gap:5px}.usedtools svg{width:12px;height:12px;color:var(--moss)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;font-family:var(--sans)}
+.suggbtn{font:13px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;transition:border-color .15s,transform .15s}
+.suggbtn:hover{border-color:var(--moss);transform:translateY(-1px)}
+.suggbtn:disabled{opacity:.5;cursor:default;transform:none}
+.errreply{font-family:var(--sans);font-size:14.5px;border:1px solid var(--line);border-left:3px solid #e5484d;border-radius:0 8px 8px 0;padding:10px 14px;display:grid;gap:6px;justify-items:start}
+.errreply p{margin:0;display:flex;align-items:center;gap:8px}.errreply svg{width:15px;height:15px;color:#e5484d}
+.composerdock{position:relative}
+.jumpend{position:absolute;top:-42px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;font:500 12.5px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;z-index:5;width:max-content}
+.jumpend svg{width:13px;height:13px}
+.composer[data-sending] .send{opacity:.6}
+@media (prefers-reduced-motion:reduce){.pulse,.shimmer,.caret,.u.pending,.a.reply.fresh{animation:none}.shimmer{color:var(--ink);background:none}}

@@ -9,48 +9,79 @@ import { PAYMENTS } from '@/lib/skills/fixtures';
 import { anthropic } from '@ai-sdk/anthropic';
 import { memory, scrubForMemory } from '@/lib/ai/memory';
 
+/** What the chat shows while a tool runs. Plain words for what Tend is doing, never the tool's name. */
+export const TOOL_LABEL: Record<string, string> = {
+  lookupLedgerAccount: 'Checking the fund ledger', lookupCounterparty: 'Looking up the counterparty', lookupSettlement: 'Checking settlements',
+  recentRuns: 'Reading your recent runs', readSkill: 'Reading the skill', remember: 'Saving to memory', recall: 'Searching memory',
+  forget: 'Deleting from memory', webSearch: 'Searching the web', webFetch: 'Reading the page',
+};
+
+/** The same, once done, shown above the answer. Memory changes have their own note, so they aren't listed. */
+export const TOOL_DONE: Record<string, string> = {
+  lookupLedgerAccount: 'Checked the fund ledger', lookupCounterparty: 'Looked up the counterparty', lookupSettlement: 'Checked settlements',
+  recentRuns: 'Read your recent runs', readSkill: 'Read the skill', webSearch: 'Searched the web', webFetch: 'Read the page',
+};
+
+const words = (q: string) => (q.toLowerCase().match(/[a-z0-9-]{3,}/g) ?? []).filter((w) => !['the', 'and', 'fund', 'account', 'cash'].includes(w));
+/** Results are kept short: the model reads every token of them on every later step. */
+const MAX_ROWS = 6;
+
 export function readOnlyTools(db: Db, personaId: string) {
   return {
     lookupLedgerAccount: tool({
-      description: 'Look up a cash account in the fund ledger by name, e.g. Fund A USD cash account. Returns the custodian, what the ledger shows and the fund.',
-      inputSchema: z.object({ account: z.string() }),
-      execute: async ({ account }) => (await db.select().from(t.purchaseOrders).where(ilike(t.purchaseOrders.id, `%${account.trim()}%`)))[0] ?? { error: `No ledger account matching ${account}` },
+      description: 'Find a cash account in the fund ledger by name or currency, e.g. "Fund A USD". Returns the custodian, what the ledger shows and the fund. Use it when a question needs the ledger side of a break.',
+      inputSchema: z.object({ account: z.string().describe('Account name or part of it, e.g. "Fund A USD"') }),
+      execute: async ({ account }) => {
+        const all = await db.select().from(t.purchaseOrders);
+        const w = words(account);
+        const hits = all.filter((a) => w.length ? w.every((x) => JSON.stringify(a).toLowerCase().includes(x)) : false).slice(0, MAX_ROWS);
+        return hits.length ? hits : { error: `No ledger account matching "${account}".`, tryOneOf: all.map((a) => a.id).slice(0, 10) };
+      },
     }),
     lookupCounterparty: tool({
-      description: 'Look up a custodian, broker or other counterparty by name. Returns the last four digits of the account in the settlement instructions on file.',
-      inputSchema: z.object({ name: z.string() }),
+      description: 'Find a custodian, broker or other counterparty by name, e.g. "Halden Prime". Returns the last four digits of the account in the settlement instructions on file, to compare with what a statement or wire shows.',
+      inputSchema: z.object({ name: z.string().describe('Counterparty name or part of it') }),
       execute: async ({ name }) => {
-        const rows = await db.select().from(t.vendors).where(ilike(t.vendors.name, `%${name.split(' ')[0]}%`));
-        return rows.length ? rows : { error: `No counterparty matching ${name}` };
+        const all = await db.select().from(t.vendors);
+        const w = words(name);
+        const hits = all.filter((v) => w.some((x) => v.name.toLowerCase().includes(x))).slice(0, MAX_ROWS);
+        return hits.length ? hits : { error: `No counterparty matching "${name}".`, knownCounterparties: all.map((v) => v.name).slice(0, 12) };
       },
     }),
     lookupSettlement: tool({
-      description: 'Look up whether a trade or wire settled, by reference (e.g. FX-55102) or counterparty name. Returns the settlement date, amount and custodian reference.',
-      inputSchema: z.object({ referenceOrCounterparty: z.string() }),
+      description: 'Check whether a trade or wire settled, by its reference (e.g. "FX-55102") or the counterparty name. Returns the settlement date, amount and custodian reference.',
+      inputSchema: z.object({ referenceOrCounterparty: z.string().describe('A trade or wire reference, or a counterparty name') }),
       execute: async ({ referenceOrCounterparty }) => {
-        const q = referenceOrCounterparty.toLowerCase();
-        const hits = PAYMENTS.filter((p) => p.invoice.toLowerCase() === q || p.vendor.toLowerCase().includes(q.split(' ')[0]));
-        return hits.length ? hits : { result: `No settlement found for ${referenceOrCounterparty}` };
+        const q = referenceOrCounterparty.toLowerCase().trim();
+        const w = words(q);
+        const hits = PAYMENTS.filter((p) => p.invoice.toLowerCase() === q || w.some((x) => p.vendor.toLowerCase().includes(x) || p.invoice.toLowerCase().includes(x))).slice(0, MAX_ROWS);
+        return hits.length ? hits : { result: `No settlement found for "${referenceOrCounterparty}".`, recentReferences: PAYMENTS.slice(0, 6).map((p) => `${p.invoice} (${p.vendor})`) };
       },
     }),
     recentRuns: tool({
-      description: 'List this person\u2019s recent workflow runs, newest first, optionally only those whose title mentions a custodian or broker. Returns the title, status and outcome.',
-      inputSchema: z.object({ vendor: z.string().optional() }),
+      description: 'List this person\u2019s recent workflow runs, newest first, optionally only those mentioning a custodian or broker. Returns title, status, outcome, when, and the result in a line.',
+      inputSchema: z.object({ vendor: z.string().optional().describe('Only runs whose title mentions this name') }),
       execute: async ({ vendor }) => {
         const rows = await db.select({ title: t.runs.title, status: t.runs.status, outcome: t.runs.outcome, when: t.runs.whenLabel, summary: t.runs.summary })
-          .from(t.runs).where(eq(t.runs.personaId, personaId)).orderBy(desc(t.runs.id)).limit(20);
-        return (vendor ? rows.filter((r) => r.title.toLowerCase().includes(vendor.toLowerCase().split(' ')[0])) : rows).slice(0, 8);
+          .from(t.runs).where(eq(t.runs.personaId, personaId)).orderBy(desc(t.runs.id)).limit(30);
+        const w = vendor ? words(vendor) : [];
+        const picked = (w.length ? rows.filter((r) => w.some((x) => r.title.toLowerCase().includes(x))) : rows).slice(0, MAX_ROWS);
+        if (!picked.length) return { result: vendor ? `No recent runs mentioning "${vendor}".` : 'No runs yet.' };
+        return picked.map((r) => {
+          const s = (r.summary ?? {}) as { result?: string; why?: string };
+          return { title: r.title, status: r.status, outcome: r.outcome, when: r.when, result: [s.result, s.why].filter(Boolean).join(' ').slice(0, 200) || null };
+        });
       },
     }),
     readSkill: tool({
-      description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id.',
-      inputSchema: z.object({ skill: z.string() }),
+      description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id. Use it for "why did it call this timing?" or "what changed?" questions.',
+      inputSchema: z.object({ skill: z.string().describe('Skill name or id, e.g. "Match and explain cash breaks"') }),
       execute: async ({ skill }) => {
         const [k] = await db.select().from(t.skills).where(or(eq(t.skills.id, skill), ilike(t.skills.name, `%${skill}%`)));
-        if (!k) return { error: `No skill matching ${skill}` };
+        if (!k) return { error: `No skill matching "${skill}".`, skills: (await db.select({ name: t.skills.name }).from(t.skills)).map((x) => x.name) };
         const versions = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, k.id)).orderBy(desc(t.skillVersions.version));
         const body = versions.find((v) => v.version === k.liveVersion)?.body ?? versions.find((v) => v.body)?.body ?? null;
-        return { name: k.name, liveVersion: `v1.${k.liveVersion}`, body, history: versions.map((v) => ({ version: `v1.${v.version}`, change: v.change, status: v.status, check: v.check })) };
+        return { name: k.name, liveVersion: `v1.${k.liveVersion}`, body: body ? body.slice(0, 6000) : null, history: versions.slice(0, 8).map((v) => ({ version: `v1.${v.version}`, change: v.change, status: v.status, check: v.check })) };
       },
     }),
   };

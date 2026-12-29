@@ -9,13 +9,14 @@ import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
 import { money } from '@/lib/format';
 import { wfPath, skillPath } from '@/lib/slugs';
+import { useReplyStream, LiveReply, RichText, Suggestions, suggestionsFor, CopyButton } from './chat-stream';
 
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
-type Ctx = { drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void };
+type Ctx = { drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
 
 const vs = (n: number) => `v1.${n}`;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -55,22 +56,34 @@ export function StartChip({ input, icon, children }: { input: ComposerInput; ico
   return <button className="chip" disabled={pending} onClick={() => start(async () => { await act.startChatAction(input); })}><Icon name={icon} /> {children}</button>;
 }
 
-export function ChatView(props: { chat: { id: string; title: string }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData }) {
+export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [sentRaw, setSent] = useState<{ text: string; after: number } | null>(null);
+  const [atEnd, setAtEnd] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const sent = sentRaw && msgs.length <= sentRaw.after ? sentRaw : null;
   const last = msgs[msgs.length - 1];
-  const waiting = last?.kind === 'user' && last.payload.awaitingReply === true;
-  const asked = useRef<number | null>(null);
-  useEffect(() => {
-    if (!waiting || asked.current === last.id) return;
-    asked.current = last.id;
-    void act.replyAction(chat.id);
-  }, [waiting, last?.id, chat.id]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, waiting]);
+  const waitingId = last?.kind === 'user' && last.payload.awaitingReply === true ? last.id : null;
+  const { live, stop, clear } = useReplyStream(chat.id, waitingId);
+  // The streamed answer gives way to the saved one once the page has it.
+  useEffect(() => { if (live?.done && last?.kind !== 'user') clear(); }, [live?.done, last?.kind, last?.id, clear]);
+  // The message you sent shows at once; the saved copy replaces it when it arrives.
+  const onScroll = () => { const el = scroller.current; if (el) setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 80); };
+  const toEnd = (smooth = false) => end.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
+  useEffect(() => { if (atEnd) toEnd(); }, [msgs.length, live?.text.length, live?.steps.length, sent]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { toEnd(); }, []);
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
-  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast };
+  const send = (i: ComposerInput) => { if (i.text) setSent({ text: i.text, after: msgs.length }); setAtEnd(true); return act.sendAction(chat.id, i); };
+  const lastAssistant = [...msgs].reverse().find((m) => m.kind === 'assistant' && !m.payload.error)?.id ?? null;
+  const reviewMsg = [...msgs].reverse().find((m) => m.kind === 'review');
+  const busy = !!waitingId || !!sent || (!!live && !live.done);
+  const docId = chat.documentId ?? null;
+  const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
+  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!(reviewMsg?.payload as { accepted?: boolean } | undefined)?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? '') }) : [];
+  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;
   return (
@@ -80,12 +93,14 @@ export function ChatView(props: { chat: { id: string; title: string }; wf: { id:
         {stage >= 0 && <span className="stages" aria-label="Progress">{STAGES.map((t, i) => <span key={t} className={'stg' + (i < stage ? ' done' : i === stage ? ' on' : '')}>{t}</span>)}</span>}
         <LanternButton chatId={chat.id} msgs={msgs} />
       </div>
-      <div className="scrollarea"><div className="msgs">
+      <div className="scrollarea" ref={scroller} onScroll={onScroll}><div className="msgs">
         {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
-        {waiting && <div className="a thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span> Thinking</div>}
+        {sent && <div className="u pending" aria-label="Sending"><span>{sent.text}</span></div>}
+        {(live || (waitingId && !live)) && <LiveReply live={live ?? { status: 'Reading the chat', steps: [], text: '', done: false, error: null }} onStop={stop} openLine={docId ? (n) => setDoc({ id: docId, line: n }) : undefined} />}
+        {!live && sent && !waitingId && <div className="a live"><div className="livesteps"><span className="livestep now"><span className="pulse" aria-hidden="true" /> <span className="shimmer">Sending</span></span></div></div>}
         <div ref={end} />
       </div></div>
-      <div className="composerdock"><Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={(i) => act.sendAction(chat.id, i)} /></div>
+      <div className="composerdock">{!atEnd && <button className="jumpend" onClick={() => { setAtEnd(true); toEnd(true); }}><Icon name="down" /> Latest</button>}<Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={send} /></div>
       {d && (
         <aside className="docpanel float" aria-label="Document">
           <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={() => setDoc(null)}><Icon name="x" /></button></div>
@@ -120,9 +135,18 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'assistant': {
       const sources = p.sources as { url: string; title: string }[] | undefined;
       const mem = p.memory as { kind: 'saved' | 'forgot'; text: string }[] | undefined;
-      return <div className="a"><div style={{ whiteSpace: 'pre-wrap' }}>{p.text as string}</div>
+      const tools = p.tools as string[] | undefined;
+      const text = String(p.text ?? '');
+      if (p.error) return <div className="a errreply" role="alert"><p><Icon name="alert" /> {text}</p><p className="desc">Nothing was changed. You can ask again.</p><button className="btn sm" disabled={pending} onClick={() => run(() => act.retryReplyAction(ctx.chatId, m.id))}>{pending ? 'Asking again\u2026' : 'Ask again'}</button></div>;
+      const isLast = ctx.lastAssistant === m.id;
+      return <div className={'a reply' + (m.fresh ? ' fresh' : '')}>
+        {tools?.length ? <div className="usedtools">{tools.map((x) => <span key={x}><Icon name="check" /> {x}</span>)}</div> : null}
+        <div className="rich"><RichText text={text} openLine={ctx.docId ? (n) => ctx.openDoc(ctx.docId!, n) : undefined} /></div>
+        {p.stopped ? <p className="desc" style={{ fontSize: 12.5 }}>Stopped before the end.</p> : null}
         {mem?.length ? <div className="ui memchg">{mem.map((c, i) => <p key={i}><Icon name="mem" /> {c.kind === 'saved' ? 'Saved to memory' : 'Deleted from memory'}: {c.text}</p>)}<Link href="/access?tab=knows">See what Tend remembers</Link></div> : null}
         {sources?.length ? <div className="ui srcs"><b>Sources from the web</b>{sources.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.title}<small>{hostOf(x.url)}</small></a>)}</div> : null}
+        <div className="msgacts"><CopyButton text={text} />{(p.remembered as string[] | undefined)?.length ? <span className="desc" title={(p.remembered as string[]).join('\n')}><Icon name="mem" /> Used {(p.remembered as string[]).length} memor{(p.remembered as string[]).length === 1 ? 'y' : 'ies'}</span> : null}</div>
+        {isLast && <Suggestions items={ctx.suggestions} onPick={ctx.send} disabled={ctx.busy} />}
       </div>;
     }
     case 'note': return <p className="note">{p.text}</p>;
