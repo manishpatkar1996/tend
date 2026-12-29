@@ -53,5 +53,7 @@ export function nextLesson(s: LessonSignals): Lesson {
   const order = s.day === 0 ? (s.ranToday ? [1, 2, 3] : [3, 1, 2]) : s.improvementOpen ? [5, 4, 6, 7, 8, 1, 2] : [4, 5, 6, 7, 8, 1, 2, 3];
   const n = order.find((x) => !done.has(x)) ?? LESSONS.find((l) => !done.has(l.n))?.n;
   if (!n) return { ...LESSONS[7], title: 'You let a workflow run on its own', why: 'All eight lessons done. New ones come from your work, less often.', done: done.size, action: null };
+  // A correction becomes a fix overnight: until it's drafted there is nothing to accept yet, so say what happens next instead of pointing at an empty list.
+  if (n === 5 && !s.improvementOpen && s.corrected) return { ...LESSONS[4], why: 'Tend drafts a fix from your correction overnight and re-tests it on your saved answers. It shows in What Tend learned tomorrow morning, for you to accept.', done: done.size, action: null };
   return { ...LESSONS[n - 1], done: done.size, action: ACTION[n](s) };
 }

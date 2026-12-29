@@ -20,6 +20,8 @@ const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { na
 test('Monday: the Northbridge statement from Home through review, saved answer and the custodian query', async ({ page }) => {
   await signIn(page);
   await reset(page);
+  // The count under Today agrees with the header: what needs Sarah, then what waits on someone else.
+  await expect(page.getByRole('region', { name: 'Today' }).filter({ visible: true }).locator('.qh')).toContainText('3 for you, 2 waiting on others');
   // Set an item aside for later today, then undo it.
   // Reset refreshes Home in the background; retry until the sheet survives that refresh.
   await page.waitForLoadState('networkidle');
@@ -218,6 +220,12 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await page.locator('.wrapcard').filter({ visible: true }).getByRole('button', { name: 'Just this once' }).click();
   await expect(page.getByText('Kept for this answer only.')).toBeVisible();
+  // The fix from her correction is drafted overnight: Home says so instead of pointing at a fix that isn't there yet.
+  await page.getByRole('link', { name: 'Home' }).click();
+  const lessonCard = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
+  await expect(lessonCard).toContainText('Tend drafts a fix from your correction overnight');
+  await expect(lessonCard.getByRole('button', { name: 'See the fix' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Your progress' }).filter({ visible: true })).toContainText('Your correction becomes a fix overnight');
   await btn(page, 'Next day').click();
   await expect(night.getByText('Removed names and numbers')).toBeVisible({ timeout: 15000 });
   await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
@@ -245,6 +253,13 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(activity.filter({ hasText: 'Ran Daily cash breaks on Northbridge Custody statement' })).toContainText('Mon');
   await expect(activity.filter({ hasText: /Learned from the day: \d suggestions? for you/ }).first()).toBeVisible();
   await expect(activity.filter({ hasText: 'Opened a ticket for Treasury' })).toBeVisible();
+  // The accepted fix still counts on Thursday, after the night tidies up Wednesday's suggestions.
+  await page.getByRole('link', { name: 'Home' }).click();
+  await btn(page, 'Next day').click();
+  await night.getByRole('button', { name: 'Start Thursday' }).click({ timeout: 15000 });
+  const progressTiles = page.getByRole('region', { name: 'Your progress' }).filter({ visible: true });
+  await expect(progressTiles).toContainText('fix you taught Tend');
+  await expect(progressTiles).toContainText('Now part of the skill for everyone');
   await reset(page);
 });
 

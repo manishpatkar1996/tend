@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
-import { coverage, progress } from '@/lib/stats';
+import { coverage, progress, acceptedFixes } from '@/lib/stats';
 import { nextLesson, doneLessons, LESSONS, levelFor } from '@/lib/lessons';
 import { LessonList } from '@/components/home-client';
 import { TodayList } from '@/components/today-list';
@@ -51,6 +51,7 @@ async function HomeView() {
   const askAuto = sarah && s.day >= 2 && !s.autoRun && !s.autoRunAsked;
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
+  const waiting = tasks.filter((x) => x.grp === 'waiting').length;
   const picked = tasks.filter((x) => x.grp !== 'waiting' && (x.workflowId || x.skillId)).length;
   const first = tasks.find((x) => x.grp === 'ready' && !x.later) ?? tasks.find((x) => x.grp === 'needs' && !x.later);
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
@@ -62,8 +63,8 @@ async function HomeView() {
   const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs') ?? null : null;
 
   // Adoption numbers, the next lesson and the work cloud (Sarah and Mike; Alex's team view comes later).
-  const allProps = alex ? [] : await s.db.select({ kind: proposalsTable.kind, status: proposalsTable.status }).from(proposalsTable).where(eqOp(proposalsTable.personaId, s.personaId));
-  const fixes = allProps.filter((p) => p.kind === 'skill_change' && p.status === 'accepted').length + (sarah ? (await s.db.select({ id: skillVersionsTable.id }).from(skillVersionsTable).where(andOp(eqOp(skillVersionsTable.skillId, 'nda'), eqOp(skillVersionsTable.status, 'live'), likeOp(skillVersionsTable.source, 'Sarah%')))).length : 0);
+  const allProps = alex ? [] : await s.db.select({ kind: proposalsTable.kind, status: proposalsTable.status, result: proposalsTable.result }).from(proposalsTable).where(eqOp(proposalsTable.personaId, s.personaId));
+  const fixes = acceptedFixes(allProps) + (sarah ? (await s.db.select({ id: skillVersionsTable.id }).from(skillVersionsTable).where(andOp(eqOp(skillVersionsTable.skillId, 'nda'), eqOp(skillVersionsTable.status, 'live'), likeOp(skillVersionsTable.source, 'Sarah%')))).length : 0);
   const prog = alex ? null : progress({ persona: s.personaId, day: s.day, week, workflows: wfs, fixes });
   const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
   const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
@@ -92,7 +93,7 @@ async function HomeView() {
 
   const today = (
     <section className="today" aria-label="Today">
-      <div className="qh"><h2>{alex ? 'Where to act' : 'Today'}</h2><span className="desc">{tasks.length} item{tasks.length === 1 ? '' : 's'}</span></div>
+      <div className="qh"><h2>{alex ? 'Where to act' : 'Today'}</h2><span className="desc">{waiting && tasks.length > waiting ? `${tasks.length - waiting} for you, ${waiting} waiting on others` : `${tasks.length} item${tasks.length === 1 ? '' : 's'}`}</span></div>
       {tasks.length === 0 ? (
         <div className="panel"><h3>You&rsquo;re all caught up</h3><p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p></div>
       ) : (
@@ -133,9 +134,9 @@ async function HomeView() {
     <section className="progress" aria-label="Your progress">
       <div className="qh"><h2>Your progress</h2><span className="desc">Only you see these</span></div>
       <div className="ptiles">
-        <div className="ptile"><b className="num"><CountUp text={`${prog.minutes} min`} /></b><span>with Tend today</span><small>{prog.minutes >= prog.usual ? `Above your usual ${prog.usual} min` : `Your usual is ${prog.usual} min`}</small></div>
+        <div className="ptile"><b className="num"><CountUp text={`${prog.minutes} min`} /></b><span>with Tend today</span><small>{prog.minutes > prog.usual ? `Above your usual ${prog.usual} min` : prog.minutes === prog.usual ? 'Same as your usual' : `Your usual is ${prog.usual} min`}</small></div>
         <div className="ptile"><b className="num withring"><Ring done={prog.inUse} total={prog.workflows} size={22} />{prog.inUse} of {prog.workflows}</b><span>workflows in use this week</span><small>Run at least once</small></div>
-        <div className="ptile"><b className="num"><CountUp text={String(prog.fixes)} /></b><span>fix{prog.fixes === 1 ? '' : 'es'} you taught Tend</span><small>{prog.fixes ? 'Now part of the skill for everyone' : 'Correct a result to teach one'}</small></div>
+        <div className="ptile"><b className="num"><CountUp text={String(prog.fixes)} /></b><span>fix{prog.fixes === 1 ? '' : 'es'} you taught Tend</span><small>{prog.fixes ? 'Now part of the skill for everyone' : signals.improvementOpen ? 'A fix from your correction is ready' : signals.corrected ? 'Your correction becomes a fix overnight' : 'Correct a result to teach one'}</small></div>
         <div className="ptile"><b className={prog.percentile ? 'num' : undefined}>{prog.percentile ? `Top ${prog.percentile}%` : 'Getting started'}</b><span>{prog.percentile ? 'most active in Operations this week' : 'where you stand shows here'}</span><small>{prog.percentile ? 'Private to you' : 'Once you\u2019re in the top half'}</small></div>
       </div>
     </section>

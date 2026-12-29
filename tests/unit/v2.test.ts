@@ -9,7 +9,7 @@ import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { nextLesson, doneLessons, levelFor, type LessonSignals } from '@/lib/lessons';
 import { draftFromSopRules, SAMPLE_SOP } from '@/lib/skills/sop';
-import { progress } from '@/lib/stats';
+import { progress, acceptedFixes } from '@/lib/stats';
 
 let db: Db;
 beforeAll(async () => {
@@ -33,6 +33,12 @@ describe('adoption engine', () => {
     expect(nextLesson({ ...base, day: 2, improvementAccepted: true, forked: true }).n).toBe(7);
     expect(nextLesson({ ...base, day: 3, improvementAccepted: true, forked: true, prepareAhead: true }).n).toBe(8);
   });
+  it('before the overnight fix exists, says what happens next instead of offering a button', () => {
+    const waiting = nextLesson({ ...base, day: 1, ranToday: true, corrected: true });
+    expect(waiting).toMatchObject({ n: 5, action: null });
+    expect(waiting.why).toMatch(/overnight/);
+    expect(nextLesson({ ...base, day: 2, corrected: true, improvementOpen: true })).toMatchObject({ n: 5, action: { label: 'See the fix' } });
+  });
   it('counts lessons from the data and names a level', () => {
     const all = { ...base, day: 3, asked: true, usedAt: true, ranToday: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };
     expect(doneLessons(all).size).toBe(8);
@@ -47,6 +53,18 @@ describe('progress', () => {
     const wfs = [{ id: 'nda', perWeek: 10, coverage: null, firstSkill: 'nda' }];
     expect(progress({ persona: 'sarah', day: 0, week: { statementRuns: 0, skillRuns: {} }, workflows: wfs, fixes: 0 }).percentile).toBeNull();
     expect(progress({ persona: 'sarah', day: 2, week: { statementRuns: 3, skillRuns: {} }, workflows: wfs, fixes: 1 })).toMatchObject({ minutes: 40, percentile: 10, fixes: 1 });
+  });
+});
+
+describe('fixes taught', () => {
+  it('still counts an applied fix after the night archives it, but not a rejected or undone one', () => {
+    expect(acceptedFixes([
+      { kind: 'skill_change', status: 'accepted', result: 'Applied as v1.5.' },
+      { kind: 'skill_change', status: 'archived', result: 'Applied as v1.5. The Halden statement was re-run.' },
+      { kind: 'skill_change', status: 'archived', result: 'Not applied.' },
+      { kind: 'skill_change', status: 'archived', result: 'Undone. Match and explain cash breaks is back to v1.4.' },
+      { kind: 'preference', status: 'accepted', result: 'Added.' },
+    ])).toBe(2);
   });
 });
 

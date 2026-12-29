@@ -14,6 +14,8 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Axe checks colour contrast mid-animation. Animate position, not opacity, on anything with text.
 - Class names collide easily in the one big stylesheet (`.h3`, `.fname` were already taken). Prefix new classes by area.
 - Duplicate answers: when Lantern answers a how-to, the chat model must not also answer.
+- The night job archives every settled suggestion (`status: 'archived'`). Anything that counts accepted proposals must also count archived ones that were applied (`acceptedFixes` in `src/lib/stats.ts`), or numbers drop the next day.
+- Copy that describes a future step ("your correction became a fix") must check the step has happened; the demo's Next day makes before and after easy to test.
 
 ## Ideas
 
@@ -26,6 +28,7 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Adoption: definitions versioned on the page (a small "definition changed" marker on charts).
 - Lantern: cluster unanswered how-to questions into candidate topics (rules in mock mode).
 - Harness: a tool eval in mock mode: a set of questions and the tool each should call, run in unit tests.
+- Sarah: on Thursday the Next lesson (Turn spotted work into a workflow) has no button, because the Larch task it points at is done. Point it at the Corporate action breaks workflow or the spotted work instead.
 
 ## Entries
 
@@ -35,3 +38,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Open, needs Manish: approval actions (consent framework), Arize credentials, `ANTHROPIC_API_KEY` as a GitHub secret for the live eval.
 - Not tried yet: streaming and prompt caching against the live model (only mock).
 - Next focus: A (Home and Today), then follow the rotation.
+
+### Run 1, 30 Dec 2026, 05:40 IST
+- Focus: A (Home and Today), Sarah Monday to Thursday and Alex, desktop and phone, dark.
+- Fixed (PR in this run's branch `autopilot/2026-12-30-home-progress-honesty`):
+  - Bug: on Thursday "fixes you taught Tend" fell back to 0 and Next lesson went back to "Accept your first improvement" (2 of 8), though Sarah accepted v1.5 on Wednesday. The night archives accepted suggestions and Home only counted `accepted`. Now `acceptedFixes` also counts archived ones whose result says Applied. Hurts Sarah (progress goes backwards) and adoption (the learning loop looks undone).
+  - Bug: on Tuesday, right after her correction, Next lesson said "Your correction became a fix ... re-tested" with a See the fix button, but the fix only exists after the night. Now it says the fix is drafted overnight and shows tomorrow, with no button; the fixes tile says "Your correction becomes a fix overnight", then "A fix from your correction is ready".
+  - Polish: "Above your usual 24 min" at exactly 24 min now reads "Same as your usual".
+  - Polish: the header said "3 things today" while Today said "5 items". Today now reads "3 for you, 2 waiting on others".
+  - Polish: the waiting $1M break showed "Fund ledger, fund ledger"; the source tag drops a place that repeats the app name.
+- Not a problem: "Northbridge positions, follow-up 1/2" on Tuesday and Wednesday is seed story data (the position file carried over), and the Northbridge statement on Wednesday is the next day's statement.
+- Deferred: Thursday's Next lesson has no button (added to Ideas). Alex's Home looked right (team totals only).
+- Learned: a full Monday to Thursday walk in one temporary spec (about 40 s) with a 2600 px tall viewport catches day-to-day regressions that single-day page tests miss; full-page screenshots don't work because the page scrolls inside `.scrollarea`. The full e2e takes about 3 minutes, so run it with a 10 minute timeout.
+- Next focus: B (Chat and harness).
