@@ -384,3 +384,39 @@ test('The demo reset link puts the story back to Monday, after signing in if nee
   await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
   await reset(page);
 });
+
+test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says why and where to change it, the workflow page points at the waiting runs', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  const halden = async () => {
+    await page.getByRole('link', { name: 'New chat' }).click();
+    await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+    await btn(page, 'Attach, run a workflow or add a skill').click();
+    await btn(page, /Halden_Prime/).click();
+    await btn(page, 'Send').click();
+    await page.getByRole('button', { name: 'Match the statement' }).click();
+  };
+  const lantern = page.getByRole('complementary', { name: 'Lantern' });
+  await halden();
+  await lantern.getByRole('button', { name: 'Add a rule: wait until 07:30 for every account' }).click();
+  await expect(lantern.getByRole('button', { name: /Add a rule/ })).toBeDisabled();
+  await halden();
+  await expect(page.getByText('Waiting, as your input rule asks.')).toBeVisible();
+  await expect(lantern).toContainText('Tend is waiting, as your input rule asks');
+  await expect(lantern.getByRole('button', { name: /Add a rule/ })).toHaveCount(0);
+  await expect(lantern.getByRole('link', { name: 'Change or turn off the rule' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
+  await lantern.getByRole('button', { name: 'Ask Tend about this run' }).click();
+  await expect(page.getByText(/is holding it\. Once it\u2019s there, run the workflow again\./)).toBeVisible();
+  // On the workflow page, Lantern points at what needs Sarah now, not last week's learned fix.
+  await page.goto('/workflows/daily-cash-breaks');
+  await expect(page.getByRole('heading', { name: 'Daily cash breaks', level: 1 })).toBeVisible();
+  await expect(page.locator('.wfdhead .landot')).toBeVisible();
+  await page.locator('.wfdhead .lanbtn').click();
+  const wl = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(wl).toContainText('2 runs are waiting for you');
+  await expect(wl).toContainText('Held by your input rule until the EUR statement arrives');
+  await expect(wl.getByRole('link', { name: 'Open the chat' })).toHaveAttribute('href', /\/chat\/c/);
+  await page.keyboard.press('Escape');
+  await page.goto('/');
+  await reset(page);
+});
