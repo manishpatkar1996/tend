@@ -41,7 +41,7 @@ Each names its user problem. Pick from here on a feature run (focus J).
 
 ### Run 1, 30 Dec 2026, 05:40 IST
 - Focus: A (Home and Today), Sarah Monday to Thursday and Alex, desktop and phone, dark.
-- Fixed (PR in this run's branch `autopilot/2026-12-30-home-progress-honesty`):
+- Fixed (PR #46):
   - Bug: on Thursday "fixes you taught Tend" fell back to 0 and Next lesson went back to "Accept your first improvement" (2 of 8), though Sarah accepted v1.5 on Wednesday. The night archives accepted suggestions and Home only counted `accepted`. Now `acceptedFixes` also counts archived ones whose result says Applied. Hurts Sarah (progress goes backwards) and adoption (the learning loop looks undone).
   - Bug: on Tuesday, right after her correction, Next lesson said "Your correction became a fix ... re-tested" with a See the fix button, but the fix only exists after the night. Now it says the fix is drafted overnight and shows tomorrow, with no button; the fixes tile says "Your correction becomes a fix overnight", then "A fix from your correction is ready".
   - Polish: "Above your usual 24 min" at exactly 24 min now reads "Same as your usual".
