@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { addWorkflowPref, deleteWorkflowPref, confirmFact, forgetFact } from '@/app/actions';
 import { Icon } from './icon';
 
-const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'] };
+const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'], wait: ['Needs you', 'wait'] };
 
 export type RunRow = { id: number; title: string; when: string; auto: boolean; outcome: string; result: string; inputs: [number, number, string?] | null; steps: string[]; dur: string; why: string; cat: string | null; chatId: string | null };
 
@@ -23,9 +23,9 @@ export function RecentRuns({ runs }: { runs: RunRow[] }) {
             {isOpen && (
               <div className="runbody">
                 {r.inputs && <div className="kvrow"><span>Inputs</span><span>{r.inputs[0]} of {r.inputs[1]} found{r.inputs[2] ? '. ' + r.inputs[2] : ''}</span></div>}
-                <div className="kvrow"><span>Steps</span><span>{r.steps.map((x, i) => <span className="stepline" key={i}><Icon name="check" /> {x}</span>)}</span></div>
-                <div className="kvrow"><span>Time</span><span>{r.dur}</span></div>
-                <div className="kvrow"><span>What happened</span><span>{r.why}</span></div>
+                {r.steps.length > 0 && <div className="kvrow"><span>Steps</span><span>{r.steps.map((x, i) => <span className="stepline" key={i}><Icon name="check" /> {x}</span>)}</span></div>}
+                {r.dur && <div className="kvrow"><span>Time</span><span>{r.dur}</span></div>}
+                {r.why && <div className="kvrow"><span>What happened</span><span>{r.why}</span></div>}
                 {r.chatId && <Link className="btn" style={{ marginTop: 8, justifySelf: 'start' }} href={`/chat/${r.chatId}`}>Open the chat</Link>}
               </div>
             )}
