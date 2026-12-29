@@ -74,8 +74,29 @@ describe('feedback and Lantern', () => {
     expect(w.inputRules.some((r) => /07:30/.test(r.text))).toBe(true);
     await chat.lanternAct(db, 'mike', id, lan.id, 'query');
     expect((await last(id, 'canned')).payload).toMatchObject({ key: 'lanternQuery' });
+    await chat.lanternAct(db, 'mike', id, lan.id, 'ask');
+    expect(String((await last(id, 'assistant')).payload.text)).toMatch(/^The run checked \d+ things: \d+ matched/); // from the run, not a script
+    await chat.lanternAct(db, 'mike', id, lan.id, 'helpful');
+    await chat.lanternAct(db, 'mike', id, lan.id, 'not_helpful'); // only the first answer counts
+    const fb = (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_feedback'))).filter((e) => e.data.chatId === id);
+    expect(fb).toEqual([expect.objectContaining({ data: expect.objectContaining({ helpful: true, trigger: 'missing_input' }) })]);
     await chat.lanternAct(db, 'mike', id, lan.id, 'close');
     expect((await last(id, 'lantern')).payload).toMatchObject({ dismissed: true });
+    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+    const res = (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_resolved'))).filter((e) => e.data.chatId === id);
+    expect(res).toHaveLength(1);
+  });
+  it('how-to questions about Tend get Lantern and no model reply; other questions go to the model', async () => {
+    expect(chat.howTo('How do I undo a fix?')?.topic).toBe('undo');
+    expect(chat.howTo('Where can I see what Tend remembers?')?.topic).toBe('memory');
+    expect(chat.howTo('How do I connect the ledger?')?.topic).toBe('access');
+    expect(chat.howTo('How do I calculate FX timing differences?')).toBeNull();
+    const id = await chat.startChat(db, 'mike', 0, { text: 'How do I undo a fix?' });
+    expect((await last(id, 'lantern')).payload).toMatchObject({ topic: 'undo', trigger: 'how_to' });
+    expect((await last(id, 'user')).payload).not.toHaveProperty('awaitingReply');
+    const id2 = await chat.startChat(db, 'mike', 0, { text: 'How do I calculate FX timing differences?' });
+    expect((await msgs(id2)).some((m) => m.kind === 'lantern')).toBe(false);
+    expect((await last(id2, 'user')).payload).toMatchObject({ awaitingReply: true });
   });
   it('accepting a review asks for feedback; Partly with a reason is stored with its cause', async () => {
     const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });

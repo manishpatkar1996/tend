@@ -23,7 +23,7 @@ test.describe('Home', () => {
     await expect(page.getByPlaceholder('Ask anything, or type @ to run a workflow')).toBeVisible();
     await expect(row.getByText('Needs you')).toBeVisible();
     const prog = page.getByRole('region', { name: 'Your progress' });
-    await expect(prog.getByText('14 min')).toBeVisible();
+    await expect(prog.getByText('14 min').first()).toBeVisible();
     await expect(prog.getByText('3 of 6')).toBeVisible();
     await expect(prog.getByText('Getting started')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Next lesson' }).getByText('Open a line’s sources before you accept')).toBeVisible();
@@ -62,7 +62,7 @@ test.describe('Home', () => {
     await login(page);
     await viewAsMike(page);
     await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Your progress' }).getByText('31 min')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your progress' }).getByText('31 min').first()).toBeVisible();
     await page.getByRole('button', { name: /Alex/ }).click();
     await expect(page.getByRole('heading', { name: 'Good morning, Alex' })).toBeVisible();
     await expect(page.getByText('Running on its own across Operations')).toBeVisible();
@@ -142,6 +142,22 @@ test.describe('Starting from a Run or Try button', () => {
     await expect(page.locator('.ecrow.hl').first()).toContainText('Northbridge Custody: Fund A cash statement');
     await page.goto('/chat?skill=cashbreak');
     await expect(page.locator('.chipsel, .selchip, [class*="chip"]').filter({ hasText: 'Review aged breaks' }).first()).toBeVisible();
+  });
+});
+
+test.describe('Adoption', () => {
+  test('charts with tables, live Lantern numbers, and how each number is measured', async ({ page }) => {
+    await login(page);
+    await page.goto('/adoption');
+    const ladder = page.getByRole('region', { name: 'The adoption ladder' });
+    await expect(ladder.getByText('Operations')).toBeVisible();
+    await ladder.getByRole('button', { name: 'Show as table' }).click();
+    await expect(ladder.getByRole('cell', { name: 'Trusted to run' }).or(ladder.getByRole('columnheader', { name: 'Trusted to run' }))).toBeVisible();
+    await page.getByRole('tab', { name: 'Lantern' }).click();
+    await expect(page.locator('.kpil', { hasText: 'Got the run through' })).toBeVisible();
+    await page.getByRole('tab', { name: 'How we measure' }).click();
+    await page.getByText('Coverage', { exact: true }).click();
+    await expect(page.getByText('Goodhart: people run the skill to tick the box')).toBeVisible();
   });
 });
 

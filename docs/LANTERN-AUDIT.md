@@ -1,0 +1,36 @@
+# Lantern audit (29 Dec 2026)
+
+Lantern is Tend's guide: it explains what happened, what to do and why when a run gets stuck, and answers "how do I…" questions about Tend. This audit walks it through the situations an analyst actually hits, notes what worked, what didn't, and what changed.
+
+## Scenarios
+
+| # | Situation | Before | Now |
+|---|---|---|---|
+| 1 | Halden statement, EUR statement not in yet (the story) | Worked: opens once, says what happened, offers a query, a 07:30 rule, Ask | Same, plus "Did this help?" and the resolution is counted when the run is accepted |
+| 2 | A run stops because a *different* required input is missing (e.g. the ledger account) | **Wrong.** Still offered "Draft a query asking for the EUR statement" and quoted Halden's EUR history | Diagnosis read from the run: names the missing input; for the ledger it offers "Connect the fund ledger (read-only)" instead of a query |
+| 3 | An input rule holds the run ("wait until 07:30") | **Generic.** Said a required input was missing | Quotes the rule and its reason, so it's clear Tend is waiting on purpose |
+| 4 | "Ask Tend about this run" on a stuck run | **Scripted.** Always said "matched 11 of 12 checks" | Counts come from the run's own findings, and name what wasn't checked and why |
+| 5 | "Add a rule" from a chat about another workflow | **Wrong workflow.** Always wrote to Daily cash breaks | Writes to the run's (or the chat's) workflow |
+| 6 | "How do I add a rule?" | Worked, but the chat model *also* answered, so two answers appeared | Lantern answers; the model doesn't. One answer |
+| 7 | "How do I undo a fix?", "Where can I see what Tend remembers?", "How do I connect the ledger?", "Can I share this skill?" | Fell through to a generic "Go to Home" panel | Nine topics: rules, undo, improving a skill, autonomy, memory, connections, sharing, creating a workflow, running work. Each links to where it lives |
+| 8 | "How do I calculate an FX timing difference?" (a work question, not about Tend) | Lantern opened with the generic panel, and the model answered too | Not Lantern's job: only the chat model answers |
+| 9 | Lantern didn't help | No way to say so; no signal for the team | "Not really" logs a gap with the topic and points to the message box |
+| 10 | Opening Lantern by hand (button or ?) with nothing stuck | Worked: explains the run's state | Same |
+
+## How it's measured
+
+| Measure | Event | Healthy |
+|---|---|---|
+| Opens by trigger (stuck, how-to, by hand) | `lantern_open` with `trigger`, `topic` | Stuck opens fall as rules and fixes land |
+| Helped | `lantern_feedback` (`helpful` true or false) | Over 70% Yes; a topic under 50% gets rewritten |
+| Acted on | `lantern_action` (`query`, `rule`, `ask`) | Most stuck opens lead to an action |
+| Got the run through | `lantern_resolved` (a run Lantern opened for was accepted) | Rising share of stuck runs resolved the same day |
+| Gaps | `lantern_feedback` false, and how-to questions that matched no topic (they go to the model) | Reviewed weekly by Core AI; recurring ones become topics |
+
+The Adoption page shows these under Lantern.
+
+## Still open
+
+- How-to topics are rules in code. With real traffic, unmatched questions should be clustered weekly (Haiku) and the top ones written as topics, then checked against the "Did this help?" rate.
+- The "why" line for late statements quotes sample history. Live, it should count arrival times from the inbox.
+- Lantern sits inside the chat. On a phone it's fine; on a wide screen a fixed side panel might read better. Worth testing with users before changing.

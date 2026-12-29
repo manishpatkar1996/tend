@@ -285,7 +285,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
-type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[] };
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();
@@ -300,6 +300,9 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action!))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
       <h4>Why</h4><p>{p.why}</p>
       <h4>Learn more</h4><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
+      <div className="lanhelp">{p.helpful === undefined
+        ? <><span className="desc">Did this help?</span><button className="btn ghost sm" disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'helpful'))}>Yes</button><button className="btn ghost sm" disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'not_helpful'))}>Not really</button></>
+        : <span className="desc"><Icon name="check" /> {p.helpful ? 'Thanks. This helps Lantern know what works.' : 'Thanks. Ask in the message box and Tend will answer.'}</span>}</div>
     </aside>
   );
 }

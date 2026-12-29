@@ -59,7 +59,7 @@ test('Alex: Home insights and the Adoption dashboard', async ({ page }) => {
   await loginAs(page, 'Alex');
   await expect(page.getByText('Corporate action breaks: 6 asks, no skill')).toBeVisible();
   await page.getByRole('link', { name: 'Adoption' }).click();
-  await expect(page.getByRole('heading', { name: 'Adoption' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adoption', exact: true })).toBeVisible();
   await expect(page.getByText('41 of 63')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Outcomes' }).getByText('Statement in to breaks cleared')).toBeVisible();
   await page.getByRole('tab', { name: 'Funnel' }).click();

@@ -257,7 +257,7 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(page.getByRole('heading', { name: 'Most of your work has a pattern.' })).toBeVisible();
   await page.getByRole('button', { name: 'Show me my work' }).click();
   // Icons stay icon-sized (an unsized SVG once filled the whole Connect card).
-  const biggestIcon = () => page.locator('main svg, .scrollarea svg').evaluateAll((els) => Math.max(0, ...els.map((e) => e.getBoundingClientRect().width)));
+  const biggestIcon = () => page.locator('main svg:not(.obviz), .scrollarea svg:not(.obviz)').evaluateAll((els) => Math.max(0, ...els.map((e) => e.getBoundingClientRect().width)));
   expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
   await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
