@@ -109,6 +109,11 @@ export function barHeight(h: number | undefined) {
 /** The four numbers on Home that move with adoption (spec section 12). Private to the person. */
 export type Progress = { minutes: number; usual: number; inUse: number; workflows: number; fixes: number; percentile: number | null };
 
+/** Skill fixes a person accepted. The night job archives yesterday's settled suggestions, so an archived one counts if it was applied (not rejected or undone). */
+export function acceptedFixes(props: { kind: string; status: string; result?: string | null }[]): number {
+  return props.filter((p) => p.kind === 'skill_change' && (p.status === 'accepted' || (p.status === 'archived' && !!p.result?.startsWith('Applied')))).length;
+}
+
 export function progress(o: { persona: string; day: number; week: Week; workflows: { id: string; perWeek: number; coverage: [number, number] | null; firstSkill: string | null }[]; fixes: number }): Progress {
   const sarah = o.persona === 'sarah';
   const others = Object.values(o.week.skillRuns).reduce((a, b) => a + b, 0);

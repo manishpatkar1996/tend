@@ -5,5 +5,5 @@ const SRC: Record<string, [string, string]> = { outlook: ['mail', 'Outlook'], te
 export function SrcTag({ app, where }: { app?: string | null; where?: string | null }) {
   if (!app) return null;
   const [icon, name] = SRC[app] ?? ['file', app];
-  return <span className="srctag"><Icon name={icon} /> {name}{where ? ', ' + where : ''}</span>;
+  return <span className="srctag"><Icon name={icon} /> {name}{where && where.toLowerCase() !== name.toLowerCase() ? ', ' + where : ''}</span>;
 }

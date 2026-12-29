@@ -297,3 +297,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Onboarding redesigned: segmented progress you can step back through, two-column steps with a visual each (four weeks of work lighting up into patterns, connection cards with what Tend never does, counted scan results, a Tend/You split with time per item, the improvement loop as a ring), and each step settling in.
 - Motion across the app: pages settle in, buttons press, tab underlines slide, Today rows rise in, toasts rise, Lantern and the side sheet slide in, loading placeholders shimmer, Home's numbers count up. Text stays fully opaque while it moves (axe checks contrast mid-animation), and everything stops with reduced motion.
 - Tests: 100 unit, 36 e2e.
+
+## 2026-12-30: Autopilot run 1 (Home and Today)
+- Fixes taught still count the day after (the night archives accepted suggestions); Next lesson no longer goes back to "Accept your first improvement" on Thursday.
+- Right after a correction, Next lesson and the fixes tile say the fix is drafted overnight instead of pointing at a fix that doesn't exist yet.
+- Today's count matches the header ("3 for you, 2 waiting on others"); "Same as your usual" at exactly the usual minutes; no repeated source name on the waiting $1M break.
