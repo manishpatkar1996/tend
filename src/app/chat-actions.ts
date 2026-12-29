@@ -4,7 +4,7 @@ import { after } from 'next/server';
 import { refresh, revalidatePath } from 'next/cache';
 import { getSession } from '@/lib/session';
 import * as chat from '@/lib/chat/service';
-import { replyToChat } from '@/lib/chat/reply';
+import { replyToChat, retryReply } from '@/lib/chat/reply';
 import type { FindingStatus } from '@/lib/runner';
 
 async function ctx() {
@@ -95,6 +95,13 @@ export async function cannedNextAction(chatId: string, key: string) {
   refresh();
 }
 
+
+/** Ask again after a reply failed. The chat then streams a fresh answer. */
+export async function retryReplyAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctx();
+  await retryReply(db, personaId, chatId, msgId);
+  refresh();
+}
 
 /** Answer the last message if it's waiting for the model. The chat page calls this after the message shows. */
 export async function replyAction(chatId: string) {

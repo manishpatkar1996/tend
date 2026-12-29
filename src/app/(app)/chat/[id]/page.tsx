@@ -40,7 +40,7 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const pickable = ['larkspur', 'corvane'].filter((k) => !used.has(k) && (k === 'larkspur' || s.day >= 1));
   const wf = chat.workflowId ? wfs.find((w) => w.id === chat.workflowId) : null;
   const statementRun = chat.workflowId === 'nda' && chat.documentId !== 'license' && msgs.some((m) => m.kind === 'inputs');
-  return <ChatView chat={{ id: chat.id, title: chat.title }} wf={wf ? { id: wf.id, name: wf.name } : null} skillId={chat.skillId} msgs={msgs} stage={statementRun ? stageOf(msgs) : -1} skills={skillMap} docs={docMap} pickable={pickable} composer={data} />;
+  return <ChatView chat={{ id: chat.id, title: chat.title, documentId: chat.documentId }} wf={wf ? { id: wf.id, name: wf.name } : null} skillId={chat.skillId} msgs={msgs} stage={statementRun ? stageOf(msgs) : -1} skills={skillMap} docs={docMap} pickable={pickable} composer={data} />;
 }
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {

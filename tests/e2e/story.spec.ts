@@ -73,8 +73,8 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   // Memory: what Sarah says about how she works is remembered (Mem0 live, a local stand-in in tests) and shows on her twin.
   await page.locator('#composer-input').filter({ visible: true }).fill('Rachel Kim clears anything over $1,000,000, so loop her in.');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.a').filter({ visible: true }).last()).not.toHaveText('');
-  await expect(page.locator('.thinking')).toHaveCount(0);
+  await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator('.a.reply').filter({ visible: true }).last()).not.toHaveText('');
   await page.getByRole('link', { name: 'Access' }).click();
   const remembered = page.getByRole('region', { name: 'Remembered from your chats' }).filter({ visible: true });
   // The memory is saved just after the reply shows, so the page may need a moment.

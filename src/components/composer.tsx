@@ -45,7 +45,12 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const go = () => {
     if (!ready) return;
     const payload = { text: t.trim(), documentId: file, skillId, workflowId: wfId };
-    start(async () => { await onSend(payload); setT(''); setFile(null); setSkill(null); setWf(null); });
+    // Clear at once so the box is ready for the next thought; put it back if sending fails.
+    setT(''); setFile(null); setSkill(null); setWf(null);
+    start(async () => {
+      try { await onSend(payload); }
+      catch { setT(payload.text); setFile(payload.documentId); setSkill(payload.skillId); setWf(payload.workflowId); }
+    });
   };
   const hint = !file && !skillId && !wfId && /\b(statement|cash break|breaks)\b/i.test(t);
   const docs = [...uploads.filter((u) => !data.documents.some((d) => d.id === u.id)), ...data.documents];
@@ -65,7 +70,7 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const sk = data.skills.find((s) => s.id === skillId);
 
   return (
-    <div ref={box} className={'composer' + (down ? ' opendown' : '')} style={{ position: 'relative', opacity: pending ? 0.7 : 1 }}>
+    <div ref={box} className={'composer' + (down ? ' opendown' : '')} style={{ position: 'relative' }} data-sending={pending || undefined}>
       {(doc || sk || wf) && (
         <div style={{ margin: '0 4px 8px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {wf && <span className="wfchip"><Icon name="flow" /> {wf.name}<button className="chipx" aria-label="Remove workflow" onClick={() => setWf(null)}><Icon name="x" /></button></span>}
