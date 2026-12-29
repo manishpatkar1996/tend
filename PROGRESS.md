@@ -278,3 +278,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Mike is gone from the switcher: the demo shows Sarah and Alex. His data stays as a teammate's (Alex's team totals, page tests). Tests view as him by setting the persona cookie, or `/reset?as=mike`.
 - Today rows: pressing Run shows the steps on the row while Tend opens the run (it stops at the steps it does before anyone is needed), then opens the chat. Waiting items with nothing to run get Chase: a short note to whoever has it, with Copy. Tend never sends it.
 - Tests: 93 unit, 34 e2e (new: Chase, readable address on the workflow link, switcher shows Sarah and Alex).
+
+## 2026-12-29: Last buildable items
+- The ring (share done with Tend) now sits beside "6 of 10 this week with Tend" on the workflow page header and "3 of 6 workflows in use" on Home. Header numbers use the mono face like the rest.
+- Live eval (`scripts/live-eval.ts`) runs Match and explain cash breaks on every saved answer (the Friday Northbridge statement and the four saved statements: 26 checks) instead of the old invoice documents. `npx tsx scripts/live-eval.ts --dry` lists them with no key and no model call.
+- Backlog: everything buildable is done. Open items need Manish: approval actions (consent decision), Arize credentials, and `ANTHROPIC_API_KEY` as a repository secret for the live eval.
