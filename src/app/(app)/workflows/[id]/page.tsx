@@ -12,14 +12,15 @@ import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { RecentRuns, PrefsPanel, ShareButton, type RunRow } from '@/components/workflow-detail-client';
 import { WfTabs, InputRules, PrepareAhead } from '@/components/wf-tabs';
-import { skillVersions } from '@/db/schema';
-import { inArray, desc } from 'drizzle-orm';
+import { skillVersions, chats } from '@/db/schema';
+import { inArray, desc, and, eq } from 'drizzle-orm';
+import { summariseRun } from '@/lib/run-summary';
 import { wfPath, skillPath, wfId } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
-const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'] };
+const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'], wait: ['Needs you', 'wait'] };
 const vs = (n: number) => `v1.${n}`;
 
 async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; tab?: string }> }) {
@@ -33,13 +34,22 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const { w, steps, skills, props } = d;
   const firstSkill = steps.find((x) => x.kind === 'skill')?.skillId ?? null;
   const c = coverage({ ...w, firstSkill }, week);
+  // This week's runs carry no saved summary: read it from what the runner saved, and link each to its chat.
+  const liveIds = d.runs.filter((r) => !r.summary).map((r) => r.id);
+  const chatRows = liveIds.length ? await s.db.select({ id: chats.id, runId: chats.runId }).from(chats).where(and(inArray(chats.runId, liveIds), eq(chats.personaId, s.personaId))) : [];
+  const chatFor = new Map(chatRows.map((c) => [c.runId, c.id]));
   const runs: RunRow[] = d.runs.map((r) => {
-    const sm = (r.summary ?? {}) as RunSummary;
-    return { id: r.id, title: r.title, when: r.whenLabel ?? (r.day != null && r.day >= 0 ? (DAYS[r.day] ?? 'This week') : ''), auto: r.auto, outcome: r.outcome ?? 'good', result: sm.result ?? (r.status === 'done' ? (r.outcome === 'issue' ? 'Left a problem open' : 'Finished') : r.status === 'needs_input' ? 'Stopped and asked for an input' : r.status === 'running' ? 'In progress' : 'Waiting for your review'), inputs: sm.inputs ?? null, steps: sm.steps ?? [], dur: sm.dur ?? '', why: sm.why ?? '', cat: sm.cat ?? null, chatId: null };
+    const when = r.whenLabel ?? (r.day != null && r.day >= 0 ? (DAYS[r.day] ?? 'This week') : '');
+    if (!r.summary) {
+      const v = summariseRun(r, w.inputs.length);
+      return { id: r.id, title: r.title, when, auto: r.auto, ...v, dur: '', chatId: chatFor.get(r.id) ?? null };
+    }
+    const sm = r.summary as RunSummary;
+    return { id: r.id, title: r.title, when, auto: r.auto, outcome: r.outcome ?? 'good', result: sm.result ?? 'Finished', inputs: sm.inputs ?? null, steps: sm.steps ?? [], dur: sm.dur ?? '', why: sm.why ?? '', cat: sm.cat ?? null, chatId: null };
   });
   const counts = { good: 0, fixed: 0, issue: 0 } as Record<string, number>;
   runs.forEach((r) => { counts[r.outcome] = (counts[r.outcome] ?? 0) + 1; });
-  const bad = runs.filter((r) => r.outcome !== 'good');
+  const bad = runs.filter((r) => r.outcome === 'fixed' || r.outcome === 'issue');
   const openProps = props.filter((p) => p.status === 'open');
   const tsReq = props.some((p) => p.id === 'w-ts' && p.status === 'accepted');
   const nda = skills.nda;

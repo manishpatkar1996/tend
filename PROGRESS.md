@@ -308,3 +308,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - "lines 4 and 7" in a reply links each line on its own.
 - Mock replies answer the suggested questions from the review, citing lines (CI and local runs).
 - Tests: 107 unit, 37 e2e.
+
+## 2026-12-30: Autopilot run 3 (Workflow page)
+- Runs made in the demo now say what happened: reviewed or waiting for review, what Sarah changed or flagged, a draft waiting for her OK, inputs found or missing (`src/lib/run-summary.ts`). A corrected run counts as "Needed a fix"; a run waiting for her shows "Needs you". Each links to its chat.
+- Tests: 111 unit, 37 e2e (story extended).
+

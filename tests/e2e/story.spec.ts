@@ -220,6 +220,17 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await page.locator('.wrapcard').filter({ visible: true }).getByRole('button', { name: 'Just this once' }).click();
   await expect(page.getByText('Kept for this answer only.')).toBeVisible();
+  // The workflow page tells the truth about this week's runs: Halden needed a fix, Northbridge is past its review.
+  await page.goto('/workflows/daily-cash-breaks?tab=runs');
+  const runsPanel = page.getByRole('region', { name: 'Recent runs' }).filter({ visible: true });
+  const haldenRun = runsPanel.locator('.runitem', { hasText: 'Halden Prime statement' });
+  await expect(haldenRun).toContainText('Needed a fix');
+  await expect(haldenRun).not.toContainText('Waiting for your review');
+  await haldenRun.locator('.runhead').click();
+  await expect(haldenRun).toContainText('You flagged');
+  await expect(haldenRun.getByRole('link', { name: 'Open the chat' })).toHaveAttribute('href', /\/chat\/c/);
+  await expect(runsPanel.locator('.runitem', { hasText: 'Northbridge Custody statement' })).toContainText('Reviewed: ');
+  await expect(runsPanel.locator('.runitem', { hasText: 'Northbridge Custody statement' })).not.toContainText('Waiting for your review');
   // The fix from her correction is drafted overnight: Home says so instead of pointing at a fix that isn't there yet.
   await page.getByRole('link', { name: 'Home' }).click();
   const lessonCard = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
