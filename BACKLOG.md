@@ -70,7 +70,7 @@ Work top to bottom. Each milestone ends with its "done when" passing. See `docs/
 - [x] PDF uploads: + > Upload a PDF, checks and replies read it
 - [ ] Actions that need approval (Treasury ticket, Outlook draft), after a consent framework (Manish to define)
 - [x] Pivot to reconciliation (cash breaks), one skill per piece of work, renames, onboarding pass: decided 27 Dec, now M9 to M15 below
-- [ ] Reference data for the invoice check, then re-run the live eval (superseded by the reconciliation data in M9)
+- [x] Live eval moved to the reconciliation saved answers (5 statements, 26 checks); `--dry` lists them without a key. The invoice reference data is no longer needed
 
 
 # v2 (spec: docs/SPEC-V2.md, also the "V2 spec" tab of the spec doc)
@@ -83,7 +83,7 @@ Decided 27 Dec with Manish: Sarah is a reconciliation analyst; dark first; Home 
 - [x] The ring component (share Tend did), on the workflow list
 - [x] Vercel-like refresh: monochrome with one violet accent, ink primary buttons, squarer corners, faint dot grid behind every page, bracketed mono labels
 - [x] Dot field that assembles on load behind the Home header and sign-in page (still when reduced motion is on)
-- [ ] Ring and mono numbers on the workflow page header and Home (with M10 and M11)
+- [x] Ring and mono numbers on the workflow page header and Home (with M10 and M11)
 
 ## M9: Reconciliation data, two personas
 - [x] New seed for Sarah, reconciliation analyst for Fund A: 8 pieces of work (daily cash breaks, position breaks, desk questions, aged breaks review, broker commissions, month-end cash tie-out, corporate action breaks, spotted settlement instruction changes); statements and breaks as documents; one skill per workflow; saved answers; past runs

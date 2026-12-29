@@ -15,6 +15,7 @@ import { WfTabs, InputRules, PrepareAhead } from '@/components/wf-tabs';
 import { skillVersions } from '@/db/schema';
 import { inArray, desc } from 'drizzle-orm';
 import { wfPath, skillPath, wfId } from '@/lib/slugs';
+import { Ring } from '@/components/ring';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
@@ -93,7 +94,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             <div className={'hbstat' + (counts.issue ? ' badtxt' : '')}><b>{counts.issue}</b><span>open problem{counts.issue === 1 ? '' : 's'}</span></div>
           </>
         ) : <span className="desc">No runs yet.</span>}
-        <div className="hbstat"><b>{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
+        <div className="hbstat"><b className="withring"><Ring done={c[0]} total={c[1]} size={22} />{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
         {w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? <div className="hbstat"><b>{w.timeWith}</b><span>typical{w.timeBefore ? `, was ${w.timeBefore}` : ''}</span></div> : w.timeBefore ? <div className="hbstat"><b>{w.timeBefore}</b><span>by hand, each time</span></div> : null}
       </div>
 

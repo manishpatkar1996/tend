@@ -16,6 +16,7 @@ import { SuggestionItem } from '@/components/improve-client';
 import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable, events as eventsTable, signals as signalsTable, workflows as workflowsTable } from '@/db/schema';
 import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
 import { wfPath, skillPath } from '@/lib/slugs';
+import { Ring } from '@/components/ring';
 
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
@@ -132,7 +133,7 @@ async function HomeView() {
       <div className="qh"><h2>Your progress</h2><span className="desc">Only you see these</span></div>
       <div className="ptiles">
         <div className="ptile"><b className="num">{prog.minutes} min</b><span>with Tend today</span><small>{prog.minutes >= prog.usual ? `Above your usual ${prog.usual} min` : `Your usual is ${prog.usual} min`}</small></div>
-        <div className="ptile"><b className="num">{prog.inUse} of {prog.workflows}</b><span>workflows in use this week</span><small>Run at least once</small></div>
+        <div className="ptile"><b className="num withring"><Ring done={prog.inUse} total={prog.workflows} size={22} />{prog.inUse} of {prog.workflows}</b><span>workflows in use this week</span><small>Run at least once</small></div>
         <div className="ptile"><b className="num">{prog.fixes}</b><span>fix{prog.fixes === 1 ? '' : 'es'} you taught Tend</span><small>{prog.fixes ? 'Now part of the skill for everyone' : 'Correct a result to teach one'}</small></div>
         <div className="ptile"><b className={prog.percentile ? 'num' : undefined}>{prog.percentile ? `Top ${prog.percentile}%` : 'Getting started'}</b><span>{prog.percentile ? 'most active in Operations this week' : 'where you stand shows here'}</span><small>{prog.percentile ? 'Private to you' : 'Once you\u2019re in the top half'}</small></div>
       </div>

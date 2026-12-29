@@ -1032,3 +1032,8 @@ h2{letter-spacing:-.02em}
 .chaseact{display:flex;gap:10px;align-items:center}
 .chase .desc{font-size:12px}
 .qbody>.btn{margin-top:8px}
+
+/* Numbers in the mono face everywhere they're a measure; the ring sits beside the share done with Tend */
+.hbstat b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:500;font-size:21px;letter-spacing:-.02em}
+.withring{display:inline-flex;align-items:center;gap:8px}
+.withring .tendring{flex:none}
