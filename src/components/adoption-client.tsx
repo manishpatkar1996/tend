@@ -4,6 +4,7 @@ import { setTeamPick } from '@/app/actions';
 import Link from 'next/link';
 import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
+import { share, plural } from '@/lib/stats';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
 export type LiveStats = { runs: number; accepted: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: number; helpful: number; notHelpful: number; resolved: number; stuck: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
@@ -61,6 +62,12 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const L = live.lantern;
   const lanOpens = Object.values(L.opens).reduce((a, b) => a + b, 0);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '\u2014');
+  // Rates follow the page's own rule: the denominator shows, and a handful reads as counts, not a percentage.
+  const acc = share(live.accepted, live.runs);
+  const yes = share(live.feedback.yes, fb);
+  const answered = L.helpful + L.notHelpful;
+  const helpedBy = share(L.helpful, answered);
+  const through = share(L.resolved, L.stuck);
   return (
     <div className="scrollarea"><div className="wrap wide adopt">
       <div className="pagehead"><h1>Adoption</h1><span className="desc">Operations, Legal and Compliance. Sample data, except figures marked Live, which come from this demo.</span></div>
@@ -96,10 +103,10 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
           </section>
           <section className="panel" aria-label="Live from this demo"><h2>Live from this demo</h2><p className="sub">Counted from Tend&rsquo;s own event log as you use it</p>
             <div className="livegrid">
-              <div><span className="livetag">Live</span><b className="num">{live.runs}</b><span>workflow runs</span></div>
-              <div><span className="livetag">Live</span><b className="num">{pct(live.accepted, live.runs)}</b><span>accepted ({live.accepted})</span></div>
-              <div><span className="livetag">Live</span><b className="num">{fb ? pct(live.feedback.yes, fb) : '\u2014'}</b><span>said Yes to &ldquo;Was this right?&rdquo; ({fb} answer{fb === 1 ? '' : 's'})</span></div>
-              <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answers{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{live.runs}</b><span>workflow run{live.runs === 1 ? '' : 's'}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>runs accepted{acc.of ? ` (${acc.of})` : ''}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;Was this right?&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;Was this right?&rdquo; yet</>}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answer{live.replies === 1 ? '' : 's'}{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
             </div>
           </section>
         </div>
@@ -148,9 +155,9 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
       {tab === 'lantern' && (
         <div className="adoptgrid" key="lantern">
           <div className="kpis">
-            <div className="kpi"><span className="kpil">Opened <span className="livetag">Live</span></span><b className="num">{lanOpens}</b><small>{L.stuck} for stuck runs, {L.opens.how_to ?? 0} how-to questions</small></div>
-            <div className="kpi"><span className="kpil">Helped <span className="livetag">Live</span></span><b className="num">{pct(L.helpful, L.helpful + L.notHelpful)}</b><small>{L.helpful + L.notHelpful} answered &ldquo;Did this help?&rdquo;</small></div>
-            <div className="kpi"><span className="kpil">Got the run through <span className="livetag">Live</span></span><b className="num">{pct(L.resolved, L.stuck)}</b><small>Stuck runs accepted after Lantern opened</small></div>
+            <div className="kpi"><span className="kpil">Opened <span className="livetag">Live</span></span><b className="num">{lanOpens}</b><small>{plural(L.stuck, 'stuck run')}, {plural(L.opens.how_to ?? 0, 'how-to question')}</small></div>
+            <div className="kpi"><span className="kpil">Helped <span className="livetag">Live</span></span><b className="num">{helpedBy.big}</b><small>{!answered ? <>No answers to &ldquo;Did this help?&rdquo; yet</> : helpedBy.of ? <>{helpedBy.of} who answered &ldquo;Did this help?&rdquo;</> : <>Said Yes to &ldquo;Did this help?&rdquo;</>}</small></div>
+            <div className="kpi"><span className="kpil">Got the run through <span className="livetag">Live</span></span><b className="num">{through.big}</b><small>Stuck runs accepted after Lantern opened{through.of ? ` (${through.of})` : ''}</small></div>
             <div className="kpi"><span className="kpil">Acted on <span className="livetag">Live</span></span><b className="num">{L.actions}</b><small>Queries drafted, rules added, questions asked</small></div>
           </div>
           <section className="panel" aria-label="Why Lantern opened"><h2>Why Lantern opened</h2><p className="sub">This demo, by trigger</p>

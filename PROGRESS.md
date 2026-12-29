@@ -193,6 +193,7 @@
 - Production URL: https://tend-eta-six.vercel.app (confirmed 26 Dec: ok, database neon, 3 personas, 6 workflows, 49 tasks). After each merge, open `<production URL>/api/health` and check `database` is `neon` and `ok` is true.
 
 ## Needs Manish
+- Sample team numbers disagree between Alex's Home and Adoption (autopilot run 5 left them alone because the deck or demo script may quote them). Home's "Operations this week" says 31 of 41 people used Tend, lessons "of 41 using Tend", 13 workflows on their own across 9 people, 2.1 days from a flag to a fix. Adoption's ladder says Operations has 24 eligible people (4 trusted to run), Active people is 41 of 63 across all three teams, and Flag to fix is 14 h. The spec's Alex onboarding says "41 of 63 people use Tend; 6 workflows run on their own" for Operations. Pick one set: either Operations is 63 people (then Adoption's ladder and the 41 of 63 headline are Operations only), or Adoption's 24 eligible is right (then Home becomes about 20 of 24, lessons of 20, workflows across 4 people). Flag to fix should read the same on both, or name its period.
 - To turn on tracing: create a free Arize AX account, then in Vercel (Settings > Environment Variables, Production) add `ARIZE_SPACE_ID` and `ARIZE_API_KEY` from Arize's Settings > API keys, and redeploy. `/api/health` then shows `tracing: arize`.
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
 - Tracing still returns 403 (refused credentials). Open `/api/trace-check` on production and share what it says (it shows masked hints, never the key). Usual causes: the Space ID copied from the wrong place (use the ID from Space Settings, not the space name), a key from another space, or an EU account (set `ARIZE_OTLP_ENDPOINT`).
@@ -320,3 +321,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - How-to matching: "stop it waiting for the EUR statement" gets the settings (no offer to add a rule), "where can I see the fixes" gets the fix history, and a question about a statement ("where is the Halden statement?") goes to the model instead of the "run work" answer.
 - Tests: 112 unit, 38 e2e (new story test for the held run).
 
+## 2026-12-30: Autopilot run 5 (Adoption)
+- Adoption's live figures follow the page's own rule (show the denominator, no percentage on a handful): one accepted run reads "1 of 1 runs accepted", not "100%"; from 5 it reads "80%" with "(4 of 5)". Same for "Was this right?", Lantern's Helped and Got the run through. Plurals fixed ("1 how-to question", "1 workflow run"); no answers yet says so instead of a dash and "(0 answers)".
+- A workflow Tend already did this period with no run kept yet (Weekly aged-breaks review) no longer says "No runs yet" beside "1 of 1 this week with Tend": the band says "Ran this week.", Recent runs and Lantern say so too (matching the Workflows list).
+- Tests: 116 unit, 38 e2e (story Monday checks the live tiles; the workflow page test checks the aged-breaks band).

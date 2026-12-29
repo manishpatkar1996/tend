@@ -184,6 +184,12 @@ test.describe('Workflow page', () => {
     await expect(page.getByRole('region', { name: 'Input rules' }).getByText('Every Fund A cash account is on a statement')).toBeVisible();
     await page.getByRole('tab', { name: 'Improve' }).click();
     await expect(page.getByRole('region', { name: 'History' })).toContainText('Match and explain cash breaks v1.3');
+    // A workflow Tend already did this week, with no run kept yet, says it ran (as the Workflows list does), not "No runs yet".
+    await page.goto('/workflows/notes');
+    await expect(page.getByRole('heading', { name: 'Weekly aged-breaks review', level: 1 })).toBeVisible();
+    await expect(page.locator('.hband').filter({ visible: true })).toContainText('Ran this week.');
+    await expect(page.locator('.hband').filter({ visible: true })).toContainText('1 of 1');
+    await expect(page.getByText('No runs yet').filter({ visible: true })).toHaveCount(0);
   });
 
   test('adds and deletes a preference', async ({ page }) => {

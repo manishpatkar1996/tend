@@ -124,3 +124,16 @@ export function progress(o: { persona: string; day: number; week: Week; workflow
   const percentile = minutes >= 40 ? 10 : minutes >= 30 ? 25 : minutes >= usual ? 40 : null;
   return { minutes, usual, inUse, workflows: o.workflows.length, fixes: o.fixes, percentile };
 }
+
+/**
+ * A rate for the Adoption page, following its own rule: show the denominator, and no percentage on a handful.
+ * Under 5 it reads "1 of 1"; from 5 it reads "80%" and `of` carries "4 of 5" for the label. Nothing to count: a dash.
+ */
+export function share(n: number, total: number): { big: string; of: string } {
+  if (!total) return { big: '\u2014', of: '' };
+  if (total < 5) return { big: `${n} of ${total}`, of: '' };
+  return { big: `${Math.round((n / total) * 100)}%`, of: `${n} of ${total}` };
+}
+
+/** "1 run", "2 runs". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

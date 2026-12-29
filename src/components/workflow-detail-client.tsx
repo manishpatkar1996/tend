@@ -8,7 +8,7 @@ const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed:
 
 export type RunRow = { id: number; title: string; when: string; auto: boolean; outcome: string; result: string; inputs: [number, number, string?] | null; steps: string[]; dur: string; why: string; cat: string | null; chatId: string | null };
 
-export function RecentRuns({ runs }: { runs: RunRow[] }) {
+export function RecentRuns({ runs, empty = 'No runs yet.' }: { runs: RunRow[]; empty?: string }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <section className="panel" aria-label="Recent runs"><h2>Recent runs</h2><p className="sub">Open one to see each step</p>
@@ -31,7 +31,7 @@ export function RecentRuns({ runs }: { runs: RunRow[] }) {
             )}
           </div>
         );
-      }) : <p className="desc">No runs yet.</p>}
+      }) : <p className="desc">{empty}</p>}
     </section>
   );
 }
