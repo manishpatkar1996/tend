@@ -16,7 +16,7 @@ export type ReplaySummary = { total: number; pass: number; pinnedFail: number; r
 /** Add a rule to a SKILL.md body: under "## Rules", and bump the version line. */
 export function withRule(body: string, rule: string, version: number) {
   const line = `- ${rule.replace(/^[-\s]+/, '').trim()}`;
-  let out = /\n## Rules\n/.test(body) ? body.replace(/\n## Rules\n((?:- .*\n?)*)/, (m, rules: string) => `\n## Rules\n${rules.replace(/\n?$/, '\n')}${line}\n`) : `${body.trimEnd()}\n\n## Rules\n${line}\n`;
+  let out = /\n## Rules\n/.test(body) ? body.replace(/\n## Rules\n((?:- .*\n?)*)/, (_m, rules: string) => `\n## Rules\n${rules.replace(/\n?$/, '\n')}${line}\n`) : `${body.trimEnd()}\n\n## Rules\n${line}\n`;
   out = out.replace(/version: 1\.\d+/, `version: 1.${version}`);
   return out;
 }

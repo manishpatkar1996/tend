@@ -340,3 +340,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Adoption chart cells are read by screen readers (`role="img"`); the message box and Add work show keyboard focus; Home's landmarks are named apart; the new-chat page's headings are in order; the Quality table's last column has a name.
 - `tests/e2e/m9-a11y.spec.ts` now covers every Adoption tab as Alex, the workflow Runs tab, a landmark/heading/table check, and keyboard focus on the composer and Add work.
 - Tested: typecheck, lint, 116 unit, 43 e2e.
+
+## 2026-12-30: Autopilot run 9 (code health)
+- Removed dead code: the v1 "This week with AI" Home panel (`src/components/impact.tsx`, `impact()`, peer numbers and `barHeight` in `src/lib/stats.ts`, their unit tests), the unused `replyAction` server action (the chat streams through `/api/chat/[id]/reply`; an exported server action is a callable endpoint even when nothing calls it), and 78 stylesheet classes no screen uses any more (about 200 rules, mostly v1 workflow cards, onboarding and suggestion styles). No visible change: an e2e run that watched every page for those classes found none.
+- `tsconfig.json` turns on `noUnusedLocals` and `noUnusedParameters`; a new unit test fails when `tend.css` has a class the app never uses.
+- Tested: typecheck, lint, 112 unit, 43 e2e.
