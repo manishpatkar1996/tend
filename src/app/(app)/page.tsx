@@ -44,7 +44,7 @@ const ORDER = ['ready', 'needs', 'waiting'];
 
 async function HomeView() {
   const s = await getSession();
-  const [tasks, wf, sk, props, week, wfs, composer] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), composerData(s.db, s.personaId, s.toolkit)]);
+  const [tasks, wf, sk, props, week, wfs, composer] = await Promise.all([tasksFor(s.db, s.personaId, s.day, s.autoRun, { inProgress: true }), workflowNames(s.db), skillNames(s.db), openProposals(s.db, s.personaId, s.day), weekFor(s.db, s.personaId), workflowsWithSteps(s.db, 'sarah'), composerData(s.db, s.personaId, s.toolkit)]);
   const sarah = s.personaId === 'sarah';
   const alex = s.personaId === 'alex';
   // Asked once Sarah has reviewed a few matches (from Wednesday), until she answers.
@@ -60,7 +60,7 @@ async function HomeView() {
   // Core AI's pick for this person's team (set on Adoption by Alex).
   const pickId = alex ? '' : s.picks[s.persona.team] ?? '';
   const [pick] = pickId ? await s.db.select({ id: skillsTable.id, name: skillsTable.name, description: skillsTable.description }).from(skillsTable).where(eqOp(skillsTable.id, pickId)) : [];
-  const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs') ?? null : null;
+  const pickTask = pick ? tasks.find((x) => x.skillId === pick.id && x.grp === 'needs' && !x.progress) ?? null : null;
 
   // Adoption numbers, the next lesson and the work cloud (Sarah and Mike; Alex's team view comes later).
   const allProps = alex ? [] : await s.db.select({ kind: proposalsTable.kind, status: proposalsTable.status, result: proposalsTable.result }).from(proposalsTable).where(eqOp(proposalsTable.personaId, s.personaId));
@@ -75,7 +75,7 @@ async function HomeView() {
   const signals = { day: s.day, ranToday: week.statementRuns > 0, asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
   const lesson = alex ? null : nextLesson(signals);
   const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
-  const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null);
+  const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id && !x.progress), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null);
   const spotted = props.filter((p) => p.kind === 'new_workflow' && p.status === 'open');
   const cloud: CloudItem[] = alex ? [] : [
     ...wfs.map((w) => {
@@ -102,8 +102,8 @@ async function HomeView() {
           id: it.id, grp: it.grp, type: it.type, title: it.title, meta: it.meta, sourceApp: it.sourceApp, sourceWhere: it.sourceWhere, result: it.result,
           workflowId: it.workflowId, workflowName: it.workflowId ? wf[it.workflowId] ?? null : null,
           skillName: it.skillId ? `${sk[it.skillId]}${it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}` : null,
-          noSkill: !it.skillId && it.workflowId === 'lic', coach: it.coach, action: it.action,
-          href: it.go && GO[it.go] ? GO[it.go] : null, primary: it === first, later: it.later,
+          noSkill: !it.skillId && it.workflowId === 'lic', coach: it.progress?.note ?? it.coach, action: it.progress ? 'Continue' : it.action,
+          href: it.progress ? `/chat/${it.progress.chatId}` : it.go && GO[it.go] ? GO[it.go] : null, primary: it === first, later: it.later, started: !!it.progress,
           steps: wfs.find((w) => w.id === it.workflowId)?.steps.map((x) => x.name) ?? [],
         }))} />
       )}

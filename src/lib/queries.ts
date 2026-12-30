@@ -1,23 +1,55 @@
-import { and, eq, desc, lte, gte, asc, ne, getTableColumns } from 'drizzle-orm';
+import { and, eq, desc, lte, gte, asc, ne, inArray, getTableColumns } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import type { Week } from './stats';
 import { DAYS } from './session';
 
-export async function tasksFor(db: Db, personaId: string, day: number, autoRun: boolean) {
+/** A run started from Home that still needs the person: where to pick it up and what it's waiting for. */
+export type TaskProgress = { chatId: string; note: string };
+
+/** Today's items for a person. Opened items leave the list, except (with `inProgress`) a run that still needs them, which stays with a way back to its chat. */
+export async function tasksFor(db: Db, personaId: string, day: number, autoRun: boolean, opts: { inProgress?: boolean } = {}) {
   const [nda] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
   const v = nda?.liveVersion ?? 3;
   const marks = await db.select().from(t.startedTasks).where(eq(t.startedTasks.personaId, personaId));
-  const hidden = new Set(marks.filter((m) => m.state !== 'later').map((m) => m.taskId));
+  const started = marks.filter((m) => m.state === 'started').map((m) => m.taskId);
+  const progress = opts.inProgress ? await unfinishedRuns(db, personaId, started) : new Map<string, TaskProgress>();
+  const hidden = new Set(marks.filter((m) => m.state !== 'later' && !progress.has(m.taskId)).map((m) => m.taskId));
   const later = new Set(marks.filter((m) => m.state === 'later').map((m) => m.taskId));
   const rows = await db.select().from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day))).orderBy(t.tasks.position);
-  return rows.map((r) => ({ ...r, later: later.has(r.id) })).filter((r) => {
+  return rows.map((r) => ({ ...r, later: later.has(r.id), progress: progress.get(r.id) ?? null })).filter((r) => {
     if (hidden.has(r.id)) return false;
     if (r.cond === 'auto_run') return autoRun;
     if (r.cond === 'not_auto_run') return !autoRun;
     if (r.cond === 'skill_v5') return v >= 5;
     return true;
   });
+}
+
+/** What an unfinished run is waiting for, in the words Today shows under the item. */
+export function progressNote(status: string, state: unknown): string {
+  const w = (state as { waitingFor?: { kind?: string; step?: string } } | null)?.waitingFor;
+  if (status === 'waiting' && w?.kind === 'review') return 'Matched. Waiting for your review.';
+  if (status === 'waiting' && w?.kind === 'ok') return `Reviewed. Next: ${(w.step ?? 'the next step').toLowerCase()}.`;
+  if (status === 'needs_input') return 'Started. Tend needs an answer from you to carry on.';
+  return 'Started. Open the chat to see where it is.';
+}
+
+/** The latest run for each started task, when it hasn't finished, with the chat it lives in. */
+export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[]) {
+  const out = new Map<string, TaskProgress>();
+  if (!taskIds.length) return out;
+  const runRows = await db.select({ id: t.runs.id, taskId: t.runs.taskId, status: t.runs.status, state: t.runs.state }).from(t.runs).where(and(eq(t.runs.personaId, personaId), inArray(t.runs.taskId, taskIds))).orderBy(desc(t.runs.id));
+  const chatRows = await db.select({ id: t.chats.id, runId: t.chats.runId }).from(t.chats).where(eq(t.chats.personaId, personaId));
+  const seen = new Set<string>();
+  for (const r of runRows) {
+    if (!r.taskId || seen.has(r.taskId)) continue;
+    seen.add(r.taskId);
+    if (r.status === 'done' || r.status === 'failed') continue;
+    const chat = chatRows.find((c) => c.runId === r.id);
+    if (chat) out.set(r.taskId, { chatId: chat.id, note: progressNote(r.status, r.state) });
+  }
+  return out;
 }
 
 export async function workflowNames(db: Db) {

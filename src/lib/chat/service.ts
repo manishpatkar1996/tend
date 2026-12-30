@@ -10,6 +10,7 @@ import { CANNED, LICENSE_BODY } from '@/lib/skills/fixtures';
 import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
 import { memory, safely } from '@/lib/ai/memory';
 import { wfPath, skillPath } from '@/lib/slugs';
+import { unfinishedRuns } from '@/lib/queries';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -155,6 +156,9 @@ export async function openTask(db: Db, personaId: string, day: number, taskId: s
     if (c) return c.id;
   }
   if (!task.documentId && !task.skillId) return null;
+  // Opened before and not finished (a second click, or the lesson's button): go back to that chat rather than start a second run.
+  const open = (await unfinishedRuns(db, personaId, [taskId])).get(taskId);
+  if (open) return open.chatId;
   await db.insert(t.startedTasks).values({ taskId, personaId }).onConflictDoUpdate({ target: [t.startedTasks.taskId, t.startedTasks.personaId], set: { state: 'started' } });
   if (task.documentId) {
     const d = await doc(db, task.documentId);
