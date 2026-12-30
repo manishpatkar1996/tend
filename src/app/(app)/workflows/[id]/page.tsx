@@ -47,7 +47,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     const sm = r.summary as RunSummary;
     return { id: r.id, title: r.title, when, auto: r.auto, outcome: r.outcome ?? 'good', result: sm.result ?? 'Finished', inputs: sm.inputs ?? null, steps: sm.steps ?? [], dur: sm.dur ?? '', why: sm.why ?? '', cat: sm.cat ?? null, chatId: null };
   });
-  const counts = { good: 0, fixed: 0, issue: 0 } as Record<string, number>;
+  const counts = { good: 0, fixed: 0, issue: 0, wait: 0 } as Record<string, number>;
   runs.forEach((r) => { counts[r.outcome] = (counts[r.outcome] ?? 0) + 1; });
   // Coverage can show Tend already did this period's work before any run is kept here (the Workflows list says "Ran this week"): don't also say "No runs yet".
   const period = w.perWeek ? 'this week' : 'this month';
@@ -60,7 +60,9 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed settlement instructions go to Treasury to verify (from v1.5)'] : []);
   const coupa = !!s.access.coupa;
   const stepSkills = steps.map((x) => x.skillId).filter((x): x is string => !!x && !!skills[x]);
-  const history = stepSkills.length ? await s.db.select().from(skillVersions).where(inArray(skillVersions.skillId, stepSkills)).orderBy(desc(skillVersions.createdAt)) : [];
+  // Seeded versions share one insert time, so order by the skill's place in the flow, then newest version first.
+  const history = (stepSkills.length ? await s.db.select().from(skillVersions).where(inArray(skillVersions.skillId, stepSkills)).orderBy(desc(skillVersions.createdAt)) : [])
+    .sort((a, b) => stepSkills.indexOf(a.skillId) - stepSkills.indexOf(b.skillId) || b.version - a.version);
   // The autonomy path: review everything at the end, then only exceptions, then on its own.
   const stop = w.id === 'nda' && s.autoRun ? 2 : 0;
   const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
@@ -84,7 +86,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
   } : waits.length ? {
     head: waits.length > 1 ? `${waits.length} runs are waiting for you` : 'A run is waiting for you', dot: true,
-    happened: `${named(waits[0])}: ${waits[0].result}.${waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : ''}`,
+    happened: `${named(waits[0])}. ${waits[0].result}.${waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : ''}`,
     todo: [...(waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []), ...fixTodo],
     why: suggestedRule ?? 'Every run stops for your review at the end, and earlier when an input is missing or a rule holds it. Nothing goes out until you accept it.',
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
@@ -125,6 +127,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             <div className="hbstat"><b>{counts.good}</b><span>ran well</span></div>
             <div className="hbstat"><b>{counts.fixed}</b><span>needed a fix</span></div>
             <div className={'hbstat' + (counts.issue ? ' badtxt' : '')}><b>{counts.issue}</b><span>open problem{counts.issue === 1 ? '' : 's'}</span></div>
+            {counts.wait > 0 && <Link className="hbstat hbwait" href={waits.length === 1 && waits[0].chatId ? `/chat/${waits[0].chatId}` : wfPath(w.id, '?tab=runs')}><b>{counts.wait}</b><span>{counts.wait === 1 ? 'needs you' : 'need you'}</span></Link>}
           </>
         ) : <span className="desc">{ranBefore ? `Ran ${period}.` : 'No runs yet.'}</span>}
         <div className="hbstat"><b className="withring"><Ring done={c[0]} total={c[1]} size={22} />{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
@@ -189,7 +192,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             { key: 'overview', label: 'Overview', node: (
               <>
                 <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
-                  <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <span className="desc">{openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</span>}</div>
+                  <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <Link className="linkbtn" href={wfPath(w.id, '?tab=improve')}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link>}</div>
                   {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs. <Link className="linkbtn" href={wfPath(w.id, '?tab=improve')}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link></p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
                 </section>
                 <RecentRuns runs={runs.slice(0, 3)} empty={emptyRuns} />
@@ -206,7 +209,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                 <PrefsPanel workflowId={w.id} own={d.prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, when: p.whenLabel }))} skillPrefs={d.facts.map((f) => ({ id: f.id, text: f.text, source: f.source, skill: skills[f.skillId!]?.name ?? f.skillId!, learned: f.status === 'learned', conflict: f.conflict }))} />
                 <section className="panel" aria-label="History">
                   <h2>History</h2><p className="sub">Every version of the skills in this workflow</p>
-                  {history.map((v) => <div className="lrow" key={v.id}><span className="t"><b>{skills[v.skillId]?.name} {vs(v.version)}</b><br /><small>{v.change}. {v.source}{v.whenLabel ? `, ${v.whenLabel}` : ''}</small></span><span className={'pill' + (v.status === 'live' ? ' on' : '')}>{v.status === 'live' ? 'Live' : v.status === 'superseded' ? 'Earlier' : v.status}</span></div>)}
+                  {history.map((v) => <div className="lrow" key={v.id}><span className="t"><b>{skills[v.skillId]?.name} {vs(v.version)}</b><br /><small>{v.change.replace(/\.$/, '')}. {v.source}{v.whenLabel ? `, ${v.whenLabel}` : ''}</small></span><span className={'pill' + (v.status === 'live' ? ' on' : '')}>{v.status === 'live' ? 'Live' : v.status === 'superseded' ? 'Earlier' : v.status}</span></div>)}
                 </section>
               </>
             ) },
