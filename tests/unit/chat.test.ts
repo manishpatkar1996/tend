@@ -32,6 +32,14 @@ describe('chat', () => {
     const inputs = (await last(id, 'inputs')).payload as { rows: [string, string, boolean, string][] };
     expect(inputs.rows[1]).toEqual(['Cash ledger', 'Ledger record', false, 'The fund ledger isn\u2019t connected, so I\u2019ll ask you']);
     expect(await db.select().from(schema.startedTasks).where(eq(schema.startedTasks.taskId, 'in-lark'))).toHaveLength(1);
+    // Half done, it stays on Home's Today with what it waits for and a way back; other lists still drop it.
+    const { tasksFor } = await import('@/lib/queries');
+    const onHome = async () => (await tasksFor(db, 'sarah', 0, false, { inProgress: true })).find((r) => r.id === 'in-lark')?.progress ?? null;
+    expect(await onHome()).toEqual({ chatId: id, note: 'Started. Tend needs an answer from you to carry on.' });
+    expect((await tasksFor(db, 'sarah', 0, false)).some((r) => r.id === 'in-lark')).toBe(false);
+    // Opening it again goes back to the same chat, not a second run.
+    expect(await chat.openTask(db, 'sarah', 0, 'in-lark')).toBe(id);
+    expect(await db.select().from(schema.chats).where(eq(schema.chats.documentId, 'larkspur'))).toHaveLength(1);
 
     await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
     const rv = await last(id, 'review');
@@ -39,6 +47,7 @@ describe('chat', () => {
     expect(p.findings).toHaveLength(12);
     expect(p.findings.filter((f) => f.status === 'amber')).toHaveLength(2);
     expect(p.findings.filter((f) => f.status === 'red')).toHaveLength(1);
+    expect((await onHome())?.note).toBe('Matched. Waiting for your review.');
     const facts = await db.select().from(schema.twinFacts).where(eq(schema.twinFacts.personaId, 'sarah'));
     expect(facts.some((f) => f.text === 'Morning statements are for Fund A')).toBe(true);
 
@@ -46,6 +55,7 @@ describe('chat', () => {
     const wrap = (await last(id, 'wrap')).payload as { items: chat.WrapItem[]; next: string };
     expect(wrap.items).toEqual([expect.objectContaining({ k: 'keeper' })]);
     expect(wrap.next).toBe('Draft a custodian query');
+    expect((await onHome())?.note).toBe('Reviewed. Next: draft custodian queries.');
     expect((await db.select().from(schema.keepers).where(eq(schema.keepers.runId, p.runId)))).toHaveLength(1);
 
     await chat.emailVendor(db, 'sarah', id);
@@ -53,6 +63,8 @@ describe('chat', () => {
     expect(draft.body).toMatch(/^Hi Ravi/);
     const [run] = await db.select().from(schema.runs).where(eq(schema.runs.id, p.runId));
     expect(run.status).toBe('done');
+    expect(await onHome()).toBeNull();
+    expect((await tasksFor(db, 'sarah', 0, false, { inProgress: true })).some((r) => r.id === 'in-lark')).toBe(false);
   });
 
   it('Halden: an edit becomes a skill gap, the missing EUR statement is context, a flag goes to tonight', async () => {

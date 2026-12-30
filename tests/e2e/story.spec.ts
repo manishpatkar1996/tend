@@ -436,7 +436,7 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await reset(page);
 });
 
-test('Next lesson keeps a way forward after its task is opened: back to the chat for that statement', async ({ page }) => {
+test('A statement opened and left half done stays on Today with Continue; Next lesson goes back to its chat', async ({ page }) => {
   await signIn(page);
   await reset(page);
   const night = page.getByRole('dialog', { name: 'Next day' });
@@ -453,8 +453,18 @@ test('Next lesson keeps a way forward after its task is opened: back to the chat
   const chatUrl = page.url();
   await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
   await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeVisible();
-  // The task is no longer on Home, so the lesson goes back to its chat instead of losing its button.
+  // Today keeps the half-done statement, says what it waits for, and Continue goes back to the same chat.
+  const row = page.locator('[data-task="in-corv"]').filter({ visible: true });
+  await expect(row.locator('.state')).toHaveText('Started');
+  await expect(row).toContainText('Tend needs an answer from you to carry on.');
+  await expect(row.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', new URL(chatUrl).pathname);
+  await expect(page.locator('.sub').filter({ visible: true })).toContainText('3 things today');
+  // The lesson goes back to its chat too, rather than starting a second run.
   await expect(lesson).toContainText('Correct a result and say why');
   await lesson.getByRole('link', { name: 'Open the Halden chat' }).click();
   await expect(page).toHaveURL(chatUrl);
+  await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+  await row.getByRole('link', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(chatUrl);
+  await expect(page.locator('.side .recent', { hasText: 'Halden' })).toHaveCount(1);
 });

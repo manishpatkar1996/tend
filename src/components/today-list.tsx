@@ -26,6 +26,8 @@ export type TodayRow = {
   primary: boolean;
   steps: string[];
   later: boolean;
+  /** Opened from Home and not finished: the row says what it's waiting for and goes back to its chat. */
+  started: boolean;
 };
 
 const TYPE_ICON: Record<string, string> = { nda: 'file', markup: 'file', license: 'file', followup: 'send', message: 'chat', compliance: 'shield', insight: 'chart', ready: 'check' };
@@ -134,7 +136,7 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
     <div key={r.id} className={'qrow' + (r.grp === 'waiting' || r.later ? ' muted' : '') + (i === sel ? ' sel' : '') + (running === r.id ? ' running' : '')} data-task={r.id} data-state={r.grp} aria-busy={running === r.id || undefined}>
       <span className="qi"><Icon name={TYPE_ICON[r.type] || 'file'} /></span>
       <div className="qbody">
-        <div className="qsrc"><span className={'state ' + (STATE[r.grp]?.[1] ?? '')}>{r.later ? 'Later' : STATE[r.grp]?.[0] ?? r.grp}</span><SrcTag app={r.sourceApp} where={r.sourceWhere} /><span className="desc">{r.meta}</span></div>
+        <div className="qsrc"><span className={'state ' + (STATE[r.grp]?.[1] ?? '')}>{r.started ? 'Started' : r.later ? 'Later' : STATE[r.grp]?.[0] ?? r.grp}</span><SrcTag app={r.sourceApp} where={r.sourceWhere} /><span className="desc">{r.meta}</span></div>
         <button className="qt qopen" onClick={() => { setSel(i); setOpen(r.id); }} onFocus={() => setSel(i)} aria-haspopup="dialog">{r.title}{r.result && <span className="pill" style={{ marginLeft: 4 }}>{r.result}</span>}</button>
         {(r.workflowName || r.skillName) && (
           <div className="qx">
@@ -165,7 +167,7 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
         <div className="sheetwrap" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
           <aside className="sheet" role="dialog" aria-modal="true" aria-label={sheet.title}>
             <div className="sheethead">
-              <span className={'state ' + (STATE[sheet.grp]?.[1] ?? '')}>{sheet.later ? 'Later' : STATE[sheet.grp]?.[0]}</span>
+              <span className={'state ' + (STATE[sheet.grp]?.[1] ?? '')}>{sheet.started ? 'Started' : sheet.later ? 'Later' : STATE[sheet.grp]?.[0]}</span>
               <button className="iconbtn" aria-label="Close" onClick={() => setOpen(null)} autoFocus><Icon name="x" /></button>
             </div>
             <h2>{sheet.title}</h2>
@@ -180,12 +182,12 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
             ) : sheet.skillName ? (
               <div className="sheetsec"><span className="kicker">What Tend will do</span><p>Run {sheet.skillName} on this item.</p></div>
             ) : null}
-            {sheet.coach && <div className="sheetsec"><span className="kicker">Tip</span><p>{sheet.coach}</p></div>}
+            {sheet.coach && <div className="sheetsec"><span className="kicker">{sheet.started ? 'Where it is' : 'Tip'}</span><p>{sheet.coach}</p></div>}
             <div className="sheetact">
               <Action r={{ ...sheet, primary: true }} />
-              {canSetAside && !sheet.later && <button className="btn" disabled={pending} onClick={() => aside(sheet, 'later')}>Later today</button>}
+              {canSetAside && !sheet.started && !sheet.later && <button className="btn" disabled={pending} onClick={() => aside(sheet, 'later')}>Later today</button>}
               {canSetAside && sheet.later && <button className="btn" disabled={pending} onClick={() => aside(sheet, null)}>Back to today</button>}
-              {canSetAside && <button className="btn ghost" disabled={pending} onClick={() => aside(sheet, 'not_mine')}>Not mine</button>}
+              {canSetAside && !sheet.started && <button className="btn ghost" disabled={pending} onClick={() => aside(sheet, 'not_mine')}>Not mine</button>}
             </div>
             <p className="desc" style={{ fontSize: 12.5, marginTop: 10 }}>Tend reads and drafts. It never sends, approves or pays.</p>
           </aside>
