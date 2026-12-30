@@ -57,6 +57,18 @@ describe('adoption engine', () => {
     expect(lessonButton(nextLesson({ ...base, day: 2 }).action, () => false, (d) => (d === 'corvane' ? 'c2' : null))).toEqual({ label: 'Open the Halden chat', href: '/chat/c2' });
     expect(lessonButton(null, onHome, none)).toBeNull();
   });
+  it('"Correct a result" keeps a button all week, even if she never opened Halden', () => {
+    const none = () => null;
+    const later = (day: number) => nextLesson({ ...base, day });
+    // Thursday with Tend matching on its own: the Halden match waiting for review.
+    const thu = later(3);
+    expect(thu.n).toBe(4);
+    expect(lessonButton(thu.action, (id) => id === 'rd-sab' || id === 'rd-kes', none)).toEqual({ label: 'Review the Halden match', taskId: 'rd-sab' });
+    // Wednesday by hand: the Northbridge statement on Home, before Tuesday's Halden chat (its review may be accepted).
+    expect(lessonButton(later(2).action, (id) => id === 'in-kes', (d) => (d === 'corvane' ? 'c2' : null))).toEqual({ label: 'Open the Northbridge statement', taskId: 'in-kes' });
+    // Thursday with nothing to review and no Halden chat: a new chat to run a statement in.
+    expect(lessonButton(thu.action, () => false, none)).toEqual({ label: 'Try it on a statement', href: '/chat' });
+  });
   it('counts lessons from the data and names a level', () => {
     const all = { ...base, day: 3, asked: true, usedAt: true, ranToday: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };
     expect(doneLessons(all).size).toBe(8);
