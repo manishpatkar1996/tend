@@ -370,6 +370,10 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   // The split matched with Tend counts toward its workflow, by the month (it comes a few times a month, not weekly).
   await page.goto('/workflows/lic');
   await expect(page.locator('.hbstat', { hasText: 'with Tend' }).filter({ visible: true })).toContainText(/1 of 2\s*this month with Tend/);
+  // With the skill forked, Lantern no longer says the step has none.
+  await page.locator('.wfdhead .lanbtn').filter({ visible: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Lantern' })).toContainText('Nothing is stuck');
+  await expect(page.getByRole('complementary', { name: 'Lantern' })).not.toContainText('no skill yet');
   await page.goto('/workflows');
   const licRow = page.locator('[data-workflow="lic"]').filter({ visible: true });
   await expect(licRow).toContainText('A few times a month');
