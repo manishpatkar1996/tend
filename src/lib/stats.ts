@@ -103,3 +103,24 @@ export function liveRuns(rows: { id: number; status: string; state: { waitingFor
 
 /** "1 run", "2 runs". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What Lantern's opens add up to on Adoption: stuck runs and how-to questions, then any opened by hand, so the parts sum to the total. */
+export function lanternOpensLine(opens: Record<string, number>) {
+  const stuck = (opens.missing_input ?? 0) + (opens.stopped_input ?? 0);
+  const parts = [plural(stuck, 'stuck run'), plural(opens.how_to ?? 0, 'how-to question')];
+  if (opens.asked) parts.push(`${opens.asked} opened by hand`);
+  return parts.join(', ');
+}
+
+/** What people did from Lantern, by kind, as counted ("1 skill forked, 1 match run"). Both draft actions are queries. */
+const LANTERN_ACTION: [string[], string, string][] = [
+  [['query', 'draft'], 'query drafted', 'queries drafted'],
+  [['rule'], 'rule added', 'rules added'],
+  [['fork'], 'skill forked', 'skills forked'],
+  [['match'], 'match run', 'matches run'],
+  [['ask'], 'question asked', 'questions asked'],
+];
+export function lanternActionsLine(actions: Record<string, number>) {
+  const parts = LANTERN_ACTION.map(([keys, one, many]) => [keys.reduce((n, k) => n + (actions[k] ?? 0), 0), one, many] as const).filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many));
+  return parts.length ? parts.join(', ') : 'None yet. Drafts, rules, forks and questions from Lantern count here';
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { skillStatus, coverage, health, share, plural, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -61,6 +61,19 @@ describe('share (Adoption rates)', () => {
     expect(plural(1, 'how-to question')).toBe('1 how-to question');
     expect(plural(0, 'answer')).toBe('0 answers');
     expect(plural(2, 'stuck run')).toBe('2 stuck runs');
+  });
+});
+
+describe('Lantern on Adoption', () => {
+  it('lists opens so the parts add up to the total', () => {
+    expect(lanternOpensLine({})).toBe('0 stuck runs, 0 how-to questions');
+    expect(lanternOpensLine({ asked: 2, how_to: 1, missing_input: 1 })).toBe('1 stuck run, 1 how-to question, 2 opened by hand');
+    expect(lanternOpensLine({ missing_input: 1, stopped_input: 1 })).toBe('2 stuck runs, 0 how-to questions');
+  });
+  it('names the actions people took, forks and matches included', () => {
+    expect(lanternActionsLine({})).toMatch(/^None yet\./);
+    expect(lanternActionsLine({ fork: 1, match: 1 })).toBe('1 skill forked, 1 match run');
+    expect(lanternActionsLine({ query: 1, draft: 1, rule: 1, ask: 3 })).toBe('2 queries drafted, 1 rule added, 3 questions asked');
   });
 });
 
