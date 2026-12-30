@@ -39,11 +39,12 @@ test('Adoption has no serious accessibility problems', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
   await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
   const found: string[] = [];
-  for (const [path, theme] of [['/adoption', 'dark'], ['/adoption?tab=funnel', 'dark'], ['/adoption?tab=quality', 'dark'], ['/adoption?tab=people', 'dark'], ['/adoption?tab=lantern', 'dark'], ['/adoption', 'light']] as const) {
+  for (const [path, theme] of [['/adoption', 'dark'], ['/adoption?tab=funnel', 'dark'], ['/adoption?tab=quality', 'dark'], ['/adoption?tab=people', 'dark'], ['/adoption?tab=lantern', 'dark'], ['/adoption', 'light'], ['/adoption?tab=funnel', 'light'], ['/adoption?tab=quality', 'light'], ['/adoption?tab=people', 'light'], ['/adoption?tab=lantern', 'light']] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Adoption', exact: true })).toBeVisible();
     if (theme === 'light') await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-    await page.waitForTimeout(800);
+    // Wait for the cells to finish fading in: axe can't check contrast mid-animation, and skipped the light theme's 58%.
+    await page.waitForTimeout(1600);
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) found.push(`${theme} ${path} ${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
   }
@@ -333,4 +334,30 @@ test('keyboard focus stays near a chat button that disappears or disables when p
   await page.locator('.fbbar').getByRole('button', { name: 'Yes' }).click();
   await expect(page.locator('.fbbar').getByRole('button', { name: 'Yes' })).toHaveCount(0);
   await expect(page.locator('#composer-input').filter({ visible: true })).not.toBeFocused();
+});
+
+// A line's menu opened near the bottom of the chat comes fully into view, above the message box.
+test('a status menu opened on the last line is scrolled into view', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toBeVisible();
+  // Scroll so the first line sits at the bottom edge, then open its menu from the keyboard.
+  const area = page.locator('.scrollarea').filter({ visible: true }).first();
+  const st = page.locator('.review .rrow .st').first();
+  await st.evaluate((el) => { const a = el.closest('.scrollarea')!; a.scrollTop += el.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom - 4; });
+  await st.evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Change to' });
+  await expect(menu.locator('[aria-checked="true"]')).toBeFocused();
+  const box = (await area.boundingBox())!;
+  const mb = (await menu.boundingBox())!;
+  expect(mb.y + mb.height).toBeLessThanOrEqual(box.y + box.height + 1);
 });
