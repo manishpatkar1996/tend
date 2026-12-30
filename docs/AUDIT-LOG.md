@@ -208,3 +208,14 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
   - Tests: unit for the next-step buttons, the draft from Lantern (once, even pressed twice) and the open Lantern after Accept; e2e as Mike (Go to the review focuses a line, Lantern follows Accept, its draft button writes the draft); the story checks the button after Accept. `docs/LANTERN-AUDIT.md` scenarios 18 and 19.
 - Learned: a Lantern payload is a snapshot; besides reopening (run 14), anything that moves the run on (Accept, the draft) must refresh an open one. `refreshRunLantern` in `service.ts` does it for the run-state Lantern; a stuck Lantern keeps its own wording.
 - Next: round 5 of `docs/ROADMAP.md` (Sarah on a phone).
+
+### Run 22, 30 Dec 2026, 19:13 IST (round 5)
+- Focus: G (phone), as Sarah on Home and Access and as Mike in a Northbridge chat with Lantern open, at 390 px with touch.
+- Fixed (PR in this branch):
+  - Friction: on a phone the chat header took four rows (title, workflow, stages, then Lantern alone), about 140 px of a 844 px screen above the review. The workflow and Lantern now share a row: about 108 px. Hurts Sarah on a phone (less of the review on screen).
+  - Friction: Home's "Your work" opened on the map, whose labels can't be read at 390 px, and said "Point at a bubble", which a touch screen can't do. Below 560 px it opens on Lanes (a view picked by hand stays), and on a touch screen the map says "Tap a bubble to open its workflow", which is what a tap does. Read with `useSyncExternalStore` so the first render matches the server's. Hurts Sarah on a phone.
+  - Polish: tab rows that scroll sideways cut a label mid-word with nothing saying there's more (Access hid "Activity" entirely). They fade at the right edge until scrolled to the end (a scroll-driven animation; browsers without it look as before).
+  - Tests: a touch-phone test in `m6-mobile` (Lanes first, Map says Tap, the fade there and gone at the end, the chat header's rows and height).
+- Checked: round 4's Lantern by hand on a phone shows "Go to the review" first and reads well.
+- Learned: `getByRole('region', { name: 'Your work' })` matches two regions on Home; use `section.cloud`. Choosing a view from the screen width in `useState`'s initializer would mismatch the server's HTML; `useSyncExternalStore` with a server value of false doesn't.
+- Next: round 6 of `docs/ROADMAP.md` (Alex on a phone: Adoption's heatmaps).

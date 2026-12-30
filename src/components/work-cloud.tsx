@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { tabKeys } from './tab-keys';
 
@@ -158,13 +158,26 @@ function WeekView({ items, day }: { items: CloudItem[]; day: number }) {
   );
 }
 
+/** A media query as state: false on the server and in the first render, then the browser's answer (no hydration mismatch). */
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (on) => { const m = window.matchMedia(query); m.addEventListener('change', on); return () => m.removeEventListener('change', on); },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 /** Your work as a cloud: size is effort, segments are steps, the pulse is how often, fill is the share Tend did, outline is skill status. */
 export function WorkCloud({ items, day = 0 }: { items: CloudItem[]; day?: number }) {
   const [on, setOn] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
   // Keyboard focus wins over the pointer, so a bubble drifting under a resting mouse doesn't change the card.
   const [focus, setFocus] = useState<string | null>(null);
-  const [view, setView] = useState<View>('map');
+  // On a phone the map's labels are too small to read, so it opens on Lanes; a view picked by hand stays.
+  const narrow = useMedia('(max-width: 560px)');
+  const touch = useMedia('(hover: none)');
+  const [picked, setView] = useState<View | null>(null);
+  const view: View = picked ?? (narrow ? 'lanes' : 'map');
   useEffect(() => { const h = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(h); }, []);
   const shown = focus ?? hover;
   const h = items.find((x) => x.id === shown);
@@ -186,7 +199,7 @@ export function WorkCloud({ items, day = 0 }: { items: CloudItem[]; day?: number
           {h ? (
             <><b>{h.name}</b><span>{h.cadenceLabel}. {Math.round(h.share * 100)}% done with Tend. {h.skillName ? `Skill: ${h.skillName}.` : 'No skill yet.'}</span><span className="ins">{h.insight}</span></>
           ) : (
-            <span className="desc">Point at a bubble to see what it is. Size: hours a month. Dots: new work arriving. Fill: share Tend did. Lines: work that shares inputs. Dashed: no skill yet. T: a teammate&rsquo;s skill you could reuse.</span>
+            <span className="desc">{touch ? 'Tap a bubble to open its workflow.' : 'Point at a bubble to see what it is.'} Size: hours a month. Dots: new work arriving. Fill: share Tend did. Lines: work that shares inputs. Dashed: no skill yet. T: a teammate&rsquo;s skill you could reuse.</span>
           )}
         </div>
       )}
