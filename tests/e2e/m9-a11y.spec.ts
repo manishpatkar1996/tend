@@ -246,3 +246,46 @@ test('the review menus, tab rows and the + menu work by keyboard', async ({ page
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(flag).toBeFocused();
 });
+
+// Sarah reviews by keyboard: J and K between lines, E and F open a line's menus, A accepts and focus moves to the next step.
+test('keyboard review: J, K, E, F and A in the review', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // As Mike, so Sarah's story is untouched.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toBeVisible();
+  await expect(page.locator('.review .keys')).toContainText('J K to move between lines');
+  const st = page.locator('.review .rrow .st');
+  // With nothing focused, J starts on the first line; J and K move.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('j');
+  await expect(st.nth(0)).toBeFocused();
+  await page.keyboard.press('j');
+  await page.keyboard.press('j');
+  await expect(st.nth(2)).toBeFocused();
+  await page.keyboard.press('k');
+  await expect(st.nth(1)).toBeFocused();
+  // E opens the line's status menu; Escape closes it back to the status. F opens the flag menu.
+  await page.keyboard.press('e');
+  await expect(page.getByRole('menu', { name: 'Change to' }).locator('[aria-checked="true"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(st.nth(1)).toBeFocused();
+  await page.keyboard.press('f');
+  await expect(page.getByRole('menu', { name: 'Not right because' }).getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  // A accepts, and focus moves to the next step instead of falling to the page.
+  await page.keyboard.press('a');
+  await expect(page.locator('.review .pill', { hasText: 'Accepted' })).toBeVisible();
+  await expect(page.locator('.wrapcard').getByRole('button', { name: 'Draft a custodian query' })).toBeFocused();
+  await expect(page.locator('.review .keys')).toHaveCount(0);
+});
