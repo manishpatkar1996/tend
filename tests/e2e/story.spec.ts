@@ -63,7 +63,8 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await page.locator('#composer-input').filter({ visible: true }).fill('can you summarise where this is?');
   await page.keyboard.press('Enter');
   await expect(page.locator('.a', { hasText: '9 lines matched, 2 explained, 1 open. You accepted the review.' })).toBeVisible();
-  // A "how do I" question opens Lantern with where that lives in Tend.
+  // A "how do I" question opens Lantern with where that lives in Tend. Wait for the answer above to finish: a message sent while Tend is still answering stays in the box.
+  await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
   await page.locator('#composer-input').filter({ visible: true }).fill('How do I add a rule so it waits for statements?');
   await page.keyboard.press('Enter');
   const how = page.getByRole('complementary', { name: 'Lantern' });
@@ -240,6 +241,8 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(haldenRun.getByRole('link', { name: 'Open the chat' })).toHaveAttribute('href', /\/chat\/c/);
   await expect(runsPanel.locator('.runitem', { hasText: 'Northbridge Custody statement' })).toContainText('Reviewed: ');
   await expect(runsPanel.locator('.runitem', { hasText: 'Northbridge Custody statement' })).not.toContainText('Waiting for your review');
+  // The health band counts the run still waiting for her (Monday's draft), and takes her to it.
+  await expect(page.locator('.hband').filter({ visible: true }).getByRole('link', { name: '1 needs you' })).toHaveAttribute('href', /\/chat\/c/);
   // The fix from her correction is drafted overnight: Home says so instead of pointing at a fix that isn't there yet.
   await page.getByRole('link', { name: 'Home' }).click();
   const lessonCard = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
@@ -264,6 +267,10 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   const step = page.locator('.ritem', { hasText: 'Add a step: Treasury verifies changed settlement instructions' });
   await step.getByRole('button', { name: 'Accept' }).click();
   await expect(page.locator('.fname', { hasText: 'Treasury verifies changed settlement instructions' })).toContainText('New in v1.5');
+  // History lists each skill's versions newest first, in the order the skills run.
+  const history = page.getByRole('region', { name: 'History' }).filter({ visible: true });
+  await expect(history.locator('.lrow b')).toHaveText(['Match and explain cash breaks v1.5', 'Match and explain cash breaks v1.4', 'Match and explain cash breaks v1.3', 'Match and explain cash breaks v1.2', 'Match and explain cash breaks v1.1', 'Draft a custodian query v1.2', 'Draft a custodian query v1.1']);
+  await expect(history).not.toContainText('..');
   // The twin's Activity tab shows the week's real runs and nights.
   await page.goto('/access');
   await page.getByRole('tab', { name: 'Activity' }).click();
