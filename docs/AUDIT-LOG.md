@@ -6,6 +6,9 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 
 - Up to 29 Dec 2026 (built with Manish, PRs #1 to #44): M0 to M15 done; readable addresses; two-person switcher; run steps and Chase on Today; streamed chat with Stop and Ask again; harness caching and compaction (`docs/HARNESS.md`); Lantern audit and fixes (`docs/LANTERN-AUDIT.md`); Adoption rebuilt with live numbers and a measurement note; onboarding redesign; motion across the app.
 - Tests at hand-over: 100 unit, 36 e2e (accessibility checks included).
+- Runs 1 to 8 (30 Dec, PRs #46 to #53), one focus each: Home's progress stays true across days and Today's count matches the header (A); chat follow-ups skip questions already asked and each cited line links on its own (B); the workflow page reads live runs through `summariseRun` (C); Lantern stops offering the rule that's holding the run (D); live rates show counts on a handful with `share()` (E); onboarding's Skip keeps setup on Home (F); workflow tabs readable on a phone and links switch tabs (G); Adoption's charts read by screen readers, focus rings on the message box and Add work (H).
+- Audit tricks that worked in those runs: a Monday to Thursday walk in one temporary spec with a 2600 px tall viewport (full-page shots don't work, the page scrolls inside `.scrollarea`); axe with `best-practice` at every impact; a keyboard walk reading `getComputedStyle(document.activeElement)` (it can't see rings drawn by a parent or an SVG stroke); walking a phone page at several scroll positions; a temporary vitest printing `howTo()` or run states for a list of inputs.
+- From run 18, Manish asked for back-to-back rounds from `docs/ROADMAP.md`.
 
 ## Recurring issues
 
@@ -36,142 +39,28 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Lantern payloads are saved once and reopened later. Anything in them that describes the run (`happened` for `run_state`) goes stale as the run moves on; re-read the run on reopening. The Lantern button picks the open Lantern, else the latest, so reopening an older one must keep the button's open state right (`LanternButton` in `chat-client.tsx`).
 - Live rates divide by what has been decided, not everything started: a run waiting for review or held by a rule is neither accepted nor turned down (`liveRuns` in `src/lib/stats.ts`). Check any new live rate with work left half done.
 - Hard-coded Monday ids (`'in-lark'`, `day === 0`) look right in the Monday walk and break on later days: setup's "Try this morning's statement" went to Home on Tuesday to Thursday. Anything that means "today's statement" reads today's tasks (`statementToTry` in `src/lib/queries.ts`), and reuses an open chat. Grep for `day === 0` and literal task ids when auditing a later day.
+- Keyboard focus: `disabled={pending}` on the button just pressed drops focus to the page. For a toggle or anything pressed again, keep it enabled (`aria-busy`) and ignore presses while pending. A panel opened on request (Lantern) takes focus; Close or Escape from inside gives it back to its button; a panel that opens by itself leaves focus alone. A modal (`aria-modal`) keeps Tab inside and gives focus back to what opened it.
+- The first request after a fresh server seeds PGlite and takes seconds; right after signing in, the login page can still be mounted. Wait for the new page's heading before an axe scan, or it reports the old page.
 
 ## Ideas
 
-Each names its user problem. Pick from here on a feature run (focus J).
+Each names its user problem. The ones being built next are ordered in `docs/ROADMAP.md`; pick from here when the roadmap is done, or on a feature run (focus J).
 
-- Sarah: a "since yesterday" line on Home: breaks that cleared overnight, queries that got replies.
-- Sarah: keyboard-only review (J/K between findings, A to accept, E to change status).
 - Sarah: show the cut-off (10:00) on Today with time left, and sort what's due first.
 - Alex: a weekly digest view of where people got stuck (from Lantern and feedback causes), team totals only.
 - Adoption: definitions versioned on the page (a small "definition changed" marker on charts).
 - Lantern: cluster unanswered how-to questions into candidate topics (rules in mock mode).
-- Harness: a tool eval in mock mode: a set of questions and the tool each should call, run in unit tests.
 - Sarah: a run waiting for her (review or a draft's OK) could show in the workflow page's Needs attention with Open the chat. Today Needs attention lists only runs that needed a fix, including last week's that are already learned (v1.2), which need nothing from her. Lantern on that page now points at runs waiting for her (run 4); the Needs attention panel still needs Manish's call on whether it means "needs you now".
 - Sarah: on Thursday with no correction all week, Next lesson is "Correct a result and say why" with no button (no Halden chat to go back to). Point it at a Thursday statement she can correct, if the story has one.
 - Sarah: when the 07:30 rule holds a run, a "Match without the EUR lines this once" action in Lantern (the runner has no override yet; the run sits held until she runs it again).
 - Adoption: onboarding's "Try this morning's statement" is a secondary button on the last screen; the spec puts the try before "It gets better", with "That's your first saved answer" after Accept. Worth a measured look (time to first result) if Manish wants the try earlier.
-- Sarah: onboarding step 4 cards say "45 min, 9 min each time, from your last 30 days" from fixed numbers; tie them to the workflow's `timeBefore` / `timeWith` so the onboarding and the workflow page agree.
-- Alex: on a phone, Adoption's heatmaps (Coverage by workflow, Who keeps using it) overlap their date and week labels and clip the last column. Rotate or thin the labels below about 500 px.
-- Sarah: on a phone, Home's "Your work" map is too small to read and says "Point at a bubble", which a touch screen can't do. Open on Lanes below about 500 px, or say "Tap".
 - Sarah: the Adoption-style tooltips (`data-tip`) on the workflow page and Home's work map read only on hover or focus; a screen reader gets the label but a phone gets nothing. Tap to show, if a phone audit finds it matters.
 - Sarah: a half-done run on Today could show how long it has been waiting against the 10:00 cut-off ("Waiting for your review since 07:14"), once the cut-off idea is built.
-- CI and local demos: in mock mode, five suggested questions get the generic "I can explain the checks" answer ("What do I do after sending the query?", "Which workflow fits this?", "What does this statement show?", "What can Tend do for cash breaks?", "What did my last runs find?"). Production is live, so only CI and local demos see it; give `mockReply` an answer for each (the doc's lines and the runs would need passing in).
 - Sarah: queue a message typed while Tend answers and send it when the answer is done, instead of asking her to press Enter again, if a live check shows people type ahead often.
-- Chat: after a run with 0 open lines, the suggested questions still offer "Why is anything marked open?" (seen on Halden). Suggestions could skip questions the review already answers with nothing.
 - Alex: after Sarah forks the corporate action skill (Wednesday), Thursday's seeded task still says "Corporate action breaks: 6 asks, no skill" with Fork a skill. Swap it for "feature it" once the skill exists (as "Where people get stuck" now does), if Manish agrees the seed text can follow the story.
-- Lantern: opened by hand on a run that's waiting for her, it could offer the next step itself ("Draft a custodian query", "Open the review") instead of only Ask and See the workflow.
-- Sarah: on a phone the chat header takes about 200 px (title, workflow chip, stages, then Lantern on its own row), leaving about 530 px for the review. Put the Lantern button on the stages row, or let the header scroll away.
 - Sarah: on a phone, the new-chat page's "Pick up today's work" cards put the action in two places (Match positions under the tags, Look it up on the right); Create a workflow's paste box is about 220 px wide in a 340 px card.
 
 ## Entries
-
-### Run 0, 29 Dec 2026, 23:10 IST (set-up, by hand)
-- Focus: none (the loop was set up).
-- State: all checks green on `main`; production deployed.
-- Open, needs Manish: approval actions (consent framework), Arize credentials, `ANTHROPIC_API_KEY` as a GitHub secret for the live eval.
-- Not tried yet: streaming and prompt caching against the live model (only mock).
-- Next focus: A (Home and Today), then follow the rotation.
-
-### Run 1, 30 Dec 2026, 05:40 IST
-- Focus: A (Home and Today), Sarah Monday to Thursday and Alex, desktop and phone, dark.
-- Fixed (PR #46):
-  - Bug: on Thursday "fixes you taught Tend" fell back to 0 and Next lesson went back to "Accept your first improvement" (2 of 8), though Sarah accepted v1.5 on Wednesday. The night archives accepted suggestions and Home only counted `accepted`. Now `acceptedFixes` also counts archived ones whose result says Applied. Hurts Sarah (progress goes backwards) and adoption (the learning loop looks undone).
-  - Bug: on Tuesday, right after her correction, Next lesson said "Your correction became a fix ... re-tested" with a See the fix button, but the fix only exists after the night. Now it says the fix is drafted overnight and shows tomorrow, with no button; the fixes tile says "Your correction becomes a fix overnight", then "A fix from your correction is ready".
-  - Polish: "Above your usual 24 min" at exactly 24 min now reads "Same as your usual".
-  - Polish: the header said "3 things today" while Today said "5 items". Today now reads "3 for you, 2 waiting on others".
-  - Polish: the waiting $1M break showed "Fund ledger, fund ledger"; the source tag drops a place that repeats the app name.
-- Not a problem: "Northbridge positions, follow-up 1/2" on Tuesday and Wednesday is seed story data (the position file carried over), and the Northbridge statement on Wednesday is the next day's statement.
-- Deferred: Thursday's Next lesson has no button (added to Ideas). Alex's Home looked right (team totals only).
-- Learned: a full Monday to Thursday walk in one temporary spec (about 40 s) with a 2600 px tall viewport catches day-to-day regressions that single-day page tests miss; full-page screenshots don't work because the page scrolls inside `.scrollarea`. The full e2e takes about 3 minutes, so run it with a 10 minute timeout.
-- Next focus: B (Chat and harness).
-
-### Run 2, 30 Dec 2026, 01:17 IST
-- Focus: B (Chat and harness), as Sarah in a new chat and in the Monday Northbridge chat, then as Mike; desktop dark, phone light.
-- Fixed (PR in this branch):
-  - Friction: after Sarah asked "Why is anything marked open?", the follow-ups under the answer offered the same question again. Suggestions now leave out anything already asked in the chat and fall back to "Summarise where this stands". Hurts Sarah (looks like Tend isn't listening) and adoption.
-  - Polish: "lines 4 and 7" in a reply was one link that opened line 4 only. Each number is now its own link (the live model cites lines this way).
-  - Mock: the suggested questions ("What still needs my decision?", "Why is anything marked open?", "Who should I query about it?") got the generic "I can explain the checks" answer. Mock now answers them from the review, citing lines, so CI and local runs show a real answer and the e2e can follow a suggestion.
-  - Tests: unit for `suggestionsFor`, the line links (`renderToStaticMarkup`) and the mock answers; e2e in `m10-chat` as Mike (ask, open line 8 from the answer, follow a suggestion, check it isn't offered again).
-- Deferred: Enter right after a reply finishes was swallowed once in a quick script (added to Ideas; check it by hand next time, it may be the script typing faster than a person).
-- Not a problem: in mock, "remember that I prefer short answers" echoes "I'll remember that I prefer short answers" and "forget that" deleted an unrelated local memory. Both are the local stand-in and mock model; production uses Mem0 and Sonnet. Production is `LLM_MODE=live` (PROGRESS, health check), so mock replies only matter for CI and local demos.
-- Learned: reply text fades in, so screenshots taken right after `.a.live` disappears can look empty; wait about 1.5 s. Page tests that chat as Mike save local memories from every question of 12+ characters; keep their words away from the ones `m7-tools` searches ("Northbridge", "statement", "sends") so its mock "forget" still deletes the right memory. Get the time with `TZ=Asia/Kolkata date` (run 1's time looks off).
-- Next focus: C (Workflow page).
-
-### Run 3, 30 Dec 2026, 03:05 IST
-- Focus: C (Workflow page), as Sarah Monday to Thursday on Daily cash breaks (every tab), and Monday on the other five workflows; desktop dark, phone light.
-- Fixed (PR in this branch):
-  - Bug: every run made in the demo read "Waiting for your review" and "Ran well", even after Sarah accepted it, and Tuesday's Halden run (a line changed, a flag) still said "Ran well"; the counts said 2 needed a fix all week. Live runs had no saved summary and the page guessed from `status` alone. Now `summariseRun` reads the run's state: what was found, where the lines ended up, what she changed or flagged (quoted, with the line), whether a draft waits for her OK, inputs found or missing. Runs she corrected show as "Needed a fix" with "Your correction" in Needs attention; runs waiting for her show "Needs you" with a hollow marker and aren't counted as ran well. Each live run links to its chat (Open the chat). Hurts Sarah (the history she checks is wrong) and adoption (her corrections look ignored).
-  - Polish: Steps, Time and What happened rows hide when empty in an opened run.
-  - Tests: `tests/unit/run-summary.test.ts` (6); the story's Tuesday checks the Runs tab (Halden needed a fix, the flag, Open the chat, Northbridge reviewed).
-- Deferred (next run's candidates, all polish):
-  - Weekly aged-breaks review says "No runs yet" next to "1 of 1 this week with Tend"; Daily cash breaks says "6 of 10 this week" on Monday morning before anything ran. Coverage comes from the week stats, not runs. Check against Home's numbers (focus E).
-  - Live runs are titled "Northbridge Custody statement"; the history says "Northbridge statement, Friday". Harmless, but the list reads as two kinds of thing.
-- Not a problem: the Halden re-run on Wednesday still "Needs you" on Thursday; Sarah never reviewed it in the walk, so that's true.
-- Learned: 49 page loads in one temporary spec took 6.7 minutes and hit the timeout (the first loads after a fresh build are slow); about 10 loads took 18 s. Keep audit specs short and aimed. Screens that look right on a fresh reset can be wrong one click later: always audit after doing the story's actions, not only after Reset.
-- Next focus: D (Lantern).
-
-### Run 4, 30 Dec 2026, 04:35 IST
-- Focus: D (Lantern), as Sarah on Monday: Halden with the EUR statement missing, every Lantern action, a second Halden run after the 07:30 rule, Lantern on four workflow pages, and how-to questions; desktop dark, phone light.
-- Fixed (PR in this branch):
-  - Bug: after Sarah added the 07:30 rule from Lantern, the next Halden run was held by it and Lantern offered "Add a rule: wait until 07:30", the very rule holding it, with a why arguing for it. Now it says Tend is waiting as the rule asks, offers the EUR query, "Change or turn off the rule" and Ask; the why explains the wait. Ask names the rule. The run reads "Held by your input rule until the EUR statement arrives" on the workflow page. Hurts Sarah (Lantern contradicts itself at the moment she's stuck) and adoption.
-  - Friction: Lantern on the workflow page said "Something needs you here" for last Thursday's run, already learned in v1.2, and ignored the two runs waiting for her. Now: open problem first, then "2 runs are waiting for you" with Open the chat, else "Nothing is stuck" with the last fix. Hurts Sarah.
-  - Polish: how-to matching. "How do I stop it waiting for the EUR statement?" got "how to run work"; "Where can I see the fixes?" fell to the model; "Where is the Halden statement?" got "how to run work". Now rules (settings only, no add-rule offer), fix history, and the model.
-  - Polish: "ran 1 times" reads "ran once"; "Add a rule" switches an existing rule back on if it's off.
-  - Tests: unit for the held run's Lantern and Ask, the how-to topics, and the held run summary; a new story test at the end (reset, Halden, rule, Halden again, workflow page Lantern).
-- Deferred: on a phone in light theme, the workflow page's Lantern panel opens with its top edge under the top bar (focus G). A "match without the EUR lines this once" action (added to Ideas: needs a runner override).
-- Not a problem: "Checking the inputs" on the held run says the EUR statement is optional and it'll carry on, then the rule holds it. Both are true in order (the input is optional; the rule makes the run wait), and the reply below says so.
-- Learned: in audit specs, `locator.innerText()` on an element that may not exist waits until the test timeout, even inside `.catch()`. Pass `{ timeout: 1000 }`. A temporary unit test that prints `howTo()` for a list of questions (via `process.stderr.write`, since vitest hides `console.log` from passing tests) checks topic matching in under a second.
-- Next focus: E (Adoption): numbers that contradict each other, including the deferred "No runs yet" next to "1 of 1 this week with Tend" from run 3.
-
-### Run 5, 30 Dec 2026, 05:06 IST
-- Focus: E (Adoption), as Alex on Monday (Home and every Adoption tab) on a fresh reset, then after Sarah accepted Northbridge and asked a how-to question; desktop dark; then the carried-over workflow page contradiction from run 3.
-- Fixed (PR in this branch):
-  - Polish: the live tiles broke the page's own rule ("Show the denominator ... no percentage for fewer than 5"): one accepted run read "100% accepted (1)", one Lantern answer would read "100%". Now `share()` gives "1 of 1" under 5 and "80% (4 of 5)" from 5, for runs accepted, "Was this right?", Helped and Got the run through. Hurts Alex (a 100% from one run is the small-numbers trap the page warns about) and adoption (the measurement story loses credibility in the demo).
-  - Polish: "0 for stuck runs, 1 how-to questions" now "0 stuck runs, 1 how-to question"; "1 workflow runs", "1 chat answers"; "— said Yes ... (0 answers)" reads "No answers to "Was this right?" yet".
-  - Friction: Weekly aged-breaks review said "No runs yet" beside "1 of 1 this week with Tend", and Lantern said it "hasn't run yet", while the Workflows list said "Ran this week" (run 3's deferral). The band now says "Ran this week.", Recent runs says its runs show from the next one, Lantern says it ran with no open problems. Hurts Sarah (two screens disagree about whether her workflow ran).
-  - Tests: unit for `share` and `plural`; story Monday checks "1 of 1 runs accepted" and "1 how-to question"; the workflow page test checks the aged-breaks band.
-- Deferred to Manish (PROGRESS "Needs Manish"): Alex's Home and Adoption disagree on made-up team numbers: Operations has 41 people using Tend on Home but 24 eligible on Adoption's ladder; 13 workflows on their own across 9 people versus 4 trusted to run; 2.1 days from a flag to a fix versus 14 h. The spec says "41 of 63" for Operations. Which set is canonical is a demo decision.
-- Not a problem: Daily cash breaks "6 of 10 this week" on Monday morning before any run. The week figures are seeded sample data (Home's progress and the story read the same base); changing it would change the demo. Alex's Home "Where people get stuck" (14 late statements) versus Adoption's live Lantern tab (0) on a fresh reset: Home is labelled team sample data, the tab is labelled Live.
-- Learned: `getByRole('heading', { name: 'Adoption' })` also matches "The adoption ladder"; use `exact: true`. `.kpi` filtered by "Opened" also matches "Stuck runs accepted after Lantern opened". Each `npx playwright test` invocation starts its own server with a fresh in-memory PGlite, so a screenshot spec run separately starts from Monday's seed, not from what the last test did.
-- Next focus: F (Onboarding and first use).
-
-### Run 6, 30 Dec 2026, 06:20 IST
-- Focus: F (Onboarding and first use), as Sarah from Monday's Home card through every step, Skip, back through the progress bar, and Try this morning's statement; desktop dark, phone light.
-- Fixed (PR in this branch):
-  - Bug: Skip for now marked Sarah as set up, so Home's "Set up Tend for your work" card vanished and nothing else links to setup. The spec says skip at any point and pick it up later from Home. Skip is now a link to Home that changes nothing, offered on every step before the last. Hurts adoption (a person who skips the first time never sees their work laid out).
-  - Friction: on a phone each step opened where the last one was scrolled to (the next button sits below three cards), so "Tend can do part of it" and "It gets better" opened mid-page with the heading and progress off screen. Each step now starts at the top. Hurts adoption (first two minutes).
-  - Polish: Corporate action breaks sat in "Now and then" saying "~1 a week"; it now shows "1 last month, 2 so far this month". The loop example said "Tuesday: Tend called ..." on Monday's setup; it now reads "For example, Tend calls ...". Step 4's button said "Set up my workflows" but only moved to the next screen; it says "See how it gets better". On a phone the current step's label clipped mid-word ("5It gets bett"); the progress shows numbers only there, since the heading names the step.
-  - Tests: story checks the Now and then tile and the renamed button; a new phone test checks each step opens at its heading and that Skip leaves setup on Home.
-- Not a problem: "6 kinds of work" while the spec says 8: the spec counts the two spotted kinds, which show on the Workflows page as suggestions, not on the reveal. "Try this morning's statement" opens the Northbridge chat on Monday as the story expects. Mike and Alex are seeded as set up, so only Sarah sees onboarding; Alex's one-screen onboarding from the spec isn't built (a product call, not a bug).
-- Learned: the phone menu hides Reset, so an audit spec on a phone can't click it (the click waits for the whole timeout); reset on desktop first or skip it. Renaming a button breaks the audit spec too: run it once more after the change before reading the new screenshots.
-- Next focus: G (Phone and light theme), including run 4's deferred Lantern panel opening under the top bar on the workflow page.
-
-### Run 7, 30 Dec 2026, 07:06 IST
-- Focus: G (phone and light theme), as Sarah on Monday (Home, menu, Workflows, the Daily cash breaks page on each tab, skill page, Access, onboarding, Northbridge from Home, Halden from + with Lantern) and as Alex (Home, every Adoption tab), at 390 px in light theme; then the fix in dark and on desktop.
-- Fixed (PR in this branch):
-  - Bug: on a phone (any window under 980 px) the workflow page's steps panel stayed stuck to the top, so Overview, Runs, Improve and Settings scrolled underneath it and couldn't be read. `.wfdmain` was sticky with no breakpoint; it's now static in one column. Hurts Sarah (on a phone she can't see her runs, rules or suggestions).
-  - Bug: links to another tab on the same workflow page (Lantern's "See the runs" and "Inputs and rules for this workflow", Needs attention's "Review 2 suggestions") changed the address but left the page on Overview, on desktop too. The tabs now follow `?tab=`, and a tab picked by hand goes into the address, so it stays on reload. Hurts Sarah (Lantern's next step does nothing) and adoption.
-  - Friction: on a phone, links to a tab (Lantern's "Change or turn off the rule", the Open Settings lesson) opened the page at the top, about 2,400 px above the tabs. When a link names a tab and the tabs are below the fold, the page now jumps to them. Hurts Sarah.
-  - Tests: `m1-pages` follows "See the runs" from Lantern twice (once after picking Overview by hand), picks Settings and reloads; a new phone test opens `?tab=settings`, checks the rules are in view and nothing covers them; the story follows "Change or turn off the rule" to the rule's switch.
-- Deferred (polish, added to Ideas): Adoption's heatmaps on a phone (labels overlap, last column clipped); Home's "Your work" map unreadable on a phone and asks to "Point at a bubble"; the + menu touching the right edge; tab rows that scroll sideways cut a label mid-word ("L", "Suggest") with no hint that there's more.
-- Not a problem: run 4's "workflow Lantern opens under the top bar" didn't happen at the top of the page in light theme; it likely came from the stuck steps panel. Check again on a scrolled page next time. Access has the same `useState(initial tab)` pattern, but it's only reached from other pages, so it always mounts fresh.
-- Learned: walking a phone page at several scroll positions (760 px apart) found a bug no test or earlier run saw: the same panel at the top of every shot. Light theme had no contrast or colour issues on the pages walked. The first phone shot after the fix looked layered too; that was the same sticky panel, not a paint glitch. Check the cause before blaming the screenshot.
-- Next focus: H (copy and accessibility).
-
-
-### Run 8, 30 Dec 2026, 08:05 IST
-- Focus: H (copy and accessibility). Axe at every impact (WCAG 2.1 A/AA and best practice) on 11 pages as Sarah and 6 as Alex, dark and light, Lantern open; a keyboard walk (Tab through each page, flag any stop with no visible ring) on 16 pages and a chat with a review; a grep for exclamation marks and title case in UI strings.
-- Fixed (PR in this branch):
-  - Bug (serious axe): Alex's Adoption charts (ladder segments, coverage and return heatmaps, 44 and 35 cells) were focusable with an `aria-label` on a plain `<i>`/`<span>`, which screen readers ignore, so tabbing through the charts read nothing. Each cell now has `role="img"`. Hurts Alex. Adoption wasn't in the a11y test, which is why it slipped through.
-  - Bug (focus visible): the message box, Sarah's main way to ask Tend anything on Home and in every chat, showed no focus at all (`outline:none` on the textarea, nothing on the box). The box's border turns violet while the textarea has focus. Hurts Sarah and adoption (the "ask" entry point is invisible to keyboard users).
-  - Bug (focus visible): Add work on Home had no focus ring; `.cloud a{outline:none}` (meant for the map's bubbles, which draw their own) caught it too. Now scoped to the SVG's links.
-  - Polish: Home had two unnamed complementary landmarks (sidebar and the right rail); they're named "Sidebar" and "Lessons and suggestions". The new-chat page jumped from h1 to h3; its section headings are h2. Adoption's Quality table had an empty last header; it's named Status for screen readers.
-  - Tests: `m9-a11y` now covers the workflow Runs tab, every Adoption tab (dark and light, as Alex), a rule check for landmarks, heading order and table headers on Home, chat and Quality, and a keyboard test that the composer and Add work show focus.
-- Not a problem: the Workflows list rows' name links have no outline of their own; the row draws it (`.wfrow:has(.wfr-name:focus-visible)`). The map's bubbles show focus by thickening their violet edge. No exclamation marks or title-case buttons in UI strings. Light theme had no contrast violations on the pages checked.
-- Learned: axe with `best-practice` and all impacts finds landmark and heading issues the serious-only CI check skips; a temporary spec writing violations to a file covers 17 pages in under a minute. A keyboard walk that reads `getComputedStyle(document.activeElement)` for outline or box-shadow finds missing rings fast, but it can't see rings drawn by a parent (`:has`) or by SVG strokes; screenshot those before calling them bugs.
-- Next focus: I (code health).
 
 ### Run 9, 30 Dec 2026, 09:05 IST
 - Focus: I (code health). Typecheck and lint were clean and unit tests fast (each file about 2 s; the 41 s total is PGlite set-up across 13 files in parallel). Looked for unused exports, unimported files, uncalled server actions, unused locals (`tsc --noUnusedLocals`) and stylesheet classes no source string mentions.
@@ -276,3 +165,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Deferred (Ideas): the chat header's height on a phone; the new-chat cards' two action placements and Create a workflow's narrow paste box.
 - Learned: measuring `getBoundingClientRect()` of every open menu and panel against the viewport found the off-screen menu and the hidden Lantern in one pass, faster than reading shots. Playwright's default viewport is 1280 x 720, exactly the width where the chat Lantern turns into a fixed panel, so every desktop e2e test saw the fixed panel and none the in-chat one. The log is near 300 lines: the next run should fold runs 1 to 8 into the Summary.
 - Next focus: H (Copy and accessibility). Include keyboard focus after the Lantern button scrolls to the panel.
+
+### Run 18, 30 Dec 2026, 18:05 IST (round 1)
+- Focus: H (copy and accessibility), as Sarah on Monday (Home and the Today sheet, the Northbridge chat through review with Lantern by keyboard, the workflow page's tabs and Lantern, five other pages) and as Mike (a stuck Halden chat): axe at every impact (WCAG 2.1 AA and best practice) and a keyboard walk logging where focus lands after each key.
+- Mid-run, Manish asked for back-to-back rounds from a roadmap: `docs/ROADMAP.md`. This is round 1. Runs 0 to 8 folded into the Summary.
+- Fixed (PR in this branch):
+  - Bug: the chat's Lantern button disabled itself while it worked, so pressing it from the keyboard dropped focus to the page. A Lantern opened from the button or `?` didn't take focus (its actions sit before the message box in the page, so Tab never reached them), Escape didn't close it, and Close left focus nowhere. The button now stays focusable (`aria-busy`), a Lantern she asks for takes focus, and Close or Escape gives focus back to the button. A Lantern that opens by itself on a stuck run leaves focus where it is. Same on the workflow page. Hurts Sarah (keyboard users lose their place exactly when they're stuck) and adoption.
+  - Bug: Today's side sheet is a modal dialog, but Tab walked out of it into Home behind it, and closing it left focus wherever it was. Tab now wraps inside the sheet, and closing gives focus back to the item's title. Hurts Sarah.
+  - Polish (moderate axe): the chat page had no main heading (its title was an h2) and Lantern's sections were h4 straight after the workflow page's h1. The chat title is now the h1, the review and document titles h2, Lantern's name h2 and its sections h3, styled as before. The sheet is a div (`role="dialog"` isn't allowed on `aside`).
+  - Tests: a keyboard test in `m9-a11y` (the sheet's wrap and return; the workflow Lantern in and back; the chat Lantern as Mike, not taking focus when it opens by itself, the button keeping focus, Escape and Close returning it; heading rules on the chat).
+- Deferred to round 2: the review's status and flag menus open from the keyboard but leave focus on the button, ignore arrow keys and don't close on Escape (the phone test closes the menu by clicking elsewhere); tab rows don't move with the arrow keys.
+- Not a problem: "page has no h1" on Home right after signing in. The first request seeds PGlite and takes seconds, and the login page was still mounted (see Recurring issues).
+- Learned: `disabled={pending}` is on most buttons in the app; it only hurts when focus is on the button pressed, so fix it where the button stays on screen (toggles, Lantern). An audit spec that logs `document.activeElement` after each key press shows focus bugs in one pass; a screenshot can't.
+- Next: round 2 of `docs/ROADMAP.md` (keyboard: review menus and tab rows).

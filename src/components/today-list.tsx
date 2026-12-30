@@ -112,6 +112,24 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
     setNote(state ? { id: r.id, state, text: state === 'later' ? `Moved “${r.title}” to Later today.` : `Marked “${r.title}” as not yours. Tend will send items like it elsewhere.` } : null);
   });
 
+  // A dialog gives focus back to what opened it: the item's title, if the item is still listed.
+  const opener = useRef<string | null>(null);
+  useEffect(() => {
+    if (open) { opener.current = open; return; }
+    const id = opener.current;
+    opener.current = null;
+    if (id) list.current?.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"] .qopen`)?.focus({ preventScroll: true });
+  }, [open]);
+  // Tab and Shift+Tab stay inside the open sheet (it's modal), wrapping from the last control to the first.
+  const trap = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Tab') return;
+    const els = [...e.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+    if (!els.length) return;
+    const [first, last] = [els[0], els[els.length - 1]];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -165,7 +183,7 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
       <p className="keys desc"><kbd>J</kbd> <kbd>K</kbd> to move, <kbd>Enter</kbd> to open</p>
       {sheet && (
         <div className="sheetwrap" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
-          <aside className="sheet" role="dialog" aria-modal="true" aria-label={sheet.title}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={sheet.title} onKeyDown={trap}>
             <div className="sheethead">
               <span className={'state ' + (STATE[sheet.grp]?.[1] ?? '')}>{sheet.started ? 'Started' : sheet.later ? 'Later' : STATE[sheet.grp]?.[0]}</span>
               <button className="iconbtn" aria-label="Close" onClick={() => setOpen(null)} autoFocus><Icon name="x" /></button>
@@ -190,7 +208,7 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
               {canSetAside && !sheet.started && <button className="btn ghost" disabled={pending} onClick={() => aside(sheet, 'not_mine')}>Not mine</button>}
             </div>
             <p className="desc" style={{ fontSize: 12.5, marginTop: 10 }}>Tend reads and drafts. It never sends, approves or pays.</p>
-          </aside>
+          </div>
         </div>
       )}
     </>

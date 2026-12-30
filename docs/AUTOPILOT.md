@@ -16,7 +16,7 @@ The spec is `docs/SPEC-V2.md`. The build rules are `CLAUDE.md`. They win over an
 
 ### 1. Set up (5 minutes)
 - Get the repo: `cd /home/claude/tend && git checkout main && git pull`, or clone `manishpatkar1996/tend` there if it's missing (use `gh repo clone`). Run `npm ci`.
-- Read: `CLAUDE.md`, `docs/AUDIT-LOG.md` (the summary and the last five entries), `BACKLOG.md`, the top of `PROGRESS.md` ("Needs Manish" too), and whichever of `docs/HARNESS.md`, `docs/LANTERN-AUDIT.md`, `docs/ADOPTION-MEASUREMENT.md` touch today's focus.
+- Read: `CLAUDE.md`, `docs/AUDIT-LOG.md` (the summary and the last five entries), `docs/ROADMAP.md` (the rounds Manish asked for), `BACKLOG.md`, the top of `PROGRESS.md` ("Needs Manish" too), and whichever of `docs/HARNESS.md`, `docs/LANTERN-AUDIT.md`, `docs/ADOPTION-MEASUREMENT.md` touch today's focus.
 - Work out this run's number: one more than the last entry in the log.
 
 ### 2. Clean up before anything new
@@ -37,7 +37,7 @@ Pick the focus: the one the last entry suggested, otherwise the next in this rot
 | G | Phone and light theme | 390 px wide and light theme on every main page |
 | H | Copy and accessibility | CLAUDE.md writing rules, axe, keyboard paths, focus states |
 | I | Code health | lint warnings, dead code, slow tests, test gaps for recent changes |
-| J | A feature | the best candidate from "Ideas" in the log or an unticked backlog item that is allowed below |
+| J | A feature | the top unticked round in `docs/ROADMAP.md`, else the best candidate from "Ideas" in the log or an unticked backlog item that is allowed below |
 
 How to audit:
 - `npm run build`, then take screenshots with a temporary `tests/e2e/zz-*.spec.ts` (delete it before committing), in dark and light, desktop and phone, as the personas the focus needs. Use `PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`. **Look at every screenshot.**

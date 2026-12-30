@@ -91,7 +91,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const d = doc ? props.docs[doc.id] : null;
   return (
     <>
-      <div className="chathead"><h2>{chat.title}</h2>
+      <div className="chathead"><h1>{chat.title}</h1>
         {wf ? (chat.title !== wf.name && <Link className="wfchip" href={wfPath(wf.id)}><Icon name="flow" /> {wf.name}</Link>) : s && <span className="skillchip"><Icon name="leaf" /> {s.name} {vs(s.version)}</span>}
         {stage >= 0 && <span className="stages" aria-label="Progress">{STAGES.map((t, i) => <span key={t} className={'stg' + (i < stage ? ' done' : i === stage ? ' on' : '')}>{t}</span>)}</span>}
         <LanternButton chatId={chat.id} msgs={msgs} />
@@ -107,7 +107,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
       {d && (
         <aside className="docpanel float" aria-label="Document">
           <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={() => setDoc(null)}><Icon name="x" /></button></div>
-          <div className="docbody"><h3>{d.title}</h3>
+          <div className="docbody"><h2>{d.title}</h2>
             {d.lines.map(([n, h, text]) => <div key={n} id={`cl-${n}`} className={'clause' + (doc?.line === n ? ' hl' : '')} ref={doc?.line === n ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}><b>{n}. {h}</b>{text}</div>)}
           </div>
         </aside>
@@ -229,7 +229,7 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const flagged = Object.keys(p.flags).length > 0;
   return (
     <div className="review" style={pending ? { opacity: 0.8 } : undefined}>
-      <div className="rhead"><h3>{doc?.who} {p.skillId === 'license' ? 'corporate action' : 'statement'}{p.rerun ? ', re-run' : ''}</h3>
+      <div className="rhead"><h2>{doc?.who} {p.skillId === 'license' ? 'corporate action' : 'statement'}{p.rerun ? ', re-run' : ''}</h2>
         <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Match and explain cash breaks'} {vs(p.version)}</span>
         <span className="count"><b>{counts.fine}</b> matched, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> explained, <b style={{ color: 'var(--red)' }}>{counts.red}</b> open{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
       {p.findings.map((f, i) => {
@@ -293,16 +293,18 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();
   if (p.dismissed) return <p className="note"><span className="lanmark sm" aria-hidden="true" /> Lantern {p.trigger === 'how_to' ? 'answered a how-to question' : p.trigger === 'asked' ? 'was opened' : 'looked at this run'}. Open it again from the Lantern button.</p>;
+  // Closing from inside the panel (Close or Escape) puts keyboard focus back on the Lantern button, not on the page.
+  const close = () => run(async () => { await act.lanternAction(ctx.chatId, m.id, 'close'); focusLanternButton(); });
   return (
-    <aside className="lantern" aria-label="Lantern" data-lan={m.id}>
-      <div className="lanh"><span className="lanmark" aria-hidden="true" /><b>Lantern</b><span className="desc">{p.head ?? 'This run got stuck'}</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'close'))}>Close</button></div>
-      <h4>What happened</h4><p>{p.happened}</p>
-      <h4>What to do</h4>
+    <aside className="lantern" aria-label="Lantern" data-lan={m.id} tabIndex={-1} onKeyDown={(e) => { if (e.key === 'Escape' && !pending) { e.stopPropagation(); close(); } }}>
+      <div className="lanh"><span className="lanmark" aria-hidden="true" /><h2>Lantern</h2><span className="desc">{p.head ?? 'This run got stuck'}</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={close}>Close</button></div>
+      <h3>What happened</h3><p>{p.happened}</p>
+      <h3>What to do</h3>
       <div className="lantodo">{p.todo.map((t) => t.href
         ? <Link key={t.label} className="btn sm" href={t.href}>{t.label}</Link>
         : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action!))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
-      <h4>Why</h4><p>{p.why}</p>
-      <h4>Learn more</h4><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
+      <h3>Why</h3><p>{p.why}</p>
+      <h3>Learn more</h3><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
       <div className="lanhelp">{p.helpful === undefined
         ? <><span className="desc">Did this help?</span><button className="btn ghost sm" disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'helpful'))}>Yes</button><button className="btn ghost sm" disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'not_helpful'))}>Not really</button></>
         : <span className="desc"><Icon name="check" /> {p.helpful ? 'Thanks. This helps Lantern know what works.' : 'Thanks. Ask in the message box and Tend will answer.'}</span>}</div>
@@ -324,6 +326,9 @@ function lanternOutOfView(id: number | string): HTMLElement | null {
 function showLantern(el: HTMLElement) {
   el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
+function focusLanternButton() {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.chathead .lanbtn')?.focus());
+}
 
 function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
   // The open Lantern if there is one (the button reopens an older one about the run after a how-to answer), else the latest.
@@ -336,6 +341,7 @@ function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
   // brings it into view instead of closing a panel she can't see, and a Lantern it opens is scrolled to.
   const reveal = useRef(false);
   const toggle = useCallback(() => {
+    if (pending) return;
     if (open && lan) {
       const el = lanternOutOfView(lan.id);
       if (el) return showLantern(el);
@@ -343,13 +349,18 @@ function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
     }
     reveal.current = true;
     run(() => act.openLanternAction(chatId));
-  }, [open, lan, chatId, run]);
+  }, [open, lan, chatId, run, pending]);
   useEffect(() => {
     if (!reveal.current || !open || !lan) return;
     reveal.current = false;
-    // After the chat's own scroll to the newest message, which runs after this effect.
+    // After the chat's own scroll to the newest message, which runs after this effect. Keyboard focus moves into
+    // the Lantern she asked for, so Tab reaches its actions next (a Lantern that opens on its own leaves focus alone).
     const id = lan.id;
-    requestAnimationFrame(() => { const el = lanternOutOfView(id); if (el) showLantern(el); });
+    requestAnimationFrame(() => {
+      const el = lanternOutOfView(id);
+      if (el) showLantern(el);
+      document.querySelector<HTMLElement>(`.lantern[data-lan="${id}"]`)?.focus({ preventScroll: true });
+    });
   }, [open, lan]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -361,7 +372,8 @@ function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle]);
   return (
-    <button className={'lanbtn' + (open ? ' on' : '')} aria-pressed={open} disabled={pending} onClick={toggle} title="Lantern: what happened and what to do (?)">
+    // Not disabled while it works: a disabled button drops keyboard focus to the page.
+    <button className={'lanbtn' + (open ? ' on' : '')} aria-pressed={open} aria-busy={pending || undefined} onClick={toggle} title="Lantern: what happened and what to do (?)">
       <span className="lanmark sm" aria-hidden="true" />Lantern{dot && <i className="landot" aria-label="Lantern has something for this run" />}
     </button>
   );
