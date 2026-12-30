@@ -283,6 +283,8 @@ test('keyboard review: J, K, E, F and A in the review', async ({ page }) => {
   await expect(page.getByRole('menu', { name: 'Not right because' }).getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
+  // Focus is back on the line's flag (in the next frame) before A, which only works with focus in the review.
+  await expect(page.locator('.review .rrow').nth(1).getByRole('button', { name: 'Not right' })).toBeFocused();
   // A accepts, and focus moves to the next step instead of falling to the page.
   await page.keyboard.press('a');
   await expect(page.locator('.review .pill', { hasText: 'Accepted' })).toBeVisible();
