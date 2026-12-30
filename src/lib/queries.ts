@@ -78,8 +78,10 @@ export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[
       continue;
     }
     const kinds = await db.select({ kind: t.chatMessages.kind }).from(t.chatMessages).where(eq(t.chatMessages.chatId, chat.id));
-    if (kinds.some((m) => m.kind === 'forked')) out.set(task.id, { chatId: chat.id, note: 'Skill ready. Next: match it in the chat.' });
-    else if (kinds.some((m) => m.kind === 'wrongskill')) out.set(task.id, { chatId: chat.id, note: 'Started. No skill for this yet: the chat can fork one.' });
+    if (!kinds.some((m) => m.kind === 'forked' || m.kind === 'wrongskill')) continue;
+    // The skill may have been forked from New skill rather than this chat: go by whether it exists.
+    const ready = (await db.select({ id: t.skills.id }).from(t.skills).where(eq(t.skills.id, 'license'))).length > 0;
+    out.set(task.id, { chatId: chat.id, note: ready ? 'Skill ready. Next: match it in the chat.' : 'Started. No skill for this yet: the chat can fork one.' });
   }
   return out;
 }

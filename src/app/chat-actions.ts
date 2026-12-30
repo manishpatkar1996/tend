@@ -147,9 +147,9 @@ export async function feedbackAction(chatId: string, msgId: number, answer: 'yes
   refresh();
 }
 
-export async function lanternAction(chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'draft' | 'close' | 'helpful' | 'not_helpful') {
-  const { db, personaId } = await ctxFor(chatId);
-  await chat.lanternAct(db, personaId, chatId, msgId, action);
+export async function lanternAction(chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'close' | 'helpful' | 'not_helpful') {
+  const { db, personaId, day } = await ctxFor(chatId);
+  await chat.lanternAct(db, personaId, chatId, msgId, action, day);
   refresh();
 }
 

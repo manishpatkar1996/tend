@@ -48,7 +48,7 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
     case 'draft': return `[Draft email to ${p.who}, not sent]\n${p.body}`;
     case 'canned': { const k = CANNED[p.key as string]; return k ? `[${k.title}${p.ok ? ', accepted' : ''}]\n${k.body}` : null; }
     case 'how': return '[Listed skills for cash breaks: Match and explain cash breaks, Draft a custodian query, Match position breaks]';
-    case 'wrongskill': return '[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet.]';
+    case 'wrongskill': return `[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet${names.sk.has('license') ? ' at the time; Match corporate action breaks has been forked since' : ''}.]`;
     case 'note': return `[Note] ${p.text}`;
     case 'lantern': return `[Lantern opened: ${p.head ?? 'the run got stuck'}] What happened: ${p.happened} Why: ${p.why}`;
     case 'offer': {

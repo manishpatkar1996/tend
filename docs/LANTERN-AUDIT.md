@@ -26,6 +26,7 @@ Lantern is Tend's guide: it explains what happened, what to do and why when a ru
 | 18 | By keyboard: Sarah presses the Lantern button, then Tab (30 Dec) | **Loses her place.** The button disabled itself while it worked, so focus fell to the page; Lantern never took focus, Escape didn't close it, and Close left focus nowhere | The button stays focusable; a Lantern she asks for takes focus; Close and Escape give it back to the button (chat and workflow page). A Lantern that opens by itself leaves focus alone |
 | 19 | Lantern opened by hand on a run waiting for her, then left open while she accepts (30 Dec) | Only Ask and See the workflow; after Accept it still said "waiting for your review" until reopened | Its first button is the next step: Go to the review (focus on the first line to check), then Draft a custodian query once she's accepted. An open Lantern follows the run after Accept and the draft |
 | 20 | Lantern on a workflow page whose step has no skill: Corporate action breaks before the fork, or a workflow made from a procedure (31 Dec) | **Dead end.** "Before the first run. Its first run stops at the end for your review", with Run it now; a run stops at the step with no skill and asks for one | Says which step has no skill and that a run would stop there; its first button is the flow's own: Fork a skill for this step (Create a skill for any other workflow) |
+| 21 | Lantern opened in the Larch Mining chat before it's matched, and the chat after a fork made from New skill (Lantern's link on the workflow page, Workflows, Home) (31 Dec) | **Dead end.** The general panel ("Lantern explains what Tend is doing", Go to Home); after a fork elsewhere the chat card still said there's no skill and offered the fork again, and Today said "No skill for this yet" | Says why nothing matched and offers Fork a corporate action skill; once the skill exists (forked anywhere) it offers Match the corporate action, the card offers Match instead of Fork, Today says "Skill ready", and an open Lantern follows the fork and then the run |
 
 ## How it's measured
 
@@ -33,7 +34,7 @@ Lantern is Tend's guide: it explains what happened, what to do and why when a ru
 |---|---|---|
 | Opens by trigger (stuck, how-to, by hand) | `lantern_open` with `trigger`, `topic` | Stuck opens fall as rules and fixes land |
 | Helped | `lantern_feedback` (`helpful` true or false) | Over 70% Yes; a topic under 50% gets rewritten |
-| Acted on | `lantern_action` (`query`, `rule`, `ask`) | Most stuck opens lead to an action |
+| Acted on | `lantern_action` (`query`, `rule`, `ask`, `draft`, `fork`, `match`) | Most stuck opens lead to an action |
 | Got the run through | `lantern_resolved` (a run Lantern opened for was accepted) | Rising share of stuck runs resolved the same day |
 | Gaps | `lantern_feedback` false, and how-to questions that matched no topic (they go to the model) | Reviewed weekly by Core AI; recurring ones become topics |
 

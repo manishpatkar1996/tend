@@ -251,7 +251,11 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     }
     case 'wrongskill': return <div className="a"><p>This is a corporate action, not a cash statement. Match and explain cash breaks isn&rsquo;t meant for it: it would look for cash, and it wouldn&rsquo;t check the position before and after the split.</p>
       <p style={{ marginTop: 10 }}>Some of its checks still apply, including duplicates and the account. There&rsquo;s no corporate action skill yet; people in Operations have asked about these breaks 6 times this week.</p>
-      {!p.done && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}><button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Match and explain cash breaks into a corporate action skill'}</button></div>}</div>;
+      {/* Forked since from New skill (Lantern's link, Workflows, Home): no second fork, match it here. */}
+      {!p.done && ctx.skills.license && <p style={{ marginTop: 10 }}>Since then, {ctx.skills.license.name} v1.{ctx.skills.license.version} has been forked, and it does this step in your Corporate action breaks workflow.</p>}
+      {!p.done && !ctx.hasRun && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{ctx.skills.license
+        ? <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>
+        : <button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Match and explain cash breaks into a corporate action skill'}</button>}</div>}</div>;
     case 'forked': return <div className="offer"><div><b>Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.</b> It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
       <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>}<Link className="btn" href={skillPath('license')}>Open the skill</Link></div></div>;
     default: return null;
@@ -405,7 +409,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
-type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'review'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'review'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();

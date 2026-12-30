@@ -112,4 +112,50 @@ describe('corporate action fork', () => {
     expect(((await last(k, 'assistant')).payload as { text: string }).text).toMatch(/no sample answer for Answer an HR policy question/);
     expect((await msgs(k)).some((x) => x.kind === 'canned')).toBe(false);
   });
+
+  it('a notice chat follows a fork made elsewhere, and Lantern there offers the fork, then the match', async () => {
+    await resetDemo(db);
+    const { tasksFor } = await import('@/lib/queries');
+    const { chatMessagesFor } = await import('@/lib/chat/reply');
+    const onHome = async () => (await tasksFor(db, 'sarah', 2, false, { inProgress: true })).find((r) => r.id === 'in-lic')?.progress?.note ?? null;
+    type Lan = { topic: string; happened: string; todo: { label: string; action?: string; href?: string }[]; dismissed: boolean };
+    const lan = async (id: string) => (await last(id, 'lantern')).payload as unknown as Lan;
+    const id = (await chat.openTask(db, 'sarah', 2, 'in-lic'))!;
+    // Lantern opened by hand on the notice: says why nothing matched and offers the fork, not the generic panel.
+    await chat.askLantern(db, 'sarah', id, null);
+    let l = await lan(id);
+    expect(l.topic).toBe('notice');
+    expect(l.happened).toMatch(/no skill matches corporate actions yet/);
+    expect(l.todo.map((x) => x.label)).toEqual(['Fork a corporate action skill', 'See the workflow']);
+    // Forked from New skill (Lantern's link on the workflow page): Today, the open Lantern and the model all follow.
+    await chat.ensureCreditNoteSkill(db, 'sarah', 2);
+    expect(await onHome()).toBe('Skill ready. Next: match it in the chat.');
+    // The Lantern left open follows at once; reopening reads it again too.
+    expect((await lan(id)).todo[0]).toEqual({ label: 'Match the corporate action', action: 'match' });
+    await chat.lanternAct(db, 'sarah', id, (await last(id, 'lantern')).id, 'close', 2);
+    await chat.askLantern(db, 'sarah', id, null);
+    l = await lan(id);
+    expect(l).toMatchObject({ topic: 'notice', dismissed: false });
+    expect(l.happened).toBe('Match corporate action breaks is ready, and the Northbridge notice hasn\u2019t been matched yet.');
+    expect(l.todo[0]).toEqual({ label: 'Match the corporate action', action: 'match' });
+    const seen = (await chatMessagesFor(db, id)).map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n');
+    expect(seen).toContain('No corporate action skill yet at the time; Match corporate action breaks has been forked since.');
+    // Match from Lantern: one run, tied to the item; Lantern now says where the run is.
+    await chat.lanternAct(db, 'sarah', id, (await last(id, 'lantern')).id, 'match', 2);
+    expect(((await last(id, 'review')).payload as unknown as chat.ReviewPayload).skillId).toBe('license');
+    expect(await onHome()).toBe('Matched. Waiting for your review.');
+    l = await lan(id);
+    expect(l.topic).toBe('run_state');
+    expect(l.todo[0].label).toBe('Go to the review');
+  });
+
+  it('Lantern\u2019s fork in the chat does what the card\u2019s button does', async () => {
+    await resetDemo(db);
+    const id = (await chat.openTask(db, 'sarah', 2, 'in-lic'))!;
+    await chat.askLantern(db, 'sarah', id, null);
+    await chat.lanternAct(db, 'sarah', id, (await last(id, 'lantern')).id, 'fork', 2);
+    expect(((await last(id, 'wrongskill')).payload as { done?: boolean }).done).toBe(true);
+    expect((await msgs(id)).filter((m) => m.kind === 'forked')).toHaveLength(1);
+    expect(((await last(id, 'lantern')).payload as { todo: { action?: string }[] }).todo[0].action).toBe('match');
+  });
 });
