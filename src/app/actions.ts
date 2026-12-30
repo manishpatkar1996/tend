@@ -236,8 +236,12 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[]; 
   revalidatePath('/', 'layout');
   if (o.then === 'try') {
     const { openTask } = await import('@/lib/chat/service');
-    const day = (await db.select().from(demoState).where(eq(demoState.id, 1)))[0]?.day ?? 0;
-    const chatId = day === 0 ? await openTask(db, personaId, 0, 'in-lark') : null;
+    const { statementToTry } = await import('@/lib/queries');
+    const st = (await db.select().from(demoState).where(eq(demoState.id, 1)))[0];
+    const day = st?.day ?? 0;
+    // Today's statement, whichever day it is; one already open goes back to its chat rather than starting a second run.
+    const pick = await statementToTry(db, personaId, day, st?.autoRun ?? false);
+    const chatId = pick ? pick.chatId ?? await openTask(db, personaId, day, pick.taskId) : null;
     if (chatId) redirect(`/chat/${chatId}`);
   }
   redirect('/');

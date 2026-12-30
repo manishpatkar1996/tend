@@ -360,3 +360,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Adoption's live "runs accepted" and Lantern's "Got the run through" left runs that aren't decided yet (waiting for review, held by a rule) in the denominator, so a run Sarah hadn't reviewed read as turned down. Both now count decided runs only and show the rest as not finished (`liveRuns`, `runStanding` in `src/lib/stats.ts`).
 - Alex's "Where people get stuck" no longer says Sarah forked the corporate action skill before she has.
 - Tested: typecheck, lint, 117 unit, 45 e2e (story checks added in the Core AI picks and 07:30 rule tests).
+
+## 2026-12-30: Autopilot run 16 (setup's last button opens today's statement)
+- Setup's "Try this morning's statement" only worked on Monday; on later days it went to Home. It now opens that day's statement, goes back to one already open ("Continue this morning's statement"), offers "Review this morning's match" for one Tend ran on its own, and hides when there's nothing to try (`statementToTry` in `src/lib/queries.ts`).
+- "Tend can do part of it" counts the cards still ticked ("The two that take you longest ..."), with a line for none. Enter adds missing work; the same work isn't added twice.
+- Tested: typecheck, lint, 119 unit (new `tests/unit/onboarding.test.ts`), 46 e2e (a new story test: setup on Tuesday).

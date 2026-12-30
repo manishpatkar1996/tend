@@ -501,3 +501,39 @@ test('A statement opened and left half done stays on Today with Continue; Next l
   await expect(page).toHaveURL(chatUrl);
   await expect(page.locator('.side .recent', { hasText: 'Halden' })).toHaveCount(1);
 });
+
+test('Setup on Tuesday: Enter adds missing work once, the cards count what is still ticked, and the last screen opens Tuesday\u2019s statement', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  const night = page.getByRole('dialog', { name: 'Next day' });
+  await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+  await btn(page, 'Next day').click();
+  await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  await expect(page.getByText('Demo day: Tuesday').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Set up my workflows' }).filter({ visible: true }).click();
+  await btn(page, 'Show me my work').click();
+  await btn(page, 'Look through my last 30 days').click();
+  await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  // Enter adds the work; the same work typed again isn't added twice.
+  const extra = page.getByLabel('Add work Tend missed');
+  for (const name of ['Broker commission checks', 'broker commission checks ']) {
+    await extra.fill(name);
+    await extra.press('Enter');
+    await expect(extra).toHaveValue('');
+  }
+  await expect(page.locator('.obtile', { hasText: 'Added by you' })).toHaveCount(1);
+  // Untick one of the three Tend fits best: the next screen says two, not three.
+  await page.locator('.obtile', { hasText: 'Position breaks' }).locator('input').uncheck();
+  await btn(page, 'That\u2019s my work').click();
+  await expect(page.getByRole('heading', { name: 'Tend can do part of it' })).toBeVisible();
+  await expect(page.getByText('The two that take you longest and fit best.')).toBeVisible();
+  await expect(page.locator('.obcard')).toHaveCount(2);
+  await btn(page, 'See how it gets better').click();
+  // On Tuesday "this morning's statement" is Halden's, not Monday's Northbridge, and the button opens it.
+  await btn(page, 'Try this morning\u2019s statement').click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: /Halden/ }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Checking the inputs')).toBeVisible();
+  await page.goto('/');
+  await reset(page);
+});

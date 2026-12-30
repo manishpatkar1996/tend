@@ -34,6 +34,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action. The how-to answers too (`howTo` takes `waitRule`), and the text of "Ask Tend about this run".
 - Lantern payloads are saved once and reopened later. Anything in them that describes the run (`happened` for `run_state`) goes stale as the run moves on; re-read the run on reopening. The Lantern button picks the open Lantern, else the latest, so reopening an older one must keep the button's open state right (`LanternButton` in `chat-client.tsx`).
 - Live rates divide by what has been decided, not everything started: a run waiting for review or held by a rule is neither accepted nor turned down (`liveRuns` in `src/lib/stats.ts`). Check any new live rate with work left half done.
+- Hard-coded Monday ids (`'in-lark'`, `day === 0`) look right in the Monday walk and break on later days: setup's "Try this morning's statement" went to Home on Tuesday to Thursday. Anything that means "today's statement" reads today's tasks (`statementToTry` in `src/lib/queries.ts`), and reuses an open chat. Grep for `day === 0` and literal task ids when auditing a later day.
 
 ## Ideas
 
@@ -250,3 +251,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Not a problem: "Opened 1, 1 stuck run" with Live "said Yes 1 of 1": both true for Tuesday. The ladder and coverage heatmap are sample data, labelled so.
 - Learned: a rate's denominator must leave out what hasn't been decided yet. Live numbers that look right after a full walk (everything accepted) go wrong mid-walk; audit them with work left open, the same lesson as run 11's half-done tasks.
 - Next focus: F (Onboarding and first use).
+
+### Run 16, 30 Dec 2026, 16:05 IST
+- Focus: F (Onboarding and first use), as Sarah on Monday and Tuesday: unticking work, adding missing work with Enter and twice, every step, and the last screen's second button; desktop dark, phone dark.
+- Fixed (PR in this branch):
+  - Bug: "Try this morning's statement" opened Northbridge only on Monday (`day === 0 ? 'in-lark'`). On Tuesday to Thursday it dropped Sarah on Home with Halden unopened, so the button didn't do what it said; on Monday after she had finished Northbridge it would start a second run in a second chat. It now opens that day's statement (Halden on Tuesday, Northbridge on Wednesday, the match Tend made on its own when that's on), goes back to the chat if it's already open ("Continue this morning's statement"), says "Review this morning's match" for one Tend ran on its own, and isn't shown when there's nothing left to try. Hurts adoption (the first try from setup is the moment Tend has to land) and Sarah.
+  - Polish: "Tend can do part of it" said "The three that take you longest" above two cards when she had unticked one, and showed an empty screen with all three unticked. The line counts the cards, and says what to do when there are none.
+  - Friction: Enter in "Something missing?" did nothing (no form); the same work typed twice was listed twice (and gave React a duplicate key). Enter adds; a repeat (any case) is ignored.
+  - Tests: `tests/unit/onboarding.test.ts` (the statement for each day, auto-run, Alex, an open one, a done one); a new story test at the end (Tuesday setup: Enter, a repeat, untick one, "The two ...", the button opens the Halden chat).
+- Deferred: the server keeps at most 5 added pieces of work while the screen lets you add more (minor; a cap in the UI would match). Step 4's time figures are still fixed (already in Ideas).
+- Not a problem: unticking a workflow removes it from Workflows (owner cleared), which is what "Untick anything that isn't yours" promises. The scan counts ("214 emails", "6 kinds of work") stay the same after unticking: they describe what Tend read, not what she kept.
+- Learned: run 6 walked setup only on Monday; its second button was built around Monday's task id. Audit a screen on a later day whenever its copy says "this morning" or "today". The full e2e took 3.9 minutes with the new test.
+- Next focus: G (Phone and light theme). Note: setting `data-theme` with `page.evaluate` before `page.goto` is lost on navigation; use the sidebar's Light theme link (desktop) or set it after the page loads.
+

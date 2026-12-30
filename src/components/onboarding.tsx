@@ -66,7 +66,7 @@ function LoopRing({ at }: { at: number }) {
 }
 
 /** First run as a story in five beats: your work has a pattern, connect, see your work, what Tend can do, it gets better. */
-export function Onboarding({ first, workflows }: { first: string; workflows: Wf[] }) {
+export function Onboarding({ first, workflows, tryLabel }: { first: string; workflows: Wf[]; tryLabel: string | null }) {
   const [step, setStep] = useState(0);
   const [scan, setScan] = useState(-1);
   const [keep, setKeep] = useState<Record<string, boolean>>({});
@@ -93,6 +93,11 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
   const often = (w: Wf, lane: string) => (lane === 'Now and then' && / a week$/.test(w.per) ? w.evidence : w.per);
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
+  // Work typed in twice is added once.
+  const addExtra = () => { const v = extra.trim(); if (v && !added.some((a) => a.toLowerCase() === v.toLowerCase())) setAdded([...added, v]); setExtra(''); };
+  // The cards on "Tend can do part of it" are the ones still ticked, so the copy counts them.
+  const fits = workflows.filter((w) => SPLIT[w.id] && keep[w.id] !== false);
+  const fitsLine = fits.length === 0 ? 'You unticked the work Tend fits best. Tick it again in Your work to see what Tend would do, or carry on.' : `${fits.length === 1 ? 'The one' : fits.length === 2 ? 'The two' : 'The three'} that take${fits.length === 1 ? 's' : ''} you longest and fit${fits.length === 1 ? 's' : ''} best. Each starts the same way: Tend does the steps, you check once at the end.`;
   const finish = (then: 'home' | 'try') => start(() => finishOnboarding({ notMine: workflows.filter((w) => keep[w.id] === false).map((w) => w.id), added, then }));
   return (
     <div className="scrollarea" ref={area}><div className="wrap wide onb">
@@ -144,15 +149,15 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
                 {lane === 'Now and then' && added.map((a) => <div className="obtile" key={a}><input type="checkbox" checked readOnly /><span><b>{a}</b><small>Added by you</small></span></div>)}
               </div>
             ))}</div>
-            <div className="agentedit"><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" onClick={() => { if (extra.trim()) { setAdded([...added, extra.trim()]); setExtra(''); } }}>Add</button></div>
+            <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>
             <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button>{skip}</div>
           </>}
         </div>}
 
         {step === 3 && <div>
           <h1 className="hello">Tend can do part of it</h1>
-          <p className="sub" style={{ maxWidth: '64ch' }}>The three that take you longest and fit best. Each starts the same way: Tend does the steps, you check once at the end.</p>
-          <div className="obsplit">{workflows.filter((w) => SPLIT[w.id] && keep[w.id] !== false).map((w, i) => {
+          <p className="sub" style={{ maxWidth: '64ch' }}>{fitsLine}</p>
+          <div className="obsplit">{fits.map((w, i) => {
             const [share, before, after] = SHARE[w.id] ?? [70, '', ''];
             return (
               <section className="panel obcard" key={w.id} style={{ animationDelay: `${i * 110}ms` }}><h3>{w.name}</h3>
@@ -174,7 +179,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
             <p className="desc">Preferences change it for you only. Letting a workflow run on its own is earned, one workflow at a time.</p>
             <div className="obacts">
               <button className="btn pri" disabled={pending} onClick={() => finish('home')}>{pending ? 'Setting up\u2026' : 'Go to Home'}</button>
-              <button className="btn" disabled={pending} onClick={() => finish('try')}>Try this morning&rsquo;s statement</button>
+              {tryLabel && <button className="btn" disabled={pending} onClick={() => finish('try')}>{tryLabel}</button>}
             </div>
           </div>
           <div className="obvisual"><LoopRing at={loop} /></div>
