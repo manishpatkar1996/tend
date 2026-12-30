@@ -8,7 +8,8 @@ import * as schema from '@/db/schema';
 import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
-import { replyToChat, chatMessagesFor } from '@/lib/chat/reply';
+import { replyToChat, chatMessagesFor, mockReply } from '@/lib/chat/reply';
+import { recentRunsFor } from '@/lib/ai/tools';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suggestionsFor, RichText } from '@/components/chat-stream';
@@ -81,6 +82,44 @@ describe('chat replies', () => {
     expect(suggestionsFor(base)).toEqual(['What still needs my decision?', 'Why is anything marked open?']);
     expect(suggestionsFor({ ...base, asked: ['why is anything marked open'] })).toEqual(['What still needs my decision?', 'Summarise where this stands']);
     expect(suggestionsFor({ ...base, accepted: true, asked: ["What's still open?"] })).toEqual(['Who should I query about it?', 'Summarise where this stands']);
+  });
+  it('a run with nothing open is asked about its explained lines, not open ones', () => {
+    const base = { hasReview: true, accepted: false, drafted: false, hasDoc: true, lastAnswer: '' };
+    expect(suggestionsFor({ ...base, open: 0, explained: 3 })).toEqual(['What still needs my decision?', 'What was explained, and why?']);
+    expect(suggestionsFor({ ...base, accepted: true, open: 0, explained: 3 })).toEqual(['What was explained, and why?', 'Summarise where this stands']);
+    expect(suggestionsFor({ ...base, open: 0, explained: 0 })).toEqual(['What still needs my decision?', 'Summarise where this stands']);
+    expect(suggestionsFor({ ...base, accepted: true, open: 1, explained: 2 })).toEqual(['What\u2019s still open?', 'Who should I query about it?']);
+  });
+  it('mock mode answers every suggested question: explained lines, recent runs (with the tool), what Tend does', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    const askIn = async (chatId: string, text: string) => { await chat.sendInChat(db, 'mike', 0, chatId, { text }); return (await replyToChat(db, 'mike', chatId))!.payload as { text: string; tools?: string[] }; };
+    const ex = await askIn(id, 'What was explained, and why?');
+    expect(ex.text).toMatch(/^(One line is|\d+ lines are) explained[\s\S]*\(line \d+\)/);
+    const fresh = await chat.startChat(db, 'mike', 0, { text: 'hello there' });
+    await replyToChat(db, 'mike', fresh);
+    const runs = await askIn(fresh, 'What did my last runs find?');
+    expect(runs.text).toMatch(/^Your last (run|\d runs), newest first:\n- Halden Prime/);
+    expect(runs.text).not.toContain('null');
+    expect(runs.tools).toEqual(['Read your recent runs']);
+    expect((await askIn(fresh, 'What can Tend do for cash breaks?')).text).toContain('the Daily cash breaks workflow does the morning\u2019s matching');
+  });
+  it('recent runs come newest first: runs made in the demo, then the seeded history by its label', async () => {
+    const r = await recentRunsFor(db, 'sarah');
+    if (!Array.isArray(r)) throw new Error('no runs');
+    const at = (title: string) => r.findIndex((x) => x.title === title);
+    expect(at('Northbridge statement, Friday')).toBeLessThan(at('Halden statement, Thursday'));
+    expect(r[0].when).toMatch(/^(Monday|Tuesday|Wednesday|Thursday)$/); // Sarah's Halden run from the test above
+    expect(r.find((x) => x.title === 'Halden FX trade, 2 December')?.result ?? 'Halden FX trade not in the first six').not.toContain('Dec Accepted');
+  });
+  it('mock answers for a document, the workflow that fits it, and what comes after the query', () => {
+    const doc = { title: 'Fund A cash statement from Halden Prime, 8 December 2026', who: 'Halden Prime', kind: 'statement', lines: [[1, 'Account', 'Fund A EUR'], [2, 'Opening balance', 'EUR 1,000.00']] as [number, string, string][] };
+    const base = { title: 'Halden Prime statement', hasDraft: false, workflowStarted: false, doc, workflows: ['Daily cash breaks', 'Corporate action breaks'] };
+    expect(mockReply('What does this statement show?', base)).toMatch(/^Fund A cash statement from Halden Prime, 8 December 2026\. It has 2 lines:\n- Line 1, Account: Fund A EUR/);
+    expect(mockReply('Which workflow fits this?', base)).toMatch(/^Daily cash breaks\. It gathers the inputs, matches Halden Prime\u2019s statement/);
+    expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' } })).toMatch(/^Corporate action breaks is the workflow/);
+    expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, workflows: ['Daily cash breaks'] })).toMatch(/^None of your workflows handles corporate action notices yet/);
+    expect(mockReply('What do I do after sending the query?', { ...base, who: 'Northbridge Custody' })).toMatch(/^Send it from your email: Tend drafts, it never sends\. When Northbridge Custody replies/);
   });
   it('"lines 4 and 7" in a reply links each line on its own', () => {
     const html = renderToStaticMarkup(createElement(RichText, { text: 'See lines 4 and 7, and line 8.', openLine: () => {} }));
