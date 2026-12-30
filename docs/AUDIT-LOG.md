@@ -41,6 +41,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Hard-coded Monday ids (`'in-lark'`, `day === 0`) look right in the Monday walk and break on later days: setup's "Try this morning's statement" went to Home on Tuesday to Thursday. Anything that means "today's statement" reads today's tasks (`statementToTry` in `src/lib/queries.ts`), and reuses an open chat. Grep for `day === 0` and literal task ids when auditing a later day.
 - Keyboard focus: `disabled={pending}` on the button just pressed drops focus to the page. For a toggle or anything pressed again, keep it enabled (`aria-busy`) and ignore presses while pending. A panel opened on request (Lantern) takes focus; Close or Escape from inside gives it back to its button; a panel that opens by itself leaves focus alone. A modal (`aria-modal`) keeps Tab inside and gives focus back to what opened it.
 - The first request after a fresh server seeds PGlite and takes seconds; right after signing in, the login page can still be mounted. Wait for the new page's heading before an axe scan, or it reports the old page.
+- Many users share one demo database: Reset or Next day in one tab (or by someone else) changes what every open page means. Chat actions go through `ctxFor(chatId)` (a gone chat sends the page to "That page isn't here"); Home's task buttons check `taskToday` and refresh. New actions on a chat or a day's item need the same.
 
 ## Ideas
 
@@ -228,3 +229,13 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Not a problem: the ladder, outcomes and live tiles fit at 390 px.
 - Learned: an inline `gridTemplateColumns` can't be changed by a media query; pass the count as a CSS variable and keep the template in the stylesheet. `visibility: hidden` on a label also takes it out of the accessibility tree, which is fine here because each cell's label names its column.
 - Next: round 7 of `docs/ROADMAP.md` (many users at once).
+
+### Run 24, 30 Dec 2026, 19:33 IST (round 7)
+- Focus: many users at once (Manish asked for testing with many users). Four browsers in parallel: Sarah, a second Sarah tab, Mike and Alex. Both Sarah tabs opened the same statement, matched and accepted at the same moment while Mike ran Halden and asked a question and Alex walked every Adoption tab; then one Sarah tab pressed Reset and later Next day while the other kept working.
+- Fixed (PR in this branch):
+  - Bug: after a Reset from another tab (or by someone else using the shared demo), any action in a chat that was open, such as changing a status or Accept, failed with "Chat not found" (HTTP 500) and the page turned into "This page didn't load". Chat actions now check the chat first (`ctxFor` in `chat-actions.ts`) and send the page to the chat's address, which shows "That page isn't here ... the demo was reset since you opened the link" with Go to Home. Hurts Sarah and adoption (a demo that errors in front of someone undoes the trust it's building).
+  - Bug: a Home left open on Monday after Next day elsewhere still listed Monday's items; opening one said "Not part of the sample story", which isn't true. Now it says the demo is on Tuesday and Home refreshes to Tuesday's work.
+  - Tests: e2e as Mike (an action on a chat that's no longer his shows "That page isn't here"); the story's overnight test keeps a second tab on Monday's Home and opens an item there after Tuesday starts.
+- Not a problem: two tabs opening the same statement at once got one chat (run 11's `openTask` holds); simultaneous Match and Accept made one review, one wrap-up and one feedback bar; each person's recent chats show only their own; Alex's live tiles counted both people's runs (team totals, as designed). No page errors, no 500s, and pages loaded in under a second with four people active.
+- Learned: in a multi-browser audit, Next keeps the previous page mounted, so a script's `#composer-input` matched two elements; filter by visible as the e2e tests do. Testing "a chat that's gone" without Reset (page tests can't reset): switch the persona cookie under an open page.
+- Next: round 8 of `docs/ROADMAP.md` (onboarding's time figures).

@@ -139,3 +139,19 @@ test('Lantern opened by hand offers the run\u2019s next step: the review, then t
   await expect(lan).toContainText('This run finished. Nothing is stuck.');
   await expect(lan.getByRole('button', { name: 'Draft a custodian query' })).toHaveCount(0);
 });
+
+test('an action on a chat that\u2019s gone (reset or switched away elsewhere) shows "That page isn\u2019t here", not an error', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toBeVisible();
+  // Another tab switches to Sarah: this chat isn't hers, as if a reset had removed it. The open page acts on it anyway.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'sarah', url: new URL(page.url()).origin }]);
+  await page.locator('.review').getByRole('button', { name: 'Keep this right' }).click();
+  await expect(page.getByRole('heading', { name: 'That page isn\u2019t here' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Home' })).toBeVisible();
+});
