@@ -365,3 +365,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Setup's "Try this morning's statement" only worked on Monday; on later days it went to Home. It now opens that day's statement, goes back to one already open ("Continue this morning's statement"), offers "Review this morning's match" for one Tend ran on its own, and hides when there's nothing to try (`statementToTry` in `src/lib/queries.ts`).
 - "Tend can do part of it" counts the cards still ticked ("The two that take you longest ..."), with a line for none. Enter adds missing work; the same work isn't added twice.
 - Tested: typecheck, lint, 119 unit (new `tests/unit/onboarding.test.ts`), 46 e2e (a new story test: setup on Tuesday).
+
+## 2026-12-30: Autopilot run 17 (the Lantern button shows Lantern on a phone)
+- Below 1280 px Lantern sits in the chat, after the review. On a phone, with Sarah scrolled up to the review, the glowing Lantern button closed a panel she couldn't see, and a Lantern it reopened stayed off screen. The button now scrolls an open Lantern into view first and closes it only once it's in view; a Lantern it opens is scrolled to (`lanternOutOfView`, `showLantern` in `src/components/chat-client.tsx`).
+- On a phone the status menu on a review line opens leftwards (it ran 40 px off the screen), the + menu keeps inside the screen and wraps long file names, and the night screen's moon no longer covers its first paragraph.
+- Tested: typecheck, lint, 119 unit, 47 e2e (a new phone test in `m6-mobile`).

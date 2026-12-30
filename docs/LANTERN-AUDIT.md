@@ -22,6 +22,7 @@ Lantern is Tend's guide: it explains what happened, what to do and why when a ru
 | 14 | Lantern opened by hand after Sarah accepted the review (30 Dec) | **Wrong.** "This run is waiting for your review" for any run not stuck or done, while the stage bar said Custodian query; a Lantern opened before Accept came back with the same old line | Reads the run each time: "You reviewed it. Next step: draft custodian queries. Nothing goes out without your OK."; matched, held by a rule, waiting for an input, failed and still working each have their own line |
 | 15 | "How do I add a rule?" after the 07:30 rule is on (30 Dec) | **Repeats itself.** Offered "Add a rule: wait until 07:30" again | Says the rule is on, by name, and only links to settings. "Ask Tend about this run" no longer suggests adding it either |
 | 16 | A how-to answer, then a question for the model (30 Dec) | The old how-to answer stayed open beside the new reply; the Lantern button then reopened that how-to | A question for the model closes an open how-to answer (a stuck Lantern stays). The button reopens the last Lantern about the run, and its dot shows while a stuck one is closed |
+| 17 | On a phone (or any window under 1280 px), Sarah scrolls up through the review while Lantern is open (30 Dec) | **Hides itself.** Lantern sits at the end of the chat, out of sight; tapping the glowing Lantern button closed it unseen, and a Lantern it reopened stayed off screen | The button scrolls an open Lantern into view first and closes it only once it's in view; a Lantern it opens is scrolled to |
 
 ## How it's measured
 
@@ -39,4 +40,4 @@ The Adoption page shows these under Lantern.
 
 - How-to topics are rules in code. With real traffic, unmatched questions should be clustered weekly (Haiku) and the top ones written as topics, then checked against the "Did this help?" rate.
 - The "why" line for late statements quotes sample history. Live, it should count arrival times from the inbox.
-- Lantern sits inside the chat. On a phone it's fine; on a wide screen a fixed side panel might read better. Worth testing with users before changing.
+- Lantern sits inside the chat below 1280 px and is a fixed side panel from 1280 px. In the chat it can scroll out of sight; the Lantern button brings it back (scenario 17).

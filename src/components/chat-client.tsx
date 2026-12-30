@@ -294,7 +294,7 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const { pending, run } = useAct();
   if (p.dismissed) return <p className="note"><span className="lanmark sm" aria-hidden="true" /> Lantern {p.trigger === 'how_to' ? 'answered a how-to question' : p.trigger === 'asked' ? 'was opened' : 'looked at this run'}. Open it again from the Lantern button.</p>;
   return (
-    <aside className="lantern" aria-label="Lantern">
+    <aside className="lantern" aria-label="Lantern" data-lan={m.id}>
       <div className="lanh"><span className="lanmark" aria-hidden="true" /><b>Lantern</b><span className="desc">{p.head ?? 'This run got stuck'}</span><button className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={pending} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, 'close'))}>Close</button></div>
       <h4>What happened</h4><p>{p.happened}</p>
       <h4>What to do</h4>
@@ -311,6 +311,20 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** The Lantern button in the chat header: opens Lantern for what's on screen, and shows a dot when it has something to say. Also opens with ?. */
+/** The open Lantern in the chat when it's out of sight (only possible where it sits in the chat, below 1280 px), else null. */
+function lanternOutOfView(id: number | string): HTMLElement | null {
+  const el = document.querySelector<HTMLElement>(`.msgs .lantern[data-lan="${id}"]`);
+  if (!el || window.matchMedia('(min-width: 1280px)').matches) return null;
+  const area = el.closest('.scrollarea')?.getBoundingClientRect();
+  if (!area) return null;
+  const dock = document.querySelector('.composerdock')?.getBoundingClientRect().top ?? area.bottom;
+  const head = (el.querySelector('.lanh') ?? el).getBoundingClientRect();
+  return head.top >= area.top && head.bottom <= Math.min(area.bottom, dock) ? null : el;
+}
+function showLantern(el: HTMLElement) {
+  el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
   // The open Lantern if there is one (the button reopens an older one about the run after a how-to answer), else the latest.
   const lans = msgs.filter((x) => x.kind === 'lantern');
@@ -318,7 +332,25 @@ function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
   const open = !!lan && !(lan.payload as LanPayload).dismissed;
   const dot = !open && lans.some((x) => ['missing_input', 'stopped_input'].includes((x.payload as LanPayload).trigger ?? 'missing_input'));
   const { pending, run } = useAct();
-  const toggle = useCallback(() => run(() => (open && lan ? act.lanternAction(chatId, lan.id, 'close') : act.openLanternAction(chatId))), [open, lan, chatId, run]);
+  // Below 1280 px Lantern sits in the chat, not beside it, so it can be scrolled out of sight. Then the button
+  // brings it into view instead of closing a panel she can't see, and a Lantern it opens is scrolled to.
+  const reveal = useRef(false);
+  const toggle = useCallback(() => {
+    if (open && lan) {
+      const el = lanternOutOfView(lan.id);
+      if (el) return showLantern(el);
+      return run(() => act.lanternAction(chatId, lan.id, 'close'));
+    }
+    reveal.current = true;
+    run(() => act.openLanternAction(chatId));
+  }, [open, lan, chatId, run]);
+  useEffect(() => {
+    if (!reveal.current || !open || !lan) return;
+    reveal.current = false;
+    // After the chat's own scroll to the newest message, which runs after this effect.
+    const id = lan.id;
+    requestAnimationFrame(() => { const el = lanternOutOfView(id); if (el) showLantern(el); });
+  }, [open, lan]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;

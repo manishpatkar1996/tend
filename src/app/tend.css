@@ -254,6 +254,9 @@ td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .dgrid{grid-template-columns:minmax(0,1fr)}
 .rrow{grid-template-columns:minmax(0,1fr) auto 28px}
 .rrow .note{grid-column:1/-1}
+.rrow .status .menu{left:auto;right:0}
+.attachmenu{right:8px;min-width:0}.attachmenu span{min-width:0;overflow-wrap:anywhere}
+.moon{top:18px;right:18px;width:40px;height:40px;box-shadow:-10px 5px 0 0 #e9ecff}
 .frow{grid-template-columns:110px minmax(0,1fr) 34px}
 .fmrow{grid-template-columns:minmax(0,1fr)}
 .tli{grid-template-columns:52px minmax(0,1fr)}.tli .btn{grid-column:2}
@@ -806,6 +809,7 @@ h2{letter-spacing:-.02em}
 .sugmain .desc{font-size:13px}
 .sugact{display:flex;gap:6px}
 @media (max-width:640px){.sugrow{grid-template-columns:32px 1fr}.sugact{grid-column:2}}
+.msgs .lantern{scroll-margin-top:12px}
 @media (min-width:1280px){.msgs:has(.lantern){margin-right:max(380px,calc((100% - 780px)/2))}}
 .wflantern{top:150px}
 .readyhint{margin:12px 2px 0;font-size:13.5px;color:var(--muted)}
