@@ -125,3 +125,36 @@ test('Phone: the Lantern button shows a Lantern scrolled out of sight before it 
   await lanBtn.click();
   await expect(lantern.getByText('What happened')).toBeInViewport();
 });
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('Phone: Home\u2019s work opens on Lanes, tab rows fade where they\u2019re cut off, the chat header takes three rows', async ({ page }) => {
+    await signIn(page);
+    // The map's labels are too small to read on a phone: Your work opens on Lanes; Map still works, and says Tap.
+    const work = page.locator('section.cloud').filter({ visible: true });
+    await expect(work.getByRole('tab', { name: 'Lanes' })).toHaveAttribute('aria-selected', 'true');
+    await expect(work).toContainText('Daily cash breaks');
+    await work.getByRole('tab', { name: 'Map' }).click();
+    await expect(work).toContainText('Tap a bubble to open its workflow.');
+    // A tab row cut off at the right fades there until it's scrolled to the end.
+    await page.goto('/access');
+    const tabs = page.locator('.tabs').filter({ visible: true });
+    const fade = () => tabs.evaluate((e) => parseFloat(getComputedStyle(e).getPropertyValue('--tabfade')) || 0);
+    await expect.poll(fade).toBeGreaterThan(30);
+    await tabs.evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+    await expect.poll(fade).toBeLessThan(2);
+    // The chat header: the title, then the workflow and Lantern on one row, then the stages (it used to take four rows).
+    await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: 'Match the statement' }).click();
+    await expect(page.locator('.review .count')).toBeVisible();
+    const head = page.locator('.chathead').filter({ visible: true });
+    const chip = (await head.locator('.wfchip').boundingBox())!;
+    const lan = (await head.locator('.lanbtn').boundingBox())!;
+    expect(Math.abs(chip.y + chip.height / 2 - (lan.y + lan.height / 2))).toBeLessThan(4);
+    expect((await head.boundingBox())!.height).toBeLessThan(120);
+  });
+});
