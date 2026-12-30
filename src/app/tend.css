@@ -847,10 +847,13 @@ h2{letter-spacing:-.02em}
 .apstop.done i{background:var(--muted)}
 .newmark{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--moss);border:1px solid color-mix(in srgb,var(--moss) 50%,transparent);background:var(--moss-soft);padding:1px 6px;border-radius:4px;vertical-align:2px;font-weight:500;animation:newin .8s ease-out}
 @keyframes newin{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.wftabs{scroll-margin-top:12px}
 .wftabs .tabs{margin-top:0}
 .wftabs [role=tabpanel]{display:flex;flex-direction:column;gap:14px}
 .wftabs [role=tabpanel][hidden]{display:none}
 .wfdmain{position:sticky;top:0;align-self:start}
+/* One column (phone, narrow window): the steps scroll away so the tabs below them can be read. */
+@media (max-width:980px){.wfdmain{position:static}}
 @media (prefers-reduced-motion:reduce){.newmark{animation:none}}
 /* ---- Feedback and Lantern (M12) ---- */
 .fbbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;font-size:13.5px}

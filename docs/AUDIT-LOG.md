@@ -21,6 +21,8 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Two copies of the same made-up number drift apart (Alex's Home tiles in `src/app/(app)/page.tsx`, Adoption's in `adoption-client.tsx`). Grep both before changing either; sample team figures are Manish's call (see PROGRESS "Needs Manish").
 - Live rates on a handful: use `share()` from `src/lib/stats.ts` ("1 of 1" under 5, "80% (4 of 5)" from 5), never a bare percentage.
 - Onboarding: "Skip" must not finish setup (the Home card is the only way back to `/onboarding`). A stepped flow inside one `.scrollarea` keeps its scroll position between steps; scroll to the top on each step.
+- Sticky on desktop means stuck on a phone: a `position: sticky` panel in a two-column layout must turn static where the grid becomes one column, or it covers everything below it. In scrolled screenshots, the same heading at the top of every shot is the tell; in e2e, `document.elementFromPoint` on the content proves nothing covers it.
+- Tabs that start from a prop (`useState(initial)`) ignore later links to another tab on the same page. Read the tab from `useSearchParams()` and, on a click, `history.replaceState(null, '', url)`: pass `null`, because passing `history.state` makes Next skip its sync and `useSearchParams` never updates.
 - Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action.
 
 ## Ideas
@@ -40,6 +42,9 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Sarah: when the 07:30 rule holds a run, a "Match without the EUR lines this once" action in Lantern (the runner has no override yet; the run sits held until she runs it again).
 - Adoption: onboarding's "Try this morning's statement" is a secondary button on the last screen; the spec puts the try before "It gets better", with "That's your first saved answer" after Accept. Worth a measured look (time to first result) if Manish wants the try earlier.
 - Sarah: onboarding step 4 cards say "45 min, 9 min each time, from your last 30 days" from fixed numbers; tie them to the workflow's `timeBefore` / `timeWith` so the onboarding and the workflow page agree.
+- Alex: on a phone, Adoption's heatmaps (Coverage by workflow, Who keeps using it) overlap their date and week labels and clip the last column. Rotate or thin the labels below about 500 px.
+- Sarah: on a phone, Home's "Your work" map is too small to read and says "Point at a bubble", which a touch screen can't do. Open on Lanes below about 500 px, or say "Tap".
+- Sarah: on a phone the + menu in the composer runs to the right edge of the screen; keep a margin.
 - Lantern: when a how-to answer is open and the next question goes to the model, the old answer stays open beside the new reply. Close a how-to Lantern when a later question isn't a how-to.
 
 ## Entries
@@ -124,4 +129,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Not a problem: "6 kinds of work" while the spec says 8: the spec counts the two spotted kinds, which show on the Workflows page as suggestions, not on the reveal. "Try this morning's statement" opens the Northbridge chat on Monday as the story expects. Mike and Alex are seeded as set up, so only Sarah sees onboarding; Alex's one-screen onboarding from the spec isn't built (a product call, not a bug).
 - Learned: the phone menu hides Reset, so an audit spec on a phone can't click it (the click waits for the whole timeout); reset on desktop first or skip it. Renaming a button breaks the audit spec too: run it once more after the change before reading the new screenshots.
 - Next focus: G (Phone and light theme), including run 4's deferred Lantern panel opening under the top bar on the workflow page.
+
+### Run 7, 30 Dec 2026, 07:06 IST
+- Focus: G (phone and light theme), as Sarah on Monday (Home, menu, Workflows, the Daily cash breaks page on each tab, skill page, Access, onboarding, Northbridge from Home, Halden from + with Lantern) and as Alex (Home, every Adoption tab), at 390 px in light theme; then the fix in dark and on desktop.
+- Fixed (PR in this branch):
+  - Bug: on a phone (any window under 980 px) the workflow page's steps panel stayed stuck to the top, so Overview, Runs, Improve and Settings scrolled underneath it and couldn't be read. `.wfdmain` was sticky with no breakpoint; it's now static in one column. Hurts Sarah (on a phone she can't see her runs, rules or suggestions).
+  - Bug: links to another tab on the same workflow page (Lantern's "See the runs" and "Inputs and rules for this workflow", Needs attention's "Review 2 suggestions") changed the address but left the page on Overview, on desktop too. The tabs now follow `?tab=`, and a tab picked by hand goes into the address, so it stays on reload. Hurts Sarah (Lantern's next step does nothing) and adoption.
+  - Friction: on a phone, links to a tab (Lantern's "Change or turn off the rule", the Open Settings lesson) opened the page at the top, about 2,400 px above the tabs. When a link names a tab and the tabs are below the fold, the page now jumps to them. Hurts Sarah.
+  - Tests: `m1-pages` follows "See the runs" from Lantern twice (once after picking Overview by hand), picks Settings and reloads; a new phone test opens `?tab=settings`, checks the rules are in view and nothing covers them; the story follows "Change or turn off the rule" to the rule's switch.
+- Deferred (polish, added to Ideas): Adoption's heatmaps on a phone (labels overlap, last column clipped); Home's "Your work" map unreadable on a phone and asks to "Point at a bubble"; the + menu touching the right edge; tab rows that scroll sideways cut a label mid-word ("L", "Suggest") with no hint that there's more.
+- Not a problem: run 4's "workflow Lantern opens under the top bar" didn't happen at the top of the page in light theme; it likely came from the stuck steps panel. Check again on a scrolled page next time. Access has the same `useState(initial tab)` pattern, but it's only reached from other pages, so it always mounts fresh.
+- Learned: walking a phone page at several scroll positions (760 px apart) found a bug no test or earlier run saw: the same panel at the top of every shot. Light theme had no contrast or colour issues on the pages walked. The first phone shot after the fix looked layered too; that was the same sticky panel, not a paint glitch. Check the cause before blaming the screenshot.
+- Next focus: H (copy and accessibility).
 

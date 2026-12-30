@@ -185,7 +185,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
         </div>
 
         <div className="wfdside">
-          <WfTabs initial={sp.tab} tabs={[
+          <WfTabs tabs={[
             { key: 'overview', label: 'Overview', node: (
               <>
                 <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">

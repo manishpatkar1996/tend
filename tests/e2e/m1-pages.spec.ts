@@ -94,6 +94,21 @@ test.describe('Workflows', () => {
     await expect(lan.getByRole('link', { name: 'Ask Tend about this workflow' })).toHaveAttribute('href', '/chat?workflow=nda');
     await page.keyboard.press('Escape');
     await expect(lan).toHaveCount(0);
+    // A Lantern link to another tab on the same page switches to it; a tab picked by hand stays in the address.
+    const selected = page.getByRole('tab', { selected: true }).filter({ visible: true });
+    await page.locator('.wfdhead .lanbtn').click();
+    await lan.getByRole('link', { name: 'See the runs' }).click();
+    await expect(page).toHaveURL(/tab=runs/);
+    await expect(selected).toHaveText(/^Runs/);
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page).toHaveURL(/\/workflows\/daily-cash-breaks$/);
+    await page.locator('.wfdhead .lanbtn').click();
+    await lan.getByRole('link', { name: 'See the runs' }).click();
+    await expect(selected).toHaveText(/^Runs/);
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/tab=settings/);
+    await page.reload();
+    await expect(selected).toHaveText('Settings');
   });
 
   test('suggested workflow can be dismissed', async ({ page }) => {

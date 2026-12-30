@@ -418,9 +418,13 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await expect(lantern.getByRole('link', { name: 'Change or turn off the rule' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
   await lantern.getByRole('button', { name: 'Ask Tend about this run' }).click();
   await expect(page.getByText(/is holding it\. Once it\u2019s there, run the workflow again\./)).toBeVisible();
-  // On the workflow page, Lantern points at what needs Sarah now, not last week's learned fix.
-  await page.goto('/workflows/daily-cash-breaks');
+  // "Change or turn off the rule" opens the workflow on Settings, where the rule's switch is.
+  await lantern.getByRole('link', { name: 'Change or turn off the rule' }).click();
   await expect(page.getByRole('heading', { name: 'Daily cash breaks', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('region', { name: 'Input rules' }).getByRole('switch', { name: /07:30/ })).toBeVisible();
+  // On the workflow page, Lantern points at what needs Sarah now, not last week's learned fix.
+  await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.locator('.wfdhead .landot')).toBeVisible();
   await page.locator('.wfdhead .lanbtn').click();
   const wl = page.getByRole('complementary', { name: 'Lantern' });
