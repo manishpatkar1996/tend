@@ -16,7 +16,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 
 - e2e: Next keeps the previous page mounted but hidden. Filter shared controls with `.filter({ visible: true })` and wait for the new page's heading.
 - e2e: animated numbers render twice (visible copy plus a screen-reader copy), so `getByText` on a number needs `.first()`.
-- Axe checks colour contrast mid-animation. Animate position, not opacity, on anything with text.
+- Axe checks colour contrast mid-animation (it reports nothing for a cell still fading in). Animate position, not opacity, on anything with text, and wait for chart animations to end before an axe scan (the Adoption test waits 1.6 s); two light-theme contrast failures hid this way until run 29.
 - Class names collide easily in the one big stylesheet (`.h3`, `.fname` were already taken). Prefix new classes by area.
 - Duplicate answers: when Lantern answers a how-to, the chat model must not also answer.
 - The night job archives every settled suggestion (`status: 'archived'`). Anything that counts accepted proposals must also count archived ones that were applied (`acceptedFixes` in `src/lib/stats.ts`), or numbers drop the next day.
@@ -172,3 +172,14 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
   - Tests: an e2e in `m9-a11y` (Match to the first line, a Lantern step to the next, Pinned to Accept, a wrap-up choice to the next choice, and no focus move after a mouse click), run three times.
 - Learned: rebuild before rerunning e2e after any source change; a stale build made a fixed bug look unfixed for two rounds of debugging (the `.next` chunk didn't contain the new check). A focus move that waits a frame (`requestAnimationFrame`) races the next key press in a test; assert focus before pressing the next key.
 - Next: round 13 of `docs/ROADMAP.md` (light theme).
+
+### Run 29, 30 Dec 2026, 20:42 IST (round 13)
+- Focus: G and H (light theme), switching with the sidebar's Light theme link: the review with a status menu opened by keyboard, Lantern with focus, Access's tab row and Adoption on a phone, every Adoption tab, axe at each stop.
+- Fixed (PR in this branch):
+  - Bug (serious axe, light theme): Adoption's heat grid wrote the latest week's value ("58%") in white on the middle purple, which is the same in both themes: 4.2:1, under AA. Light theme now writes that shade's value in ink. The funnel's drop labels ("-2", "-4") used a fixed red on a pale pink, also under AA in light; they use the theme's red. Hurts Alex (the numbers he reads) and anyone on the light theme.
+  - Test gap: the Adoption accessibility test scanned before the cells finished fading in, so axe skipped their contrast; it now waits for the animation and covers every tab in light too.
+  - Friction: a line's status or flag menu opened near the bottom of the chat ran under the message box (opened by keyboard, its focused choice was out of sight). The menu now scrolls fully into view when it opens.
+  - Tests: Adoption a11y in light on all tabs; an e2e that opens the status menu on a line at the bottom edge and checks it's in view (it fails without the fix: the menu's bottom was 180 px below the visible area).
+- Not a problem: the menus, Lantern's focus ring, the tab fade and the keyboard hint read well in light.
+- Learned: setting `data-theme` with `evaluate` and clicking the sidebar's Light theme link give the same colours; the difference here was timing, not theme. Check a new test fails without its fix (build the old code, run it): this one did.
+- Next: round 14 of `docs/ROADMAP.md` (new-chat cards on a phone).

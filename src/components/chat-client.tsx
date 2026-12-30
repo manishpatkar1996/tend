@@ -263,6 +263,8 @@ function MenuList({ label, onClose, style, children }: { label: string; onClose:
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
+    // A menu opened on a line near the bottom of the chat would run under the message box: bring all of it into view.
+    el?.scrollIntoView({ block: 'nearest' });
     (el?.querySelector<HTMLElement>('[aria-checked="true"]') ?? el?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true });
   }, []);
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
