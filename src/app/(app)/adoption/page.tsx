@@ -47,7 +47,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
     lantern: {
       opens, topics,
-      actions: ev('lantern_action').length,
+      actions: ev('lantern_action').reduce<Record<string, number>>((m, e) => ({ ...m, [String(e.data.action)]: (m[String(e.data.action)] ?? 0) + 1 }), {}),
       helpful: ev('lantern_feedback').filter((e) => e.data.helpful === true).length,
       notHelpful: ev('lantern_feedback').filter((e) => e.data.helpful === false).length,
       resolved: ev('lantern_resolved').length,

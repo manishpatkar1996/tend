@@ -106,7 +106,9 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await expect(live).toContainText('runs accepted');
   await expect(live).not.toContainText('100%');
   await page.getByRole('tab', { name: 'Lantern' }).click();
-  await expect(page.locator('.kpi').first()).toContainText('0 stuck runs, 1 how-to question');
+  // The parts add up to the total: Lantern opened by hand counts too.
+  await expect(page.locator('.kpi').first()).toContainText(/0 stuck runs, 1 how-to question, \d opened by hand/);
+  await expect(page.locator('.kpi').nth(3)).toContainText('None yet. Drafts, rules, forks and questions from Lantern count here');
 });
 
 test('Halden from +: an edit is a skill gap, the missing EUR statement is context, a flag goes to tonight', async ({ page }) => {
@@ -450,6 +452,18 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await page.getByRole('button', { name: 'Draft the skill' }).click();
   await expect(page.getByRole('heading', { name: 'Check new settlement instructions', level: 1 })).toBeVisible();
   await expect(page.getByText('New, not yet checked')).toBeVisible();
+  // Alex's Adoption follows the fork: the corporate action ask has a skill now, and he can feature it in one press.
+  await page.goto('/');
+  await btn(page, /Alex/).click();
+  await expect(page.getByRole('heading', { name: /Morning, Alex/ })).toBeVisible();
+  await page.goto('/adoption?tab=people');
+  const pull = page.getByRole('region', { name: 'Where the pull is' });
+  await expect(pull).toContainText('6 asks by 4 people. Sarah forked Match corporate action breaks.');
+  await expect(pull.getByRole('link', { name: 'Fork a skill' })).toHaveCount(0);
+  await pull.getByRole('button', { name: 'Feature it for Operations' }).click();
+  await expect(pull.getByText('Featured for Operations')).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
+  await expect(page.locator('#feed-Operations')).toHaveValue('license');
   await reset(page);
 });
 

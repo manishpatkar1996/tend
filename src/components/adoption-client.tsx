@@ -4,11 +4,12 @@ import { setTeamPick } from '@/app/actions';
 import Link from 'next/link';
 import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
-import { share, plural } from '@/lib/stats';
+import { share, plural, lanternOpensLine, lanternActionsLine } from '@/lib/stats';
+import { skillPath } from '@/lib/slugs';
 import { tabKeys } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
-export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: number; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -61,6 +62,8 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const undone = log.filter((l) => l.undone).length;
   const fb = live.feedback.yes + live.feedback.partly + live.feedback.no;
   const L = live.lantern;
+  // Once Sarah forks the corporate action skill (Wednesday), the ask it answers is no longer "no skill".
+  const forked = skills.find((k) => k.id === 'license');
   const lanOpens = Object.values(L.opens).reduce((a, b) => a + b, 0);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '\u2014');
   // Rates follow the page's own rule: the denominator shows, and a handful reads as counts, not a percentage.
@@ -158,10 +161,10 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
       {tab === 'lantern' && (
         <div className="adoptgrid" key="lantern">
           <div className="kpis">
-            <div className="kpi"><span className="kpil">Opened <span className="livetag">Live</span></span><b className="num">{lanOpens}</b><small>{plural(L.stuck, 'stuck run')}, {plural(L.opens.how_to ?? 0, 'how-to question')}</small></div>
+            <div className="kpi"><span className="kpil">Opened <span className="livetag">Live</span></span><b className="num">{lanOpens}</b><small>{lanternOpensLine(L.opens)}</small></div>
             <div className="kpi"><span className="kpil">Helped <span className="livetag">Live</span></span><b className="num">{helpedBy.big}</b><small>{!answered ? <>No answers to &ldquo;Did this help?&rdquo; yet</> : helpedBy.of ? <>{helpedBy.of} who answered &ldquo;Did this help?&rdquo;</> : <>Said Yes to &ldquo;Did this help?&rdquo;</>}</small></div>
             <div className="kpi"><span className="kpil">Got the run through <span className="livetag">Live</span></span><b className="num">{through.big}</b><small>Stuck runs accepted after Lantern opened{through.of ? ` (${through.of})` : ''}{L.stillOpen ? `. ${plural(L.stillOpen, 'run')} not finished yet` : ''}</small></div>
-            <div className="kpi"><span className="kpil">Acted on <span className="livetag">Live</span></span><b className="num">{L.actions}</b><small>Queries drafted, rules added, questions asked</small></div>
+            <div className="kpi"><span className="kpil">Acted on <span className="livetag">Live</span></span><b className="num">{Object.values(L.actions).reduce((a, b) => a + b, 0)}</b><small>{lanternActionsLine(L.actions)}</small></div>
           </div>
           <section className="panel" aria-label="Why Lantern opened"><h2>Why Lantern opened</h2><p className="sub">This demo, by trigger</p>
             {lanOpens ? <Bars caption="Opens" rows={Object.entries(L.opens).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: TRIGGER_LABEL[k] ?? k, v }))} /> : <p className="desc">Nothing yet. Run the Halden statement as Sarah, or ask &ldquo;how do I&hellip;&rdquo; in a chat.</p>}
@@ -217,9 +220,13 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
               <tr><td>Ben Okafor</td><td>Explain a cash break. Left after 40 seconds</td></tr>
             </tbody></table>
           </section>
-          <section className="panel" aria-label="Where the pull is"><h2>Where the pull is</h2><p className="sub">Repeated asks with no skill, and tasks with low coverage</p>
+          <section className="panel" aria-label="Where the pull is"><h2>Where the pull is</h2><p className="sub">{forked ? 'Repeated asks, new skills and tasks with low coverage' : 'Repeated asks with no skill, and tasks with low coverage'}</p>
             <table><tbody>
-              <tr><td>&ldquo;Match this corporate action&rdquo;</td><td>6 asks by 4 people. <Link className="btn" href="/skills/new?fork=nda">Fork a skill</Link></td></tr>
+              <tr><td>&ldquo;Match this corporate action&rdquo;</td><td>{forked ? (
+                <>6 asks by 4 people. Sarah forked <Link className="linkbtn" href={skillPath('license')}>{forked.name}</Link>. {feed.Operations === 'license'
+                  ? <span className="pill" id="pull-featured" tabIndex={-1}>Featured for Operations</span>
+                  : <button type="button" className="btn" onClick={() => { if (saving) return; setFeed({ ...feed, Operations: 'license' }); setSaved(''); requestAnimationFrame(() => document.getElementById('pull-featured')?.focus()); startSave(async () => { await setTeamPick('Operations', 'license'); setSaved('Operations'); }); }}>Feature it for Operations</button>}</>
+              ) : <>6 asks by 4 people. <Link className="btn" href="/skills/new?fork=nda">Fork a skill</Link></>}</td></tr>
               <tr><td>&ldquo;Explain this failed trade&rdquo;</td><td>4 asks by 2 people</td></tr>
               <tr><td>Position breaks (Operations)</td><td>22% coverage; skill exists but few know it</td></tr>
             </tbody></table>
