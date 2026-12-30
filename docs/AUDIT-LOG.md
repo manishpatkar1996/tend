@@ -179,7 +179,7 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Learned: `disabled={pending}` is on most buttons in the app; it only hurts when focus is on the button pressed, so fix it where the button stays on screen (toggles, Lantern). An audit spec that logs `document.activeElement` after each key press shows focus bugs in one pass; a screenshot can't.
 - Next: round 2 of `docs/ROADMAP.md` (keyboard: review menus and tab rows).
 
-### Run 19, 30 Dec 2026, 18:55 IST (round 2)
+### Run 19, 30 Dec 2026, 18:38 IST (round 2)
 - Focus: H continued (keyboard), as Sarah (tab rows on the workflow page, Workflows, Access, a skill page and Home's map views; Adoption as Alex) and as Mike (a Halden chat: the review's status and flag menus, the message box's + menu).
 - Fixed (PR in this branch):
   - Bug: the review's status and flag menus, Sarah's way to correct a line, opened from the keyboard but left focus on the button, ignored the arrow keys and didn't close on Escape; the menu stayed open until a click elsewhere. They now open with focus on the current status (or the first reason); arrows, Home and End move; Escape closes and gives focus back; choosing gives focus back to the button. Screen readers hear a menu (`role="menu"`; the status choices are `menuitemradio` with the current one checked) and whether it's open (`aria-expanded`). Hurts Sarah (corrections are what Tend learns from; by keyboard the menu was a trap).
