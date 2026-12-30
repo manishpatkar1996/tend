@@ -914,7 +914,8 @@ h2{letter-spacing:-.02em}
 .charttip{position:absolute;transform:translate(-50%,calc(-100% - 10px));background:var(--ink);color:var(--paper);font:500 12px var(--sans);padding:5px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .tablewrap{overflow-x:auto}
 /* heat */
-.heatgrid{display:grid;gap:3px;align-items:center}
+.heatgrid{display:grid;gap:3px;align-items:center;grid-template-columns:minmax(120px,1.4fr) repeat(var(--cols),minmax(28px,1fr))}
+@media (max-width:600px){.heatgrid{grid-template-columns:minmax(96px,1.2fr) repeat(var(--cols),minmax(22px,1fr))}.heatcol.alt{visibility:hidden}}
 .heatcol{font-size:11.5px;color:var(--muted);text-align:center;white-space:nowrap}
 .heatrow{font-size:13px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heatcell{height:30px;border-radius:4px;display:grid;place-items:center;opacity:0;transform:scale(.6);animation:cellin .35s ease-out forwards;outline-offset:2px;cursor:default}

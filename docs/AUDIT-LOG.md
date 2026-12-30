@@ -219,3 +219,12 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Checked: round 4's Lantern by hand on a phone shows "Go to the review" first and reads well.
 - Learned: `getByRole('region', { name: 'Your work' })` matches two regions on Home; use `section.cloud`. Choosing a view from the screen width in `useState`'s initializer would mismatch the server's HTML; `useSyncExternalStore` with a server value of false doesn't.
 - Next: round 6 of `docs/ROADMAP.md` (Alex on a phone: Adoption's heatmaps).
+
+### Run 23, 30 Dec 2026, 19:22 IST (round 6)
+- Focus: G (phone), as Alex at 390 px with touch: every Adoption tab, scrolled through.
+- Fixed (PR in this branch):
+  - Friction: Adoption's heat grids (Coverage by workflow on Overview, Who keeps using it on Funnel) ran past the screen: the latest week, the one column that carries its value ("58%"), was cut off, and the week labels ran together ("3 Nov10 Nov17 Nov"). On a phone the row names take less room (with an ellipsis; the cell labels, tooltips and Show as table keep the full names) and every other column label hides, counting back from the latest, so all columns fit and the labels read. The column count moved from an inline style to a CSS variable so the phone layout can override it. Hurts Alex (on a phone the latest coverage, the number he looks for, was hidden).
+  - Tests: `m6-mobile` checks both grids as Alex (no cell past 390 px; half the labels shown, the latest included).
+- Not a problem: the ladder, outcomes and live tiles fit at 390 px.
+- Learned: an inline `gridTemplateColumns` can't be changed by a media query; pass the count as a CSS variable and keep the template in the stylesheet. `visibility: hidden` on a label also takes it out of the accessibility tree, which is fine here because each cell's label names its column.
+- Next: round 7 of `docs/ROADMAP.md` (many users at once).
