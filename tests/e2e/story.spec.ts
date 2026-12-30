@@ -188,6 +188,10 @@ test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\
   await btn(page, /Alex/).click();
   await expect(page.getByRole('heading', { name: 'Good morning, Alex' })).toBeVisible();
   await expect(page.getByRole('region', { name: /Featured for/ })).toHaveCount(0);
+  // Where people get stuck doesn't speak of Wednesday's fork before it has happened.
+  const stuck = page.getByRole('region', { name: 'Where people get stuck' }).filter({ visible: true });
+  await expect(stuck).toContainText('No skill yet. Forking Match and explain cash breaks covers most of it');
+  await expect(stuck).not.toContainText('forked');
   await page.getByRole('link', { name: 'Feature it for Operations' }).click();
   await expect(page.getByRole('tab', { name: 'People and opportunities' })).toHaveAttribute('aria-selected', 'true');
   await page.locator('#feed-Operations').selectOption({ label: 'Summarize meeting notes' });
@@ -451,6 +455,16 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await expect(wl).toContainText('Held by your input rule until the EUR statement arrives');
   await expect(wl.getByRole('link', { name: 'Open the chat' })).toHaveAttribute('href', /\/chat\/c/);
   await page.keyboard.press('Escape');
+  // Adoption doesn't count runs that haven't finished as turned down: one waits for review, one is held.
+  await page.goto('/adoption');
+  const live = page.getByRole('region', { name: 'Live from this demo' });
+  await expect(live).toContainText('No runs reviewed yet');
+  await expect(live).toContainText('1 waiting for review, 1 stopped before a result');
+  await expect(live).not.toContainText('0 of 2');
+  await page.getByRole('tab', { name: 'Lantern' }).click();
+  const through = page.locator('.kpi', { hasText: 'Got the run through' });
+  await expect(through).toContainText('2 runs not finished yet');
+  await expect(through).not.toContainText('0 of');
   await page.goto('/');
   await reset(page);
 });

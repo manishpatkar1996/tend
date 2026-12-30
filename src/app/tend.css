@@ -896,7 +896,7 @@ h2{letter-spacing:-.02em}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes fadein{to{opacity:1}}
 .livetag{display:inline-block;font:500 10.5px var(--mono);letter-spacing:.02em;color:var(--moss);border:1px solid color-mix(in srgb,var(--moss) 45%,transparent);border-radius:4px;padding:0 5px;line-height:16px}
 .livegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.livegrid>div{display:grid;gap:2px;align-content:start}.livegrid b{font-size:22px;font-weight:600}.livegrid span:last-child{font-size:12.5px;color:var(--muted)}
+.livegrid>div{display:grid;gap:2px;align-content:start}.livegrid .livetag{justify-self:start}.livegrid b{font-size:22px;font-weight:600}.livegrid span:last-child{font-size:12.5px;color:var(--muted)}
 .chart{margin:0}
 .chartcap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12.5px;color:var(--muted);margin-bottom:10px}
 .tipbox{position:relative}

@@ -33,6 +33,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - e2e chat: since the composer holds messages while an answer streams (#57), wait for `.a.live` to be gone before sending the next message, or the test flakes (CI's retry hides it).
 - Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action. The how-to answers too (`howTo` takes `waitRule`), and the text of "Ask Tend about this run".
 - Lantern payloads are saved once and reopened later. Anything in them that describes the run (`happened` for `run_state`) goes stale as the run moves on; re-read the run on reopening. The Lantern button picks the open Lantern, else the latest, so reopening an older one must keep the button's open state right (`LanternButton` in `chat-client.tsx`).
+- Live rates divide by what has been decided, not everything started: a run waiting for review or held by a rule is neither accepted nor turned down (`liveRuns` in `src/lib/stats.ts`). Check any new live rate with work left half done.
 
 ## Ideas
 
@@ -58,6 +59,7 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - CI and local demos: in mock mode, five suggested questions get the generic "I can explain the checks" answer ("What do I do after sending the query?", "Which workflow fits this?", "What does this statement show?", "What can Tend do for cash breaks?", "What did my last runs find?"). Production is live, so only CI and local demos see it; give `mockReply` an answer for each (the doc's lines and the runs would need passing in).
 - Sarah: queue a message typed while Tend answers and send it when the answer is done, instead of asking her to press Enter again, if a live check shows people type ahead often.
 - Chat: after a run with 0 open lines, the suggested questions still offer "Why is anything marked open?" (seen on Halden). Suggestions could skip questions the review already answers with nothing.
+- Alex: after Sarah forks the corporate action skill (Wednesday), Thursday's seeded task still says "Corporate action breaks: 6 asks, no skill" with Fork a skill. Swap it for "feature it" once the skill exists (as "Where people get stuck" now does), if Manish agrees the seed text can follow the story.
 - Lantern: opened by hand on a run that's waiting for her, it could offer the next step itself ("Draft a custodian query", "Open the review") instead of only Ask and See the workflow.
 
 ## Entries
@@ -236,3 +238,15 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Learned: a single audit spec that dumps the Lantern panel's `innerText` to stderr at each stop reads faster than screenshots for wording bugs; look at a few screenshots for layout. Fixing one stale state exposed the next (the button reopened an old how-to once the how-to auto-closed): after changing what closes a panel, walk what reopens it.
 - Next focus: E (Adoption), then F.
 
+### Run 15, 30 Dec 2026, 15:05 IST
+- Focus: E (Adoption), as Alex on Monday before anyone used the demo, then after Sarah accepted Northbridge (Monday) and left Halden at its review with Lantern open (Tuesday): every Adoption tab and Alex's Home, desktop dark, the live panel in light.
+- Fixed (PR in this branch):
+  - Misleading number: Live "runs accepted" divided by every run, so a run still waiting for Sarah's review counted as turned down ("1 of 2" on Tuesday when the one reviewed run was accepted). It now reads "1 of 1 reviewed runs accepted" with "1 waiting for review" (and "stopped before a result" for a held run) underneath. `liveRuns` / `runStanding` in `src/lib/stats.ts`. Hurts Alex (reads half the runs as rejected) and adoption (the accept rate is the trust signal).
+  - Misleading number: Lantern's "Got the run through" said "0 of 1" while the stuck run was still open, as if Lantern had failed. Stuck runs not finished yet stay out of the denominator and show as "1 run not finished yet". Hurts Alex (the page calls this the main Lantern measure).
+  - Untrue copy: Alex's "Where people get stuck" said "Sarah forked one on Wednesday: feature it" on Monday and Tuesday, beside his own "Corporate action breaks: 6 asks, no skill" task. Until the corporate action skill exists it says "No skill yet. Forking Match and explain cash breaks covers most of it"; after, "Sarah forked Match corporate action breaks: feature it". Hurts Alex.
+  - Polish: the Live tags in the live panel stretched the full width of their cell (a grid child); now tag-sized.
+  - Tests: unit for `liveRuns` and `runStanding`; the story checks Alex's stuck copy on Monday, and the live panel and Lantern KPI with one run waiting for review and one held.
+- Deferred: Alex's seeded task "Corporate action breaks: 6 asks, no skill" with Fork a skill is still on Thursday after the Wednesday fork (seed text on all four days; Ideas). Run 13's "0 of 1 this week" on monthly Corporate action breaks not looked at this run. The sample team numbers that disagree between Alex's Home and Adoption are already under Needs Manish.
+- Not a problem: "Opened 1, 1 stuck run" with Live "said Yes 1 of 1": both true for Tuesday. The ladder and coverage heatmap are sample data, labelled so.
+- Learned: a rate's denominator must leave out what hasn't been decided yet. Live numbers that look right after a full walk (everything accepted) go wrong mid-walk; audit them with work left open, the same lesson as run 11's half-done tasks.
+- Next focus: F (Onboarding and first use).
