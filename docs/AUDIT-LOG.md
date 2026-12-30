@@ -20,6 +20,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Seeded data and live data take different paths. Seeded runs carry `outcome` and `summary`; runs made in the demo carry only `status` and `state`. Any screen that reads seeded fields must also read live runs (`summariseRun` in `src/lib/run-summary.ts`), or it looks right on Monday morning and wrong after the first click.
 - Two copies of the same made-up number drift apart (Alex's Home tiles in `src/app/(app)/page.tsx`, Adoption's in `adoption-client.tsx`). Grep both before changing either; sample team figures are Manish's call (see PROGRESS "Needs Manish").
 - Live rates on a handful: use `share()` from `src/lib/stats.ts` ("1 of 1" under 5, "80% (4 of 5)" from 5), never a bare percentage.
+- Onboarding: "Skip" must not finish setup (the Home card is the only way back to `/onboarding`). A stepped flow inside one `.scrollarea` keeps its scroll position between steps; scroll to the top on each step.
 - Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action.
 
 ## Ideas
@@ -37,6 +38,8 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Sarah: a run waiting for her (review or a draft's OK) could show in the workflow page's Needs attention with Open the chat. Today Needs attention lists only runs that needed a fix, including last week's that are already learned (v1.2), which need nothing from her. Lantern on that page now points at runs waiting for her (run 4); the Needs attention panel still needs Manish's call on whether it means "needs you now".
 - Sarah: on Thursday the Next lesson (Turn spotted work into a workflow) has no button, because the Larch task it points at is done. Point it at the Corporate action breaks workflow or the spotted work instead.
 - Sarah: when the 07:30 rule holds a run, a "Match without the EUR lines this once" action in Lantern (the runner has no override yet; the run sits held until she runs it again).
+- Adoption: onboarding's "Try this morning's statement" is a secondary button on the last screen; the spec puts the try before "It gets better", with "That's your first saved answer" after Accept. Worth a measured look (time to first result) if Manish wants the try earlier.
+- Sarah: onboarding step 4 cards say "45 min, 9 min each time, from your last 30 days" from fixed numbers; tie them to the workflow's `timeBefore` / `timeWith` so the onboarding and the workflow page agree.
 - Lantern: when a how-to answer is open and the next question goes to the model, the old answer stays open beside the new reply. Close a how-to Lantern when a later question isn't a how-to.
 
 ## Entries
@@ -110,3 +113,15 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Not a problem: Daily cash breaks "6 of 10 this week" on Monday morning before any run. The week figures are seeded sample data (Home's progress and the story read the same base); changing it would change the demo. Alex's Home "Where people get stuck" (14 late statements) versus Adoption's live Lantern tab (0) on a fresh reset: Home is labelled team sample data, the tab is labelled Live.
 - Learned: `getByRole('heading', { name: 'Adoption' })` also matches "The adoption ladder"; use `exact: true`. `.kpi` filtered by "Opened" also matches "Stuck runs accepted after Lantern opened". Each `npx playwright test` invocation starts its own server with a fresh in-memory PGlite, so a screenshot spec run separately starts from Monday's seed, not from what the last test did.
 - Next focus: F (Onboarding and first use).
+
+### Run 6, 30 Dec 2026, 06:20 IST
+- Focus: F (Onboarding and first use), as Sarah from Monday's Home card through every step, Skip, back through the progress bar, and Try this morning's statement; desktop dark, phone light.
+- Fixed (PR in this branch):
+  - Bug: Skip for now marked Sarah as set up, so Home's "Set up Tend for your work" card vanished and nothing else links to setup. The spec says skip at any point and pick it up later from Home. Skip is now a link to Home that changes nothing, offered on every step before the last. Hurts adoption (a person who skips the first time never sees their work laid out).
+  - Friction: on a phone each step opened where the last one was scrolled to (the next button sits below three cards), so "Tend can do part of it" and "It gets better" opened mid-page with the heading and progress off screen. Each step now starts at the top. Hurts adoption (first two minutes).
+  - Polish: Corporate action breaks sat in "Now and then" saying "~1 a week"; it now shows "1 last month, 2 so far this month". The loop example said "Tuesday: Tend called ..." on Monday's setup; it now reads "For example, Tend calls ...". Step 4's button said "Set up my workflows" but only moved to the next screen; it says "See how it gets better". On a phone the current step's label clipped mid-word ("5It gets bett"); the progress shows numbers only there, since the heading names the step.
+  - Tests: story checks the Now and then tile and the renamed button; a new phone test checks each step opens at its heading and that Skip leaves setup on Home.
+- Not a problem: "6 kinds of work" while the spec says 8: the spec counts the two spotted kinds, which show on the Workflows page as suggestions, not on the reveal. "Try this morning's statement" opens the Northbridge chat on Monday as the story expects. Mike and Alex are seeded as set up, so only Sarah sees onboarding; Alex's one-screen onboarding from the spec isn't built (a product call, not a bug).
+- Learned: the phone menu hides Reset, so an audit spec on a phone can't click it (the click waits for the whole timeout); reset on desktop first or skip it. Renaming a button breaks the audit spec too: run it once more after the change before reading the new screenshots.
+- Next focus: G (Phone and light theme), including run 4's deferred Lantern panel opening under the top bar on the workflow page.
+

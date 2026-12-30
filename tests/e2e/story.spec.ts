@@ -297,12 +297,14 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
   await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('.oblane', { hasText: 'Daily' })).toContainText('Daily cash breaks');
+  // Work that comes now and then shows its real count, not a weekly rate.
+  await expect(page.locator('.oblane', { hasText: 'Now and then' })).toContainText('1 last month, 2 so far this month');
   expect(await biggestIcon()).toBeLessThanOrEqual(32);
   await page.getByLabel('Add work Tend missed').fill('Settlement instruction changes');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'That\u2019s my work' }).click();
   await expect(page.getByRole('heading', { name: 'Tend can do part of it' })).toBeVisible();
-  await page.getByRole('button', { name: 'Set up my workflows' }).click();
+  await page.getByRole('button', { name: 'See how it gets better' }).click();
   await expect(page.getByRole('heading', { name: 'It gets better' })).toBeVisible();
   await page.getByRole('button', { name: 'Go to Home' }).click();
   await expect(page.getByRole('heading', { name: /Good morning, Sarah/ })).toBeVisible();

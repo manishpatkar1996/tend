@@ -325,3 +325,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Adoption's live figures follow the page's own rule (show the denominator, no percentage on a handful): one accepted run reads "1 of 1 runs accepted", not "100%"; from 5 it reads "80%" with "(4 of 5)". Same for "Was this right?", Lantern's Helped and Got the run through. Plurals fixed ("1 how-to question", "1 workflow run"); no answers yet says so instead of a dash and "(0 answers)".
 - A workflow Tend already did this period with no run kept yet (Weekly aged-breaks review) no longer says "No runs yet" beside "1 of 1 this week with Tend": the band says "Ran this week.", Recent runs and Lantern say so too (matching the Workflows list).
 - Tests: 116 unit, 38 e2e (story Monday checks the live tiles; the workflow page test checks the aged-breaks band).
+
+## 2026-12-30: Autopilot run 6 (Onboarding)
+- Skip for now no longer finishes setup: it goes to Home and the "Set up Tend for your work" card stays, as the spec asks (skip at any point, pick up later from Home). Skip shows on every step before the last.
+- Each step starts at the top (on a phone the next step used to open mid-page). Corporate action breaks shows its real count in "Now and then" instead of "~1 a week"; the loop example reads "For example" instead of "Tuesday" on Monday's setup; step 4's button says "See how it gets better"; the phone progress shows numbers only so the current label no longer clips.
+- Tests: 116 unit, 39 e2e (new phone test for step scroll and Skip; story checks the tile and button).
