@@ -1197,7 +1197,8 @@ h2{letter-spacing:-.02em}
 .obsl{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .obsl b{font:600 11px var(--mono)}.obsl svg{width:12px;height:12px;color:var(--moss)}
 .obseg.on{color:var(--ink)}
-@media(max-width:700px){.obsl{font-size:0}.obsl b,.obsl svg{font-size:11px}.obseg.on .obsl{font-size:12px}}
+/* Phone: numbers only; the step's heading names it (a long name clipped mid-word). */
+@media(max-width:700px){.obsl{font-size:0}.obsl b,.obsl svg{font-size:11px}}
 .obstage{animation:obin .45s cubic-bezier(.2,.7,.2,1) both}
 @keyframes obin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .obsplit2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px;align-items:center;min-height:420px}

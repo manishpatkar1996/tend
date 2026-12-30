@@ -48,3 +48,22 @@ test('A workflow, skill or chat that doesn\u2019t exist shows a page with a way 
   await page.goto('/no-such-page');
   await expect(page.getByRole('heading', { name: 'That page isn\u2019t here' })).toBeVisible();
 });
+
+test('Phone: each setup step opens at the top, and skipping keeps setup on Home', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/onboarding');
+  await page.getByRole('button', { name: 'Show me my work' }).click();
+  await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
+  await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  // The button sits far down the page on a phone; the next step still starts at its heading.
+  await page.getByRole('button', { name: 'That\u2019s my work' }).click();
+  await expect(page.getByRole('heading', { name: 'Tend can do part of it' })).toBeInViewport();
+  await page.getByRole('button', { name: 'See how it gets better' }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'See how it gets better' }).click();
+  await expect(page.getByRole('heading', { name: 'It gets better' })).toBeInViewport();
+  // Skip for now changes nothing: Home still offers setup.
+  await page.locator('.obseg').nth(3).click();
+  await page.getByRole('link', { name: 'Skip for now' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning, Sarah/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Set up my workflows' })).toBeVisible();
+});

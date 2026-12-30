@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { finishOnboarding } from '@/app/actions';
 import { Icon } from './icon';
 import { CountUp } from './motion';
@@ -15,7 +16,7 @@ const SPLIT: Record<string, [string, string]> = {
   stmt: ['Compares the custodian\u2019s positions with the books and lists the differences', 'You check the differences and query the custodian'],
   payq: ['Finds the settlement and drafts the answer for the desk', 'You send it in Teams'],
 };
-const LOOP: [string, string][] = [['You correct a result', 'Tuesday: Tend called a $1,240 FX fee \u201ctiming\u201d. You change it and say why.'], ['Tend drafts a fix', 'Overnight it writes one rule: check for an FX fee before calling a break timing.'], ['It\u2019s re-tested', 'The fix runs on your saved answers. All still right.'], ['You accept', 'It goes live for everyone using the skill. Undo any time.']];
+const LOOP: [string, string][] = [['You correct a result', 'For example, Tend calls a $1,240 FX fee \u201ctiming\u201d. You change it and say why.'], ['Tend drafts a fix', 'Overnight it writes one rule: check for an FX fee before calling a break timing.'], ['It\u2019s re-tested', 'The fix runs on your saved answers. All still right.'], ['You accept', 'It goes live for everyone using the skill. Undo any time.']];
 
 // How much of each workflow Tend does, and the time it took by hand versus with Tend (sample, from the last 30 days).
 const SHARE: Record<string, [number, string, string]> = { nda: [80, '45 min', '9 min'], stmt: [70, '40 min', '12 min'], payq: [85, '15 min', '2 min'] };
@@ -73,6 +74,9 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
   const [extra, setExtra] = useState('');
   const [loop, setLoop] = useState(0);
   const [pending, start] = useTransition();
+  const area = useRef<HTMLDivElement>(null);
+  // Each step starts at the top: on a phone the last step's button sits far down the page.
+  useEffect(() => { area.current?.scrollTo({ top: 0 }); }, [step]);
   useEffect(() => {
     if (step !== 2 || scan >= SCAN.length || scan < 0) return;
     const h = setTimeout(() => setScan((n) => n + 1), 600);
@@ -85,9 +89,13 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
   }, [step, loop]);
   const revealed = scan >= SCAN.length;
   const go = (n: number) => { setStep(n); if (n === 2 && scan < 0) setScan(0); if (n === 4) setLoop(0); };
+  // Work that comes now and then shows its real count, not a weekly rate.
+  const often = (w: Wf, lane: string) => (lane === 'Now and then' && / a week$/.test(w.per) ? w.evidence : w.per);
+  // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
+  const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
   const finish = (then: 'home' | 'try') => start(() => finishOnboarding({ notMine: workflows.filter((w) => keep[w.id] === false).map((w) => w.id), added, then }));
   return (
-    <div className="scrollarea"><div className="wrap wide onb">
+    <div className="scrollarea" ref={area}><div className="wrap wide onb">
       <nav className="obprog" aria-label="Setup steps">
         {STEPS.map((t, i) => (
           <button key={t} className={'obseg' + (i < step ? ' done' : i === step ? ' on' : '')} disabled={i >= step} aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>
@@ -102,7 +110,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
             <p className="kicker">Welcome to Tend, {first}</p>
             <h1 className="hello obbig">Most of your work has a pattern.</h1>
             <p className="sub">Tend learns it from your email, chats and tools, does the parts it can, and gets better every time you correct it. It never sends, approves or pays.</p>
-            <div className="obacts"><button className="btn pri" onClick={() => go(1)}>Show me my work</button><button className="btn ghost" onClick={() => finish('home')}>Skip for now</button></div>
+            <div className="obacts"><button className="btn pri" onClick={() => go(1)}>Show me my work</button>{skip}</div>
           </div>
           <div className="obvisual"><PatternGrid /></div>
         </div>}
@@ -112,7 +120,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
             <h1 className="hello">Connect, read only</h1>
             <p className="sub">Tend reads the last 30 days to spot work that repeats. It starts read only, and only you see what it finds.</p>
             <div className="obnever"><span className="desc">Never, whatever you connect</span><div>{NEVER.map((n) => <span key={n} className="nevchip"><Icon name="lock" /> {n}</span>)}</div></div>
-            <div className="obacts"><button className="btn pri" onClick={() => go(2)}>Look through my last 30 days</button></div>
+            <div className="obacts"><button className="btn pri" onClick={() => go(2)}>Look through my last 30 days</button>{skip}</div>
           </div>
           <div className="obvisual"><div className="obsources">{SOURCES.map(([ic, t, d], i) => (
             <div className="obsrc" key={t} style={{ animationDelay: `${i * 90}ms` }}><span className="obsic"><Icon name={ic} /></span><span><b>{t}</b><small>{d}</small></span><span className="pill"><Icon name="check" /> Read only</span></div>
@@ -130,14 +138,14 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
                 {workflows.filter((w) => (LANE[w.id] ?? 'Now and then') === lane).map((w, i) => (
                   <label className={'obtile' + (keep[w.id] === false ? ' off' : '')} key={w.id} style={{ animationDelay: `${(li * 3 + i) * 90}ms` }}>
                     <input type="checkbox" checked={keep[w.id] !== false} onChange={() => setKeep({ ...keep, [w.id]: keep[w.id] === false })} />
-                    <span><b>{w.name}</b><small>{w.per}</small></span>
+                    <span><b>{w.name}</b><small>{often(w, lane)}</small></span>
                   </label>
                 ))}
                 {lane === 'Now and then' && added.map((a) => <div className="obtile" key={a}><input type="checkbox" checked readOnly /><span><b>{a}</b><small>Added by you</small></span></div>)}
               </div>
             ))}</div>
             <div className="agentedit"><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" onClick={() => { if (extra.trim()) { setAdded([...added, extra.trim()]); setExtra(''); } }}>Add</button></div>
-            <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button></div>
+            <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button>{skip}</div>
           </>}
         </div>}
 
@@ -155,7 +163,7 @@ export function Onboarding({ first, workflows }: { first: string; workflows: Wf[
               </section>
             );
           })}</div>
-          <div className="obacts"><button className="btn pri" onClick={() => go(4)}>Set up my workflows</button></div>
+          <div className="obacts"><button className="btn pri" onClick={() => go(4)}>See how it gets better</button>{skip}</div>
         </div>}
 
         {step === 4 && <div className="obsplit2">
