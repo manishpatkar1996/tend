@@ -6,7 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { docMeta } from '@/lib/queries';
 import { costOf, llmMode, liveModel, mockModel, mockToolModel } from '@/lib/ai/models';
-import { memoryTools, readOnlyTools, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
+import { memoryTools, readOnlyTools, recentRunsFor, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
 import { memory, safely, type Remembered } from '@/lib/ai/memory';
 import { assistantStable, assistantTurn } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
@@ -84,10 +84,33 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
 }
 
 /** A deterministic reply for mock mode, built from the same context the model would get. */
-export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean }) {
+export type MockDoc = { title: string; who: string; kind: string; lines: [number, string, string][] };
+export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[] }) {
   const r = ctx.review;
   const status = (f: Finding) => r!.edits[f.check] ?? f.status;
   const cite = (f: Finding) => `${f.name ?? f.check}${f.line ? ` (line ${f.line})` : ''}: ${f.note.replace(/\.?$/, '.')}`;
+  if (r && /explained/i.test(text)) {
+    const ex = r.findings.filter((f) => ['amber', 'couldnt'].includes(status(f)));
+    return ex.length ? `${ex.length === 1 ? 'One line is' : `${ex.length} lines are`} explained: ${ex.length === 1 ? 'it differs' : 'they differ'} from the ledger, and Tend found the reason on the statement:\n${ex.map((f) => `- ${cite(f)}`).join('\n')}\n\nIf a reason looks wrong, tap the status to change it.` : 'Nothing is explained. Every line is matched or open.';
+  }
+  if (/after (sending|i send|you send)|sent the query/i.test(text)) {
+    return `Send it from your email: Tend drafts, it never sends. When ${ctx.who ?? 'the custodian'} replies, clear the break in the ledger. Until then it stays open, and a break still open after a few days comes up in the Weekly aged-breaks review.`;
+  }
+  if (/(which|what) workflow/i.test(text)) {
+    if (ctx.doc?.kind === 'corporate_action') {
+      const ca = ctx.workflows?.find((w) => /corporate action/i.test(w));
+      return ca ? `${ca} is the workflow for corporate action notices like this one. Type @ and pick it to run it here.` : 'None of your workflows handles corporate action notices yet. Forking the skill Match and explain cash breaks covers most of it.';
+    }
+    return `Daily cash breaks. It gathers the inputs, matches ${ctx.doc ? `${ctx.doc.who}\u2019s statement` : 'the statement'} to the fund ledger, explains each break with the line it came from, and drafts a query for anything still open. Type @ and pick it to run it here.`;
+  }
+  if (ctx.doc && /what does (this|the) (statement|notice|document|file) (show|say)|what(\u2019s|'s| is) in (this|the) (statement|notice|document|file)/i.test(text)) {
+    const d = ctx.doc;
+    const first = d.lines.slice(0, 6);
+    return `${d.title}. It has ${d.lines.length} lines${d.lines.length > first.length ? `; the first ${first.length}` : ''}:\n${first.map(([n, h, x]) => `- Line ${n}, ${h}: ${x}`).join('\n')}\n\nAsk about any line${d.kind === 'statement' ? ', or type @ and pick Daily cash breaks to match it to the ledger' : ''}.`;
+  }
+  if (/what can tend do/i.test(text)) {
+    return 'For cash breaks, the Daily cash breaks workflow does the morning\u2019s matching: it gathers the statement, the ledger and the expected receipts, matches every line and explains each break with the line it came from, waits for your review, then drafts a query to the custodian for anything still open. Nothing is saved until you accept, and nothing is sent. Attach a statement with +, or type @ to start.';
+  }
   if (r && /needs? my decision|decide|before i accept/i.test(text)) {
     if (r.accepted) return 'Nothing. You accepted the review.';
     const look = r.findings.filter((f) => status(f) !== 'fine');
@@ -111,6 +134,13 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
     return 'Nothing has run in this chat yet. Attach a document with +, or type @ to run a workflow or use a skill.';
   }
   return 'I can explain the checks, summarise where this stands, or tell you which workflow fits. To run work, type @ for a workflow or skill, or press + to attach a document.';
+}
+
+/** In mock mode, "what did my last runs find?" reads the runs with the recentRuns tool, as the live model would, and answers from them. */
+export function mockRunsText(r: Awaited<ReturnType<typeof recentRunsFor>>) {
+  if (!Array.isArray(r)) return 'Nothing has run for you yet. Attach a statement with + and Daily cash breaks will match it.';
+  const top = r.slice(0, 3);
+  return `Your last ${top.length === 1 ? 'run' : `${top.length} runs`}, newest first:\n${top.map((x) => `- ${x.title}${x.when ? ` (${x.when})` : ''}: ${(x.result ?? (x.status === 'done' ? 'Finished' : 'Not finished yet')).replace(/\.?$/, '.')}`).join('\n')}`;
 }
 
 /** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */
@@ -168,9 +198,11 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
   const instructions: SystemModelMessage = { role: 'system', content: assistantStable({ person: { name: persona.name, role: persona.role, team: persona.team }, facts, workflows: cd.workflows, skills: cd.skills, web }), providerOptions: CACHE };
   const history = await chatMessagesFor(db, chatId);
   const messages: ModelMessage[] = [];
+  let doc: MockDoc | undefined;
   if (chat?.documentId) {
     const [d] = await db.select().from(t.documents).where(eq(t.documents.id, chat.documentId));
     if (d) {
+      doc = { title: d.title, who: d.who, kind: d.kind, lines: d.lines };
       const docText = `(The document in this chat, ${d.fileName}:)\n${d.lines.map(([n, h, x]) => `Line ${n}. ${h}: ${x}`).join('\n')}`;
       // An uploaded PDF goes to the model too, so it can read the layout; line numbers refer to the text above.
       messages.push({ role: 'user', content: d.fileData ? [{ type: 'text', text: docText }, { type: 'file', data: d.fileData, mediaType: d.mediaType ?? 'application/pdf', filename: d.fileName }] : docText, providerOptions: CACHE }, { role: 'assistant', content: 'Noted.' });
@@ -186,7 +218,10 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
   const who = review && !live && !o.model ? (await db.select({ who: t.documents.who }).from(t.documents).where(eq(t.documents.id, review.docId)))[0]?.who : undefined;
-  const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered) ?? mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart') })));
+  const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
+  const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
+    ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
+      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name) }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };

@@ -83,3 +83,36 @@ test('a message sent while Tend is still answering waits in the box, then goes a
   expect(order).toEqual(['you', 'tend', 'you', 'tend']);
   await expect(page.locator('.a.reply').last()).toContainText('Nothing has run in this chat yet');
 });
+
+test('a run with nothing open suggests the explained lines; "my last runs" reads them with the tool', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Halden_Prime/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toContainText('0 open');
+  await page.locator('#composer-input').filter({ visible: true }).fill('What still needs my decision?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('then Accept', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  const sugg = reply.getByRole('group', { name: 'Suggested questions' });
+  await expect(sugg.getByRole('button')).toHaveText(['What was explained, and why?', 'Summarise where this stands']);
+  await sugg.getByRole('button', { name: 'What was explained, and why?' }).click();
+  await expect(page.locator('.a.reply').last()).toContainText(/lines? (is|are) explained/, { timeout: 15000 });
+
+  // In a new chat, the suggested "What did my last runs find?" reads the runs, as the live model would, and lists them.
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await page.goto('/chat');
+  await page.locator('#composer-input').filter({ visible: true }).fill('hi, where do I start?');
+  await page.keyboard.press('Enter');
+  const first = page.locator('.a.reply').last();
+  await expect(first.getByRole('group', { name: 'Suggested questions' })).toBeVisible({ timeout: 15000 });
+  await first.getByRole('button', { name: 'What did my last runs find?' }).click();
+  const runs = page.locator('.a.reply').last();
+  await expect(runs).toContainText('newest first', { timeout: 15000 });
+  await expect(runs).toContainText('Halden Prime');
+  await expect(runs).toContainText('Read your recent runs');
+});

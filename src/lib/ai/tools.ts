@@ -8,6 +8,8 @@ import * as t from '@/db/schema';
 import { PAYMENTS } from '@/lib/skills/fixtures';
 import { anthropic } from '@ai-sdk/anthropic';
 import { memory, scrubForMemory } from '@/lib/ai/memory';
+import { summariseRun } from '@/lib/run-summary';
+import { DAYS } from '@/lib/session';
 
 /** What the chat shows while a tool runs. Plain words for what Tend is doing, never the tool's name. */
 export const TOOL_LABEL: Record<string, string> = {
@@ -25,6 +27,40 @@ export const TOOL_DONE: Record<string, string> = {
 const words = (q: string) => (q.toLowerCase().match(/[a-z0-9-]{3,}/g) ?? []).filter((w) => !['the', 'and', 'fund', 'account', 'cash'].includes(w));
 /** Results are kept short: the model reads every token of them on every later step. */
 const MAX_ROWS = 6;
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+/** How recent a run is: runs made in the demo first (by id), then the seeded history by its label ("Last Fri 07:22",
+ * "Last week", "Last month"). Seeded rows were inserted per workflow, so their ids say nothing about time. */
+function recency(r: { id: number; day: number | null; when: string | null }) {
+  if (r.day != null && r.day >= 0) return 1_000_000 + r.id;
+  const w = /^Last (Mon|Tue|Wed|Thu|Fri)/.exec(r.when ?? '');
+  if (w) return 1000 + WEEKDAYS.indexOf(w[1]) * 10;
+  if (/last week/i.test(r.when ?? '')) return 900;
+  if (/last month/i.test(r.when ?? '')) return 500;
+  return 0;
+}
+
+/**
+ * This person's recent runs, newest first, as the recentRuns tool gives them to the model. Runs made in the demo carry no
+ * saved summary, so their result is read from what the runner saved (`summariseRun`), as the workflow page does.
+ */
+export async function recentRunsFor(db: Db, personaId: string, vendor?: string) {
+  const rows = (await db.select({ id: t.runs.id, title: t.runs.title, status: t.runs.status, outcome: t.runs.outcome, when: t.runs.whenLabel, day: t.runs.day, state: t.runs.state, summary: t.runs.summary })
+    .from(t.runs).where(eq(t.runs.personaId, personaId)).orderBy(desc(t.runs.id)).limit(30)).sort((a, b) => recency(b) - recency(a) || a.id - b.id);
+  const w = vendor ? words(vendor) : [];
+  const picked = (w.length ? rows.filter((r) => w.some((x) => r.title.toLowerCase().includes(x))) : rows).slice(0, MAX_ROWS);
+  if (!picked.length) return { result: vendor ? `No recent runs mentioning "${vendor}".` : 'No runs yet.' };
+  return picked.map((r) => {
+    const live = r.summary ? null : summariseRun(r, 0);
+    const s = (r.summary ?? live ?? {}) as { result?: string; why?: string };
+    return {
+      title: r.title, status: r.status,
+      outcome: r.outcome ?? (live && live.outcome !== 'wait' ? live.outcome : null),
+      when: r.when ?? (r.day != null && r.day >= 0 ? DAYS[r.day] ?? null : null),
+      result: [s.result, s.why].filter(Boolean).map((x) => x!.replace(/\.?$/, '.')).join(' ').slice(0, 200) || null,
+    };
+  });
+}
 
 export function readOnlyTools(db: Db, personaId: string) {
   return {
@@ -61,17 +97,7 @@ export function readOnlyTools(db: Db, personaId: string) {
     recentRuns: tool({
       description: 'List this person\u2019s recent workflow runs, newest first, optionally only those mentioning a custodian or broker. Returns title, status, outcome, when, and the result in a line.',
       inputSchema: z.object({ vendor: z.string().optional().describe('Only runs whose title mentions this name') }),
-      execute: async ({ vendor }) => {
-        const rows = await db.select({ title: t.runs.title, status: t.runs.status, outcome: t.runs.outcome, when: t.runs.whenLabel, summary: t.runs.summary })
-          .from(t.runs).where(eq(t.runs.personaId, personaId)).orderBy(desc(t.runs.id)).limit(30);
-        const w = vendor ? words(vendor) : [];
-        const picked = (w.length ? rows.filter((r) => w.some((x) => r.title.toLowerCase().includes(x))) : rows).slice(0, MAX_ROWS);
-        if (!picked.length) return { result: vendor ? `No recent runs mentioning "${vendor}".` : 'No runs yet.' };
-        return picked.map((r) => {
-          const s = (r.summary ?? {}) as { result?: string; why?: string };
-          return { title: r.title, status: r.status, outcome: r.outcome, when: r.when, result: [s.result, s.why].filter(Boolean).join(' ').slice(0, 200) || null };
-        });
-      },
+      execute: async ({ vendor }) => recentRunsFor(db, personaId, vendor),
     }),
     readSkill: tool({
       description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id. Use it for "why did it call this timing?" or "what changed?" questions.',
