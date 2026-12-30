@@ -18,12 +18,17 @@ import type { ReviewPayload, WrapItem } from './service';
 type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
 
-/** One card as the text the model reads. */
-function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, latestReview = true): string | null {
+/** Workflow and skill names by id, so the model reads names, never internal ids. */
+type Names = { wf: Map<string, string>; sk: Map<string, string> };
+const vs = (n: number) => `v1.${n}`;
+
+/** One card as the text the model reads. Every card the chat shows has a line here, so the model knows what the person saw. */
+function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, names: Names, latestReview = true): string | null {
   const p = m.payload as Record<string, unknown>;
+  const skill = (id: unknown) => names.sk.get(String(id ?? 'nda')) ?? 'the skill';
   switch (m.kind) {
     case 'steps': return `[Steps] ${(p.items as string[]).join('; ')}`;
-    case 'wfstart': return `[Workflow started: Daily cash breaks] Asked which statement to run.${p.picked ? ` Picked ${docs.get(p.picked as string)?.fileName}.` : ' None picked yet.'}`;
+    case 'wfstart': return `[Workflow started: ${names.wf.get(String(p.workflowId ?? 'nda')) ?? 'Daily cash breaks'}] Asked which statement to run.${p.picked ? ` Picked ${docs.get(p.picked as string)?.fileName}.` : ' None picked yet.'}`;
     case 'inputs': return `[Inputs check] ${(p.rows as [string, string, boolean, string][]).map(([n, , ok, note]) => `${n}: ${ok ? 'found' : 'missing'} (${note})`).join('; ')}. ${p.note}`;
     case 'form': return `[Questions before the match] Fund: ${p.entity}. Ledger account: ${p.po}. Counterparty type: ${p.vendorKind}. ${p.done ? 'Answered.' : 'Not answered yet.'}`;
     case 'review': {
@@ -31,13 +36,13 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
       if (!latestReview) {
         // An earlier review: the counts are enough. The latest review is the one questions are about.
         const n = (st: string) => r.findings.filter((f) => (r.edits[f.check] ?? f.status) === st).length;
-        return `[Earlier review on ${docs.get(r.docId)?.who} statement: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open. ${r.accepted ? 'Accepted.' : 'Not accepted.'}]`;
+        return `[Earlier review by ${skill(r.skillId)} ${vs(r.version)} on ${docs.get(r.docId)?.who} ${r.skillId === 'license' ? 'notice' : 'statement'}: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open. ${r.accepted ? 'Accepted.' : 'Not accepted.'}]`;
       }
       const lines = r.findings.map((f: Finding) => {
         const st = r.edits[f.check] ?? f.status;
         return `- ${f.name ?? f.check}: ${LABEL[st]}${r.edits[f.check] ? ` (changed by the person from ${LABEL[f.status]})` : ''}${r.flags[f.check] ? ` (flagged: ${r.flags[f.check]})` : ''}. ${f.note}${f.quote ? ` [line ${f.line}: "${f.quote}"]` : ''}`;
       });
-      return `[Review: Match and explain cash breaks v1.${r.version} on ${docs.get(r.docId)?.who} statement. ${r.accepted ? 'Accepted by the person.' : 'Not accepted yet.'}${r.pinned ? ' Pinned as a saved answer.' : ''}]\n${lines.join('\n')}`;
+      return `[Review: ${skill(r.skillId)} ${vs(r.version)} on ${docs.get(r.docId)?.who} ${r.skillId === 'license' ? 'notice' : 'statement'}. ${r.accepted ? 'Accepted by the person.' : 'Not accepted yet.'}${r.pinned ? ' Pinned as a saved answer.' : ''}]\n${lines.join('\n')}`;
     }
     case 'wrap': return `[What Tend took from the chat] ${(p.items as WrapItem[]).map((i) => `${i.k}: ${i.t}${i.res ? ` (${i.res})` : ''}`).join(' | ')}`;
     case 'draft': return `[Draft email to ${p.who}, not sent]\n${p.body}`;
@@ -46,6 +51,14 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
     case 'wrongskill': return '[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet.]';
     case 'note': return `[Note] ${p.text}`;
     case 'lantern': return `[Lantern opened: ${p.head ?? 'the run got stuck'}] What happened: ${p.happened} Why: ${p.why}`;
+    case 'offer': {
+      const o = p as { skillId?: string; rule: string; version: number; pass: number; total: number; pinnedFail?: number; state: string; back?: number };
+      if (o.state === 'undone') return `[Skill change undone by the person: ${skill(o.skillId)} is back to ${vs(o.back ?? o.version - 1)}. The rule "${o.rule}" no longer applies.]`;
+      if (o.state === 'held') return `[Skill change from the person's correction, not applied: ${o.pass} of ${o.total} saved answers would still be right${o.pinnedFail ? ', and a pinned answer would change' : ''}, so ${skill(o.skillId)} stays as it is. Tonight's run looks at it with similar cases. Proposed rule: "${o.rule}"]`;
+      return `[Skill updated from the person's correction: ${skill(o.skillId)} ${vs(o.version)}, rule added: "${o.rule}". ${o.total ? `Checked against ${o.total} saved answers: ${o.pass} still right.` : 'No saved answers to check against yet.'} Applied; everyone using the skill gets it from now on. The person can undo it.]`;
+    }
+    case 'esc': return '[Routed to Treasury: Halden\u2019s wire used settlement instructions that aren\u2019t on the approved list. Treasury confirms them by call-back, using the number already on file, before anything settles. Nothing was paid or sent.]';
+    case 'forked': return `[Forked Match and explain cash breaks into ${skill('license')} v1.1, now step 1 of the Corporate action breaks workflow. It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. Marked not yet checked until it has 3 accepted answers.]`;
     case 'feedback': return p.done ? `[Feedback on this run: ${p.answer}${(p.reasons as string[] | undefined)?.length ? `, ${(p.reasons as string[]).join(', ')}` : ''}]` : null;
     default: return null;
   }
@@ -59,6 +72,10 @@ const clip = (x: string, n: number) => (x.length > n ? x.slice(0, n - 1).trimEnd
 export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMessage[]> {
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id));
   const docs = new Map((await db.select(docMeta).from(t.documents)).map((d) => [d.id, d]));
+  const names: Names = {
+    wf: new Map((await db.select({ id: t.workflows.id, name: t.workflows.name }).from(t.workflows)).map((w) => [w.id, w.name])),
+    sk: new Map((await db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills)).map((k) => [k.id, k.name])),
+  };
   const lastReview = rows.filter((r) => r.kind === 'review').pop()?.id;
   const out: { role: 'user' | 'assistant'; content: string }[] = [];
   const push = (role: 'user' | 'assistant', text: string) => {
@@ -69,10 +86,12 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
   for (const m of rows) {
     const p = m.payload as Record<string, unknown>;
     if (m.kind === 'user') {
-      const bits = [p.workflowId ? `(chose the workflow ${p.workflowId === 'nda' ? 'Daily cash breaks' : p.workflowId})` : '', p.skillId ? `(chose the skill ${p.skillId})` : '', p.documentId ? `(attached ${docs.get(p.documentId as string)?.fileName})` : '', String(p.text ?? '')].filter(Boolean);
+      const wf = p.workflowId ? names.wf.get(p.workflowId as string) : undefined;
+      const sk = p.skillId ? names.sk.get(p.skillId as string) : undefined;
+      const bits = [wf ? `(chose the workflow ${wf})` : '', sk ? `(chose the skill ${sk})` : '', p.documentId ? `(attached ${docs.get(p.documentId as string)?.fileName})` : '', String(p.text ?? '')].filter(Boolean);
       push('user', bits.join(' ') || '(no text)');
     } else if (m.kind === 'assistant') { if (!p.error) push('assistant', String(p.text)); }
-    else { const c = cardText(m, docs, m.id === lastReview); if (c) push('assistant', c); }
+    else { const c = cardText(m, docs, names, m.id === lastReview); if (c) push('assistant', c); }
   }
   if (out[0]?.role === 'assistant') out.unshift({ role: 'user', content: '(opened this chat)' });
   if (out.length <= KEEP_TURNS) return out;
