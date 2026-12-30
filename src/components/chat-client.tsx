@@ -80,6 +80,9 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const lastAssistant = [...msgs].reverse().find((m) => m.kind === 'assistant' && !m.payload.error)?.id ?? null;
   const reviewMsg = [...msgs].reverse().find((m) => m.kind === 'review');
   const busy = !!waitingId || !!sent || (!!live && !live.done);
+  // The message box holds a new message only while an answer is still being written. Once the stream is done the
+  // answer is saved, so a message sent before the page catches up still lands after it.
+  const answering = !!waitingId && !live?.done;
   const docId = chat.documentId ?? null;
   const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
   const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!(reviewMsg?.payload as { accepted?: boolean } | undefined)?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])) }) : [];
@@ -100,7 +103,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
         {!live && sent && !waitingId && <div className="a live"><div className="livesteps"><span className="livestep now"><span className="pulse" aria-hidden="true" /> <span className="shimmer">Sending</span></span></div></div>}
         <div ref={end} />
       </div></div>
-      <div className="composerdock">{!atEnd && <button className="jumpend" onClick={() => { setAtEnd(true); toEnd(true); }}><Icon name="down" /> Latest</button>}<Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={send} /></div>
+      <div className="composerdock">{!atEnd && <button className="jumpend" onClick={() => { setAtEnd(true); toEnd(true); }}><Icon name="down" /> Latest</button>}<Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={send} busy={answering} /></div>
       {d && (
         <aside className="docpanel float" aria-label="Document">
           <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={() => setDoc(null)}><Icon name="x" /></button></div>

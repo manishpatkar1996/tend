@@ -10,8 +10,12 @@ export type ComposerData = {
 };
 export type ComposerInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
 
-/** The message box: type, attach a document with +, or pick a workflow or skill with @ (workflows first). */
-export function Composer({ data, onSend, placeholder, down, initial }: { data: ComposerData; onSend: (i: ComposerInput) => Promise<unknown>; placeholder?: string; down?: boolean; initial?: ComposerInput }) {
+/**
+ * The message box: type, attach a document with +, or pick a workflow or skill with @ (workflows first).
+ * `busy` is true while Tend is still writing an answer in this chat: the box stays open for typing, but nothing is sent
+ * until the answer is done, so a second question can't land above the answer to the first.
+ */
+export function Composer({ data, onSend, placeholder, down, initial, busy = false }: { data: ComposerData; onSend: (i: ComposerInput) => Promise<unknown>; placeholder?: string; down?: boolean; initial?: ComposerInput; busy?: boolean }) {
   const [t, setT] = useState('');
   const [file, setFile] = useState<string | null>(null);
   const [skillId, setSkill] = useState<string | null>(initial?.skillId ?? null);
@@ -20,6 +24,7 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const [pending, start] = useTransition();
   const [uploads, setUploads] = useState<ComposerData['documents']>([]);
   const [upMsg, setUpMsg] = useState<string | null>(null);
+  const [heldNote, setHeldNote] = useState(false);
   const [uploading, startUpload] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -41,8 +46,12 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
   const focus = () => setTimeout(() => input.current?.focus(), 0);
   const pickSkill = (id: string) => { setSkill(id); setWf(null); clearAt(); setMenu(null); focus(); };
   const pickWf = (id: string) => { setWf(id); setSkill(null); clearAt(); setMenu(null); focus(); };
-  const ready = !!(t.trim() || file || skillId || wfId) && !pending && !uploading;
+  const ready = !!(t.trim() || file || skillId || wfId) && !pending && !uploading && !busy;
+  // Once the answer is done, the note about waiting for it goes away (adjusted while rendering, not in an effect).
+  const [wasBusy, setWasBusy] = useState(busy);
+  if (busy !== wasBusy) { setWasBusy(busy); if (!busy) setHeldNote(false); }
   const go = () => {
+    if (busy && (t.trim() || file || skillId || wfId)) { setHeldNote(true); return; }
     if (!ready) return;
     const payload = { text: t.trim(), documentId: file, skillId, workflowId: wfId };
     // Clear at once so the box is ready for the next thought; put it back if sending fails.
@@ -88,6 +97,7 @@ export function Composer({ data, onSend, placeholder, down, initial }: { data: C
         }} />
       {uploading && <p className="note" style={{ margin: '2px 6px 0' }}>Reading the PDF\u2026</p>}
       {upMsg && <p className="note" role="alert" style={{ margin: '2px 6px 0' }}>{upMsg}</p>}
+      {heldNote && busy && <p className="note" role="status" style={{ margin: '2px 6px 0' }}>Tend is still answering. Send this when the answer is done, or press Stop.</p>}
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Daily cash breaks. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the statement with +.</p>}
       <div className="comprow">
