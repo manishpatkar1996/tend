@@ -116,3 +116,26 @@ test('a run with nothing open suggests the explained lines; "my last runs" reads
   await expect(runs).toContainText('Halden Prime');
   await expect(runs).toContainText('Read your recent runs');
 });
+
+test('Lantern opened by hand offers the run\u2019s next step: the review, then the draft', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toHaveText('9 matched, 2 explained, 1 open');
+  await page.locator('.chathead .lanbtn').filter({ visible: true }).click();
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  // Waiting for her review: the first button takes her to the first line to check.
+  await lan.getByRole('button', { name: 'Go to the review' }).click();
+  await expect(page.locator('.review .st.red, .review .st.amber').first()).toBeFocused();
+  // Left open while she accepts, Lantern follows the run: the draft is next, and its button writes it.
+  await page.locator('.review').getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(lan).toContainText('You reviewed it. Next step: draft custodian queries.');
+  await lan.getByRole('button', { name: 'Draft a custodian query' }).click();
+  await expect(page.locator('.formcard', { hasText: 'Hi Ravi' })).toBeVisible();
+  await expect(lan).toContainText('This run finished. Nothing is stuck.');
+  await expect(lan.getByRole('button', { name: 'Draft a custodian query' })).toHaveCount(0);
+});

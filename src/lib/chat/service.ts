@@ -313,6 +313,7 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
   const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
   const stuck = lans.find((l) => (l.payload as { runId?: number }).runId === p.runId && ['missing_input', 'stopped_input'].includes((l.payload as { trigger?: string }).trigger ?? ''));
   if (stuck) await db.insert(t.events).values({ runId: p.runId, type: 'lantern_resolved', data: { chatId, trigger: (stuck.payload as { trigger?: string }).trigger, actions: (stuck.payload as { done?: string[] }).done ?? [] } });
+  await refreshRunLantern(db, chatId);
 }
 
 /** Show the custodian query the run drafted. Tend never sends it: the person copies it into their email. */
@@ -331,6 +332,7 @@ export async function emailVendor(db: Db, personaId: string, chatId: string) {
   await add(db, chatId, personaId, 'draft', { runId: run.id, docId: d.id, who: d.who, short, ...st.draft });
   await resume(db, run.id, { approvedDraft: st.draft });
   await advanceUntilStopped(db, run.id, runnerDeps());
+  await refreshRunLantern(db, chatId);
 }
 
 /** A choice on a wrap-up item. */
@@ -537,6 +539,29 @@ export function runStateLine(status: string, st: RunState): string {
   return 'This run is still working. Its steps show in the chat as they finish.';
 }
 
+/**
+ * What Lantern opened by hand offers for a run: its next step first, when it's hers to take (go to the review she
+ * hasn't done, or draft the query she's cleared), then Ask and the workflow. Read again each time Lantern reopens.
+ */
+export function runStateTodo(run: { status: string; state: unknown; workflowId: string | null }) {
+  const st = (run.state ?? {}) as RunState;
+  const next = run.status === 'waiting' && st.waitingFor?.kind === 'review' ? [{ label: 'Go to the review', action: 'review' as const }]
+    : run.status === 'waiting' && st.waitingFor?.kind === 'ok' && /custodian quer/i.test(st.waitingFor.step) ? [{ label: 'Draft a custodian query', action: 'draft' as const }]
+    : [];
+  return [...next, { label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: wfPath(run.workflowId) }] : [])];
+}
+
+/** An open "where the run is" Lantern follows the run while it stays open: after Accept or the draft, it says what's true now. */
+async function refreshRunLantern(db: Db, chatId: string) {
+  const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  for (const l of lans) {
+    const lp = l.payload as { topic?: string; runId?: number | null; dismissed?: boolean };
+    if (lp.topic !== 'run_state' || lp.dismissed || !lp.runId) continue;
+    const [now] = await db.select().from(t.runs).where(eq(t.runs.id, lp.runId));
+    if (now) await setPayload(db, l.id, { ...l.payload, happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) });
+  }
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
   const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
@@ -548,7 +573,7 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
     const rp = reopen.payload as { topic?: string; runId?: number | null };
     const [now] = rp.topic === 'run_state' && rp.runId ? await db.select().from(t.runs).where(eq(t.runs.id, rp.runId)) : [];
-    await setPayload(db, reopen.id, { ...reopen.payload, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState) } : {}), dismissed: false });
+    await setPayload(db, reopen.id, { ...reopen.payload, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
@@ -562,7 +587,7 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const h = answer ?? (run ? {
     topic: 'run_state',
     happened: runStateLine(run.status, (run.state ?? {}) as RunState),
-    todo: [{ label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: wfPath(run.workflowId) }] : [])],
+    todo: runStateTodo(run),
     why: 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something in Tend. You can open it any time from the Lantern button or with ?.',
     learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
   } : { topic: 'general', happened: 'Lantern explains what Tend is doing and where things live. It opens by itself when a run gets stuck.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Ask \u201chow do I\u2026\u201d about anything in Tend, or press ? on any chat or workflow page.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' });
@@ -619,7 +644,7 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
   await db.insert(t.events).values({ runId, type: 'lantern_open', data: { trigger, cause: rule ? 'input_rule' : 'missing_input', missing, chatId } });
 }
 
-export async function lanternAct(db: Db, personaId: string, chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'close' | 'helpful' | 'not_helpful') {
+export async function lanternAct(db: Db, personaId: string, chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'draft' | 'close' | 'helpful' | 'not_helpful') {
   await getChat(db, chatId, personaId);
   const m = await msgById(db, chatId, msgId);
   const p = m.payload as { done?: string[]; runId?: number; trigger?: string; topic?: string; missing?: string[] };
@@ -638,6 +663,7 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
   await db.insert(t.events).values({ runId: p.runId ?? null, type: 'lantern_action', data: { action, trigger: p.trigger, chatId } });
   const [run] = p.runId ? await db.select().from(t.runs).where(eq(t.runs.id, p.runId)) : [];
   if (action === 'query') await cannedNext(db, personaId, chatId, 'lanternQuery');
+  if (action === 'draft') await emailVendor(db, personaId, chatId);
   if (action === 'rule') {
     const wf = run?.workflowId ?? (await chatWorkflow(db, chatId));
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, wf));

@@ -8,8 +8,8 @@ Take the top unticked round. Every round names who it helps; anything that needs
 |---|---|---|---|
 | 1 | Keyboard focus: the chat's Lantern button keeps focus, Lantern takes it when asked for and gives it back on Close or Escape (chat and workflow page); Today's side sheet keeps Tab inside and gives focus back; the chat title is the page's main heading | Sarah (keyboard), adoption | Done (run 18, #63) |
 | 2 | Keyboard: the review's status and flag menus (focus the first choice, arrow keys, Escape gives focus back); arrow keys on every tab row | Sarah (corrections by keyboard) | Done (run 19, #64) |
-| 3 | Chat answers that make sense: no "Why is anything marked open?" after a run with nothing open; mock answers for the five questions that get the generic reply | Sarah; CI and local demos | Done (run 20) |
-| 4 | Lantern opened by hand on a run waiting for her offers the next step as a button (Open the review, Draft a custodian query) | Sarah, adoption | |
+| 3 | Chat answers that make sense: no "Why is anything marked open?" after a run with nothing open; mock answers for the five questions that get the generic reply | Sarah; CI and local demos | Done (run 20, #65) |
+| 4 | Lantern opened by hand on a run waiting for her offers the next step as a button (Open the review, Draft a custodian query) | Sarah, adoption | Done (run 21) |
 | 5 | Sarah on a phone: a shorter chat header (Lantern on the stages row); Home's work map says Tap and opens on Lanes; tab rows show there's more | Sarah (phone) | |
 | 6 | Alex on a phone: Adoption's heatmaps readable at 390 px (labels thinned, last column shown) | Alex (phone) | |
 | 7 | Many users at once: Sarah, Mike and Alex in parallel browsers; fix crossed state, errors or slow pages | Everyone | |
