@@ -371,3 +371,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Below 1280 px Lantern sits in the chat, after the review. On a phone, with Sarah scrolled up to the review, the glowing Lantern button closed a panel she couldn't see, and a Lantern it reopened stayed off screen. The button now scrolls an open Lantern into view first and closes it only once it's in view; a Lantern it opens is scrolled to (`lanternOutOfView`, `showLantern` in `src/components/chat-client.tsx`).
 - On a phone the status menu on a review line opens leftwards (it ran 40 px off the screen), the + menu keeps inside the screen and wraps long file names, and the night screen's moon no longer covers its first paragraph.
 - Tested: typecheck, lint, 119 unit, 47 e2e (a new phone test in `m6-mobile`).
+
+## 2026-12-30: Autopilot run 32 (the chat model sees every card)
+- Skill updates from a correction (applied, held or undone), the Halden wire routed to Treasury and the corporate action fork never reached the chat model; they now do, worded as the cards are (`cardText` in `src/lib/chat/reply.ts`). The corporate action review names its own skill, not Match and explain cash breaks. Workflows and skills picked with @ go to the model by name, not id.
+- Tested: typecheck, lint, 146 unit (new `tests/unit/context.test.ts`, with a guard that fails when a new card kind has no line for the model), 58 e2e.
