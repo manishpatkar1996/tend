@@ -56,6 +56,49 @@ export function StartChip({ input, icon, children }: { input: ComposerInput; ico
   return <button className="chip" disabled={pending} onClick={() => start(async () => { await act.startChatAction(input); })}><Icon name={icon} /> {children}</button>;
 }
 
+const FOCUSABLE = 'a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const shown = (el: HTMLElement) => el.getClientRects().length > 0;
+
+/**
+ * Most chat buttons disable themselves while they work, or give way to their result (Match the statement becomes the
+ * review, Keep this right becomes Pinned, a wrap-up choice becomes its answer). The browser then drops keyboard focus to
+ * the page, and a keyboard user starts again from the top. After each update of the chat, if focus fell that way, put it
+ * back: on the same control if it's usable again, else on the next control after where it was, else in the message box.
+ */
+function useFocusKeeper(scroller: React.RefObject<HTMLDivElement | null>, msgs: ChatMsg[]) {
+  const last = useRef<{ el: HTMLElement; box: Element | null } | null>(null);
+  // Only for keyboard use: someone working with the mouse clicks where they want to go next.
+  const keyboard = useRef(false);
+  useEffect(() => {
+    const onIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (scroller.current?.contains(el)) last.current = { el, box: el.closest('.msgs > *') };
+      else if (el !== document.body) last.current = null;
+    };
+    const onKey = () => { keyboard.current = true; };
+    const onPointer = () => { keyboard.current = false; };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointer, true);
+    return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('keydown', onKey, true); document.removeEventListener('pointerdown', onPointer, true); };
+  }, [scroller]);
+  useEffect(() => {
+    const was = last.current;
+    if (!was || !keyboard.current || (document.activeElement && document.activeElement !== document.body)) return;
+    const { el, box } = was;
+    if (el.isConnected && !el.matches(':disabled')) return void el.focus({ preventScroll: true });
+    const all = [...(scroller.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(shown);
+    const follows = (n: Node, x: Node) => !!(n.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const after = (n: Node) => all.find((x) => x !== n && !n.contains(x) && follows(n, x));
+    const inBox = box ? all.filter((x) => box.contains(x)) : [];
+    // Still there but disabled for good (Pinned, a Lantern step done): the next control in its card, else the one before
+    // it (Pinned → Accept), else what follows. Gone: the rest of its card, then what follows.
+    const next = el.isConnected ? inBox.find((x) => follows(el, x)) ?? inBox.filter((x) => follows(x, el)).at(-1) ?? after(el)
+      : box?.isConnected ? inBox[0] ?? after(box) : undefined;
+    (next ?? [...document.querySelectorAll<HTMLElement>('#composer-input')].find(shown))?.focus({ preventScroll: true });
+  }, [msgs, scroller]);
+}
+
 export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
@@ -75,6 +118,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const toEnd = (smooth = false) => end.current?.scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
   useEffect(() => { if (atEnd) toEnd(); }, [msgs.length, live?.text.length, live?.steps.length, sent]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { toEnd(); }, []);
+  useFocusKeeper(scroller, msgs);
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
   const send = (i: ComposerInput) => { if (i.text) setSent({ text: i.text, after: msgs.length }); setAtEnd(true); return act.sendAction(chat.id, i); };
   const lastAssistant = [...msgs].reverse().find((m) => m.kind === 'assistant' && !m.payload.error)?.id ?? null;

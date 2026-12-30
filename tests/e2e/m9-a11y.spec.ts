@@ -291,3 +291,46 @@ test('keyboard review: J, K, E, F and A in the review', async ({ page }) => {
   await expect(page.locator('.wrapcard').getByRole('button', { name: 'Draft a custodian query' })).toBeFocused();
   await expect(page.locator('.review .keys')).toHaveCount(0);
 });
+
+// Chat buttons that give way to their result, or stay disabled once used, keep a keyboard user's place.
+test('keyboard focus stays near a chat button that disappears or disables when pressed', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // As Mike, so Sarah's story is untouched.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Halden_Prime/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  const press = async (name: string | RegExp, within = page.locator('.msgs')) => {
+    const b = within.getByRole('button', { name }).first();
+    await b.focus();
+    await page.keyboard.press('Enter');
+  };
+  // Match the statement gives way to the review: focus goes to its first line.
+  await press('Match the statement');
+  await expect(page.locator('.review .rrow .st').first()).toBeFocused();
+  // A Lantern step, once done, stays disabled: focus moves to the next step.
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  await press(/Draft a query/, lan);
+  await expect(lan.getByRole('button', { name: /Add a rule/ })).toBeFocused();
+  // Keep this right becomes Pinned: focus goes to Accept beside it.
+  await press('Keep this right', page.locator('.review'));
+  await expect(page.locator('.review').getByRole('button', { name: 'Accept', exact: true })).toBeFocused();
+  // A wrap-up choice becomes its answer: focus goes to the card's next choice.
+  await page.keyboard.press('Enter');
+  const wrapFirst = page.locator('.wrapcard').getByRole('button').first();
+  await expect(wrapFirst).toBeFocused();
+  const chosen = (await wrapFirst.textContent()) ?? '';
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.wrapcard').getByRole('button', { name: chosen, exact: true })).toHaveCount(0);
+  await expect(page.locator('.wrapcard').getByRole('button').first()).toBeFocused();
+  // With the mouse, focus isn't moved: the next click says where to go.
+  await page.locator('.fbbar').getByRole('button', { name: 'Yes' }).click();
+  await expect(page.locator('.fbbar').getByRole('button', { name: 'Yes' })).toHaveCount(0);
+  await expect(page.locator('#composer-input').filter({ visible: true })).not.toBeFocused();
+});
