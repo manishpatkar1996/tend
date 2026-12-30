@@ -53,3 +53,33 @@ test('a question about the review cites its lines, each line opens, and the ques
   await expect(decide.getByRole('button', { name: /^line \d+$/ })).toHaveCount(3);
   await expect(decide.getByRole('group', { name: 'Suggested questions' }).getByRole('button')).toHaveText(['Summarise where this stands']);
 });
+
+test('a message sent while Tend is still answering waits in the box, then goes after the answer', async ({ page }) => {
+  await asMike(page);
+  // Hold the first answer back so there's time to type while it's being written.
+  let held = false;
+  await page.route('**/api/chat/*/reply', async (route) => {
+    if (!held) { held = true; await new Promise((r) => setTimeout(r, 2500)); }
+    await route.continue();
+  });
+  await page.goto('/chat');
+  const box = page.locator('#composer-input').filter({ visible: true });
+  await box.fill('what can you help me with?');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/chat\/c/);
+  await expect(page.locator('.a.live')).toBeVisible();
+  await box.fill('Summarise where this stands');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Tend is still answering. Send this when the answer is done, or press Stop.' })).toBeVisible();
+  await expect(box).toHaveValue('Summarise where this stands');
+  await expect(page.getByRole('button', { name: 'Send' }).filter({ visible: true })).toBeDisabled();
+  await expect(page.locator('.u')).toHaveCount(1);
+  // The answer arrives; the note goes and the message sends in order.
+  await expect(page.locator('.a.reply')).toHaveCount(1, { timeout: 15000 });
+  await expect(page.getByText('Tend is still answering')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a.reply')).toHaveCount(2, { timeout: 15000 });
+  const order = await page.locator('.msgs > .u, .msgs > .a.reply').evaluateAll((els) => els.map((e) => (e.classList.contains('u') ? 'you' : 'tend')));
+  expect(order).toEqual(['you', 'tend', 'you', 'tend']);
+  await expect(page.locator('.a.reply').last()).toContainText('Nothing has run in this chat yet');
+});
