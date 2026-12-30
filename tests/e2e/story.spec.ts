@@ -344,6 +344,9 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
     await btn(page, 'Next day').click();
     await night.getByRole('button', { name: `Start ${next}` }).click({ timeout: 15000 });
   }
+  // Before the fork, the corporate action has a workflow but no skill: Home doesn't count it as ready.
+  await expect(page.locator('[data-task="in-lic"]').filter({ visible: true })).toContainText('No skill yet');
+  await expect(page.locator('.sub').filter({ visible: true })).toContainText('Tend has the right workflow ready for 3 of them.');
   // The corporate action: wrong skill, fork it, match it with the new skill.
   await page.locator('[data-task="in-lic"] .qrowact button').filter({ visible: true }).click();
   await expect(page.getByText('This is a corporate action, not a cash statement.')).toBeVisible();

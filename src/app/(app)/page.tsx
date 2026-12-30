@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
-import { coverage, progress, acceptedFixes } from '@/lib/stats';
+import { coverage, progress, acceptedFixes, taskHasSkill } from '@/lib/stats';
 import { nextLesson, doneLessons, lessonButton, LESSONS, levelFor } from '@/lib/lessons';
 import { LessonList } from '@/components/home-client';
 import { TodayList } from '@/components/today-list';
@@ -53,7 +53,10 @@ async function HomeView() {
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const waiting = tasks.filter((x) => x.grp === 'waiting').length;
-  const picked = tasks.filter((x) => x.grp !== 'waiting' && (x.workflowId || x.skillId)).length;
+  const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
+  // Tend is ready for a task only if the skill it needs exists: the Larch split has a workflow but no skill until Sarah forks one.
+  const hasSkill = (x: { skillId: string | null; workflowId: string | null }) => taskHasSkill(x, skillIds, (id) => wfs.find((w) => w.id === id)?.firstSkill);
+  const picked = tasks.filter((x) => x.grp !== 'waiting' && hasSkill(x)).length;
   const first = tasks.find((x) => x.grp === 'ready' && !x.later) ?? tasks.find((x) => x.grp === 'needs' && !x.later);
   const improve = props.filter((p) => !['new_workflow', 'add_step', 'input_change', 'workflow_change'].includes(p.kind));
   const openCount = improve.filter((p) => p.status === 'open').length;
@@ -68,7 +71,6 @@ async function HomeView() {
   const fixes = acceptedFixes(allProps) + (sarah ? (await s.db.select({ id: skillVersionsTable.id }).from(skillVersionsTable).where(andOp(eqOp(skillVersionsTable.skillId, 'nda'), eqOp(skillVersionsTable.status, 'live'), likeOp(skillVersionsTable.source, 'Sarah%')))).length : 0);
   const prog = alex ? null : progress({ persona: s.personaId, day: s.day, week, workflows: wfs, fixes });
   const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
-  const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
   const myChats = alex ? [] : await s.db.select({ id: chatsTable.id, skillId: chatsTable.skillId, workflowId: chatsTable.workflowId, documentId: chatsTable.documentId }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId));
   const replies = alex ? [] : await s.db.select({ data: eventsTable.data }).from(eventsTable).where(eqOp(eventsTable.type, 'chat_reply'));
   const edits = alex ? [] : await s.db.select({ id: signalsTable.id }).from(signalsTable).where(andOp(eqOp(signalsTable.personaId, s.personaId), eqOp(signalsTable.type, 'edit')));
@@ -103,7 +105,7 @@ async function HomeView() {
           id: it.id, grp: it.grp, type: it.type, title: it.title, meta: it.meta, sourceApp: it.sourceApp, sourceWhere: it.sourceWhere, result: it.result,
           workflowId: it.workflowId, workflowName: it.workflowId ? wf[it.workflowId] ?? null : null,
           skillName: it.skillId ? `${sk[it.skillId]}${it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}` : null,
-          noSkill: !it.skillId && it.workflowId === 'lic', coach: it.progress?.note ?? it.coach, action: it.progress ? 'Continue' : it.action,
+          noSkill: !!it.workflowId && !hasSkill(it), coach: it.progress?.note ?? it.coach, action: it.progress ? 'Continue' : it.action,
           href: it.progress ? `/chat/${it.progress.chatId}` : it.go && GO[it.go] ? GO[it.go] : null, primary: it === first, later: it.later, started: !!it.progress,
           steps: wfs.find((w) => w.id === it.workflowId)?.steps.map((x) => x.name) ?? [],
         }))} />
