@@ -347,6 +347,15 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   // Before the fork, the corporate action has a workflow but no skill: Home doesn't count it as ready.
   await expect(page.locator('[data-task="in-lic"]').filter({ visible: true })).toContainText('No skill yet');
   await expect(page.locator('.sub').filter({ visible: true })).toContainText('Tend has the right workflow ready for 3 of them.');
+  // Run workflow from its page says the step has no skill, rather than show another skill's answer.
+  await page.goto('/workflows/lic');
+  await page.getByRole('link', { name: 'Run workflow' }).filter({ visible: true }).click();
+  await btn(page, 'Send').click();
+  await expect(page.getByText('Step 2, Match the corporate action, has no skill yet, so a run would stop there.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Using Summarize a document/)).toHaveCount(0);
+  // The workflow shows by its name in her message, not its id.
+  await expect(page.locator('.u .wfchip').filter({ visible: true })).toHaveText('Corporate action breaks');
+  await page.getByRole('link', { name: 'Home' }).click();
   // The corporate action: wrong skill, fork it, match it with the new skill.
   await page.locator('[data-task="in-lic"] .qrowact button').filter({ visible: true }).click();
   await expect(page.getByText('This is a corporate action, not a cash statement.')).toBeVisible();
@@ -374,6 +383,10 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await page.locator('.wfdhead .lanbtn').filter({ visible: true }).click();
   await expect(page.getByRole('complementary', { name: 'Lantern' })).toContainText('Nothing is stuck');
   await expect(page.getByRole('complementary', { name: 'Lantern' })).not.toContainText('no skill yet');
+  // Run workflow now asks for the notice, to match with the new skill.
+  await page.getByRole('link', { name: 'Run workflow' }).filter({ visible: true }).click();
+  await btn(page, 'Send').click();
+  await expect(page.getByText('Attach the notice with + and I\u2019ll match it with Match corporate action breaks v1.1.')).toBeVisible();
   await page.goto('/workflows');
   const licRow = page.locator('[data-workflow="lic"]').filter({ visible: true });
   await expect(licRow).toContainText('A few times a month');

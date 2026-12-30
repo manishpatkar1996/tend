@@ -63,6 +63,13 @@ async function createChat(db: Db, personaId: string, day: number, o: { title: st
 /** Check a document: read it, gather the inputs (via the runner), then ask the two questions. */
 async function beginDocument(db: Db, personaId: string, day: number, chatId: string, documentId: string, taskId?: string) {
   const d = await doc(db, documentId);
+  // Once the corporate action skill is forked, a notice goes straight to it: the wrong-skill card would say there's no skill.
+  if (d.kind === 'corporate_action' && (await db.select({ id: t.skills.id }).from(t.skills).where(eq(t.skills.id, 'license'))).length) {
+    const c = await getChat(db, chatId, personaId);
+    if (c.runId && c.workflowId === 'lic') return void (await add(db, chatId, personaId, 'assistant', { text: 'This chat has matched the notice already: its review is above.' }));
+    await db.update(t.chats).set({ title: docTitle(d), documentId }).where(eq(t.chats.id, chatId));
+    return checkCreditNote(db, personaId, day, chatId, `Reading ${d.fileName}`);
+  }
   await add(db, chatId, personaId, 'steps', { items: [`Reading ${d.fileName}`, `Using ${await skillLabel(db, 'nda')}`] });
   if (d.kind === 'corporate_action') {
     await db.update(t.chats).set({ title: docTitle(d), documentId, skillId: 'nda', workflowId: null }).where(eq(t.chats.id, chatId));
@@ -95,19 +102,33 @@ async function beginDocument(db: Db, personaId: string, day: number, chatId: str
 }
 
 async function canned(db: Db, personaId: string, chatId: string, key: string) {
-  const c = CANNED[key] ?? CANNED[key.replace(/^nda$/, 'ndaClean')] ?? CANNED.summarize;
+  const c = CANNED[key] ?? CANNED[key.replace(/^nda$/, 'ndaClean')];
+  // No sample for this skill: say so under its own name, rather than show another skill's answer as if it ran.
+  if (!c) return void (await add(db, chatId, personaId, 'assistant', { text: `Nothing ran: this demo has no sample answer for ${await skillLabel(db, key)}. The Northbridge and Halden statements and the corporate action run end to end, and you can ask me about this skill.` }));
   await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, c.skill)}`] });
-  await add(db, chatId, personaId, 'canned', { key: CANNED[key] ? key : 'summarize', skillId: c.skill, ok: false });
+  await add(db, chatId, personaId, 'canned', { key: CANNED[key] ? key : 'ndaClean', skillId: c.skill, ok: false });
+}
+
+/** Run workflow (its page, Lantern's Ask, @): say what Tend can do with it now. A step with no skill stops a run, so say so
+ *  rather than show another skill's answer; the corporate action needs its notice. */
+async function startWorkflow(db: Db, personaId: string, chatId: string, workflowId: string) {
+  const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, workflowId)).orderBy(asc(t.workflowSteps.position));
+  const skills = new Set((await db.select({ id: t.skills.id }).from(t.skills)).map((s) => s.id));
+  const gapAt = steps.findIndex((s) => s.kind === 'gap' || (s.kind === 'skill' && !(s.skillId && skills.has(s.skillId))));
+  const firstAt = steps.findIndex((s) => s.kind === 'skill' && !!s.skillId && skills.has(s.skillId));
+  const say = async (text: string) => void (await add(db, chatId, personaId, 'assistant', { text }));
+  const gap = gapAt >= 0 ? `Step ${gapAt + 1}, ${steps[gapAt].name}, has no skill yet, so a run would stop there.` : '';
+  if (workflowId === 'lic') return say(gap ? `${gap} Attach the notice with + and I\u2019ll show which cash checks still apply; you can fork a skill from them.` : `Attach the notice with + and I\u2019ll match it with ${await skillLabel(db, steps[firstAt].skillId!)}.`);
+  if (gap && (firstAt < 0 || gapAt < firstAt)) return say(`${gap} Open the workflow and create a skill for that step first.`);
+  if (firstAt < 0) return say('This workflow has no skills yet. Tell me what you\u2019re working on and I\u2019ll suggest the steps.');
+  return canned(db, personaId, chatId, steps[firstAt].skillId!);
 }
 
 async function respond(db: Db, personaId: string, day: number, chatId: string, i: ChatInput) {
   if (i.documentId) return beginDocument(db, personaId, day, chatId, i.documentId);
   if (i.workflowId) {
     if (i.workflowId === 'nda') return void (await add(db, chatId, personaId, 'wfstart', { workflowId: 'nda' }));
-    const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, i.workflowId)).orderBy(asc(t.workflowSteps.position));
-    const first = steps.find((s) => s.kind === 'skill' && s.skillId);
-    if (first?.skillId) return canned(db, personaId, chatId, first.skillId);
-    return void (await add(db, chatId, personaId, 'assistant', { text: i.workflowId === 'lic' ? 'There\u2019s no corporate action skill yet. Attach the notice with + and I\u2019ll show which cash checks still apply.' : 'This workflow has no skills yet. Tell me what you\u2019re working on and I\u2019ll suggest the steps.' }));
+    return startWorkflow(db, personaId, chatId, i.workflowId);
   }
   if (i.skillId === 'nda') return void (await add(db, chatId, personaId, 'assistant', { text: 'Attach the statement with + and I\u2019ll match it against the cash ledger.' }));
   if (i.skillId) return canned(db, personaId, chatId, i.skillId);
@@ -434,15 +455,16 @@ export async function forkCreditNote(db: Db, personaId: string, day: number, cha
 }
 
 /** Run the notice through the Corporate action breaks workflow with the forked skill. */
-export async function checkCreditNote(db: Db, personaId: string, day: number, chatId: string) {
+export async function checkCreditNote(db: Db, personaId: string, day: number, chatId: string, reading?: string) {
   const c = await getChat(db, chatId, personaId);
-  if (c.runId) return;
+  // Once per chat (a second press does nothing), even when the chat matched a statement before.
+  if (c.runId && c.workflowId === 'lic') return;
   const d = await doc(db, 'license');
   // Opened from Home, the run belongs to that item, so Today keeps it with Continue until it's done.
   const [task] = await db.select({ id: t.tasks.id }).from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day), eq(t.tasks.documentId, 'license')));
   const run = await startRun(db, { workflowId: 'lic', personaId, title: docTitle(d), documentId: 'license', taskId: task?.id, day });
   await db.update(t.chats).set({ runId: run.id, workflowId: 'lic', skillId: 'license' }).where(eq(t.chats.id, chatId));
-  await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, 'license')}`, 'Finding the Larch Mining position in the fund\u2019s books'] });
+  await add(db, chatId, personaId, 'steps', { items: [...(reading ? [reading] : []), `Using ${await skillLabel(db, 'license')}`, 'Finding the Larch Mining position in the fund\u2019s books'] });
   await advanceUntilStopped(db, run.id, runnerDeps());
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   if (after.status === 'needs_input') { await resume(db, run.id, { inputs: Object.fromEntries(((after.state as RunState).missingRequired ?? []).map((n) => [n, true])) }); await advanceUntilStopped(db, run.id, runnerDeps()); }
