@@ -312,10 +312,11 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 
 /** The Lantern button in the chat header: opens Lantern for what's on screen, and shows a dot when it has something to say. Also opens with ?. */
 function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
-  const lan = [...msgs].reverse().find((x) => x.kind === 'lantern');
-  const p = lan?.payload as LanPayload | undefined;
-  const open = !!lan && !p?.dismissed;
-  const dot = !!lan && !!p?.dismissed && ['missing_input', 'stopped_input'].includes(p.trigger ?? 'missing_input');
+  // The open Lantern if there is one (the button reopens an older one about the run after a how-to answer), else the latest.
+  const lans = msgs.filter((x) => x.kind === 'lantern');
+  const lan = lans.findLast((x) => !(x.payload as LanPayload).dismissed) ?? lans.at(-1);
+  const open = !!lan && !(lan.payload as LanPayload).dismissed;
+  const dot = !open && lans.some((x) => ['missing_input', 'stopped_input'].includes((x.payload as LanPayload).trigger ?? 'missing_input'));
   const { pending, run } = useAct();
   const toggle = useCallback(() => run(() => (open && lan ? act.lanternAction(chatId, lan.id, 'close') : act.openLanternAction(chatId))), [open, lan, chatId, run]);
   useEffect(() => {

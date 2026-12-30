@@ -50,6 +50,13 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
 
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
+  // Lantern opened by hand says where the run is now: reviewed, the draft is next. Not "waiting for your review".
+  const lanBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
+  await lanBtn.click();
+  const byHand = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(byHand).toContainText('You reviewed it. Next step: draft custodian queries.');
+  await lanBtn.click();
+  await expect(byHand).toHaveCount(0);
   // The review, its sources and the feedback bar have no serious accessibility problems (once the rows have faded in).
   await page.waitForTimeout(1500);
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -70,12 +77,12 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   const how = page.getByRole('complementary', { name: 'Lantern' });
   await expect(how).toContainText('You asked how');
   await expect(how.getByRole('link', { name: 'Open Daily cash breaks settings' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
-  await how.getByRole('button', { name: 'Close' }).click();
-  await expect(how).toHaveCount(0);
 
   // Memory: what Sarah says about how she works is remembered (Mem0 live, a local stand-in in tests) and shows on her twin.
+  // A question for the model closes the how-to answer, so it doesn't sit beside the new reply.
   await page.locator('#composer-input').filter({ visible: true }).fill('Rachel Kim clears anything over $1,000,000, so loop her in.');
   await page.keyboard.press('Enter');
+  await expect(how).toHaveCount(0);
   await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
   await expect(page.locator('.a.reply').filter({ visible: true }).last()).not.toHaveText('');
   await page.getByRole('link', { name: 'Access' }).click();
@@ -418,6 +425,11 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await halden();
   await lantern.getByRole('button', { name: 'Add a rule: wait until 07:30 for every account' }).click();
   await expect(lantern.getByRole('button', { name: /Add a rule/ })).toBeDisabled();
+  // Asked how to add a rule, Lantern says the 07:30 rule is already on instead of offering it again.
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I add a rule?');
+  await page.keyboard.press('Enter');
+  await expect(lantern).toContainText('Your rule \u201cWait until 07:30 for every account\u2019s statement\u201d is on.');
+  await expect(lantern.getByRole('button', { name: /Add a rule/ })).toHaveCount(0);
   await halden();
   await expect(page.getByText('Waiting, as your input rule asks.')).toBeVisible();
   await expect(lantern).toContainText('Tend is waiting, as your input rule asks');

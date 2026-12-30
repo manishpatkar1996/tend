@@ -145,6 +145,17 @@ export async function sendInChat(db: Db, personaId: string, day: number, chatId:
   await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) && !how ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, chatId, i);
   if (how) await askLantern(db, personaId, chatId, i.text!.trim());
+  else if (needsModelReply(i)) await closeHowTo(db, chatId);
+}
+
+/** A question for the model closes an open how-to answer, so the old answer doesn't sit beside the new reply.
+ *  Lantern for a stuck run stays: it's about the run, not the last question. */
+async function closeHowTo(db: Db, chatId: string) {
+  const open = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  for (const m of open) {
+    const p = m.payload as { trigger?: string; dismissed?: boolean };
+    if (p.trigger === 'how_to' && !p.dismissed) await setPayload(db, m.id, { ...m.payload, dismissed: true });
+  }
 }
 
 /** Open a task from Home. Returns the chat to show, or null when the task isn't part of the sample story. */
@@ -476,13 +487,15 @@ export async function submitFeedback(db: Db, personaId: string, chatId: string, 
 export const HOW_TO = /^(how (do|can|should|would|does) |where (do|can|is|are) |what('s| is) the way to|is there a way to|can i (make|get|set|add|turn|stop|undo|connect|share|teach)\b)/i;
 type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string };
 type LanAnswer = { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string; topic: string };
-export function howTo(q: string, wf = 'nda'): LanAnswer | null {
+export function howTo(q: string, wf = 'nda', opts: { waitRule?: string | null } = {}): LanAnswer | null {
   const x = q.toLowerCase();
   const name = wf === 'nda' ? 'Daily cash breaks' : 'this workflow';
   // "How do I stop it waiting…" asks to turn a rule off, not to add one.
   const off = /\b(stop|turn off|switch off|remove|delete|disable|without)\b/.test(x);
+  // A 07:30 rule that's already on isn't offered again: say it's on instead.
+  const on = opts.waitRule ? ` Your rule \u201c${opts.waitRule}\u201d is on.` : '';
   const topics: [RegExp, () => LanAnswer][] = [
-    [/\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv)/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.`, todo: [{ label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') }, ...(off ? [] : [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
+    [/\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv)/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}`, todo: [{ label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') }, ...(off || on ? [] : [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
     [/\bundo\b|\brevert\b|\broll ?back\b|go back|\bfixes\b|fix history/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
     [/\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: skillPath('nda') }, { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: skillPath('nda'), learnLabel: 'What Match and explain cash breaks is good at, and not for' })],
     [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => ({ topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath(wf), learnLabel: `${name}: autonomy path` })],
@@ -502,16 +515,45 @@ async function chatWorkflow(db: Db, chatId: string) {
   return c?.workflowId ?? 'nda';
 }
 
+/** The workflow's 07:30 wait rule, when it's switched on. */
+async function waitRuleOn(db: Db, wf: string) {
+  const [w] = await db.select({ inputRules: t.workflows.inputRules }).from(t.workflows).where(eq(t.workflows.id, wf));
+  return w?.inputRules.find((r) => r.on && /07:30/.test(r.text))?.text ?? null;
+}
+
+/** Where a run is, in Lantern's words when it's opened by hand. Agrees with Today's note (`progressNote`). */
+export function runStateLine(status: string, st: RunState): string {
+  const lc = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+  if (status === 'needs_input') {
+    const needs = st.needs?.kind === 'inputs' ? st.needs : null;
+    if (needs?.rule) return `Tend is waiting, as your input rule asks: \u201c${needs.rule}\u201d. Nothing has been matched yet.`;
+    const miss = (needs?.missing ?? st.missingRequired ?? []).map(lc).join(' and ');
+    return miss ? `This run is waiting for the ${miss} before it can match.` : 'This run is waiting for an answer from you before it can match.';
+  }
+  if (status === 'waiting' && st.waitingFor?.kind === 'review') return 'Tend has matched it. It\u2019s waiting for your review.';
+  if (status === 'waiting' && st.waitingFor?.kind === 'ok') return `You reviewed it. Next step: ${lc(st.waitingFor.step)}. Nothing goes out without your OK.`;
+  if (status === 'done') return 'This run finished. Nothing is stuck.';
+  if (status === 'failed') return 'This run stopped before it finished. Ask Tend what went wrong, or run the workflow again.';
+  return 'This run is still working. Its steps show in the chat as they finish.';
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
-  const [existing] = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id)).limit(1);
-  if (!question && existing) {
-    await setPayload(db, existing.id, { ...existing.payload, dismissed: false });
+  const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
+  const existing = lanterns[0];
+  // Opening by hand reopens the last Lantern about the run. A how-to answer was about a question, not what's in front of her.
+  const reopen = question ? undefined : lanterns.find((m) => (m.payload as { trigger?: string }).trigger !== 'how_to');
+  if (reopen) {
+    if (existing.id !== reopen.id && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
+    // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
+    const rp = reopen.payload as { topic?: string; runId?: number | null };
+    const [now] = rp.topic === 'run_state' && rp.runId ? await db.select().from(t.runs).where(eq(t.runs.id, rp.runId)) : [];
+    await setPayload(db, reopen.id, { ...reopen.payload, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState) } : {}), dismissed: false });
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
   const wf = await chatWorkflow(db, chatId);
-  const answer = question ? howTo(question, wf) : null;
+  const answer = question ? howTo(question, wf, { waitRule: await waitRuleOn(db, wf) }) : null;
   if (question && !answer) return; // not about Tend: the chat model answers it
   if (existing && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
   const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
@@ -519,7 +561,7 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
   const h = answer ?? (run ? {
     topic: 'run_state',
-    happened: run.status === 'needs_input' ? 'This run is waiting for an input before it can match.' : run.status === 'done' ? 'This run finished. Nothing is stuck.' : 'This run is waiting for your review.',
+    happened: runStateLine(run.status, (run.state ?? {}) as RunState),
     todo: [{ label: 'Ask Tend about this run', action: 'ask' as const }, ...(run.workflowId ? [{ label: 'See the workflow', href: wfPath(run.workflowId) }] : [])],
     why: 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something in Tend. You can open it any time from the Lantern button or with ?.',
     learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
@@ -609,6 +651,7 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
     if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything.${held} Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
     const n = (s: string) => st.findings!.filter((f) => f.status === s).length;
     const miss = (p.missing ?? []).join(' and ');
-    await add(db, chatId, personaId, 'assistant', { text: `The run checked ${st.findings.length} things: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open${n('couldnt') ? `, and ${n('couldnt')} not checked${miss ? ` because the ${miss} wasn\u2019t in yet` : ''}` : ''}. ${miss ? `Once the ${miss} arrives, run the workflow again${done.has('rule') ? '' : ', or add the 07:30 rule so it waits next time'}.` : 'Open a line\u2019s sources in the review to see why it was called that way.'}` });
+    const ruleOn = done.has('rule') || !!(await waitRuleOn(db, run.workflowId ?? 'nda'));
+    await add(db, chatId, personaId, 'assistant', { text: `The run checked ${st.findings.length} things: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open${n('couldnt') ? `, and ${n('couldnt')} not checked${miss ? ` because the ${miss} wasn\u2019t in yet` : ''}` : ''}. ${miss ? `Once the ${miss} arrives, run the workflow again${ruleOn ? '' : ', or add the 07:30 rule so it waits next time'}.` : 'Open a line\u2019s sources in the review to see why it was called that way.'}` });
   }
 }
