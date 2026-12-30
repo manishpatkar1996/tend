@@ -14,8 +14,8 @@ Take the top unticked round. Every round names who it helps; anything that needs
 | 6 | Alex on a phone: Adoption's heatmaps readable at 390 px (labels thinned, last column shown) | Alex (phone) | Done (run 23, #68) |
 | 7 | Many users at once: Sarah, Mike and Alex in parallel browsers; fix crossed state, errors or slow pages | Everyone | Done (run 24, #69) |
 | 8 | Onboarding: step 4's time figures from each workflow's own numbers; added work capped at what the server keeps | Adoption (first two minutes) | Done (run 25, #70) |
-| 9 | Feature: keyboard review (J and K between lines, A to accept, E to change a status) | Sarah (speed before cut-off) | Done (run 26) |
-| 10 | Feature: "Since yesterday" on Home from Tuesday: what cleared overnight, replies that came in | Sarah | |
-| 11 | Tests: a routing check in mock mode (which questions open Lantern, which tool each calls) | Harness quality | |
+| 9 | Feature: keyboard review (J and K between lines, A to accept, E to change a status) | Sarah (speed before cut-off) | Done (run 26, #71) |
+| 10 | Feature: "Since yesterday" on Home from Tuesday: what cleared overnight, replies that came in | Sarah | Needs Manish: it adds new lines to the demo’s Home on Tuesday to Thursday and would repeat Today’s items (PROGRESS) |
+| 11 | Tests: a routing check in mock mode (which questions open Lantern, which tool each calls) | Harness quality | Done (run 27) |
 
 Not on the roadmap (Manish's call, see `PROGRESS.md`): the sample team numbers, what Needs attention means, seed text after the fork, a live cut-off clock, approval actions.
