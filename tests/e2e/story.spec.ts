@@ -365,6 +365,8 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(page.getByText('On its own matched 2 new statements this morning.')).toBeVisible();
   await expect(page.locator('[data-state="ready"]').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true })).toContainText('Correct a result and say why');
+  // No correction all week and Halden never opened: the lesson points at a match she can still correct.
+  await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true }).getByRole('button', { name: 'Review the Halden match' })).toBeVisible();
 
   // Edit the cash breaks workflow's steps.
   await page.goto('/workflows/nda');

@@ -6,7 +6,7 @@ export type LessonKind = 'Try' | 'Deepen' | 'Teach' | 'Expand' | 'Let go';
 export type LessonDef = { n: number; title: string; kind: LessonKind; why: string };
 /** What the lesson's button does. A task button only works while the task is on Home (it hides once opened and belongs to one day),
  * so a lesson about a task also names the statement's chat to go back to (`chat`) and a link for when neither is there (`fallback`). */
-export type LessonAction = { label: string; href?: string; taskId?: string; chat?: { documentId: string; label: string }; fallback?: { label: string; href: string } };
+export type LessonAction = { label: string; href?: string; taskId?: string; also?: { taskId: string; label: string }[]; chat?: { documentId: string; label: string }; fallback?: { label: string; href: string } };
 export type Lesson = LessonDef & { done: number; action: LessonAction | null };
 export type LessonButton = { label: string; taskId: string } | { label: string; href: string };
 
@@ -44,17 +44,26 @@ const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   1: (s) => (s.lastChat ? { label: 'Ask in the chat', href: `/chat/${s.lastChat}` } : { label: 'Start a chat', href: '/chat' }),
   2: () => ({ label: 'Try @ in a chat', href: '/chat' }),
   3: () => ({ label: 'Open the Northbridge statement', taskId: 'in-lark', chat: { documentId: 'larkspur', label: 'Open the Northbridge chat' } }),
-  4: (s) => (s.day >= 1 ? { label: 'Open the Halden statement', ...(s.day === 1 ? { taskId: 'in-corv' } : {}), chat: { documentId: 'corvane', label: 'Open the Halden chat' } } : null),
+  // Tuesday's Halden first; later in the week, a statement on Home she can still correct (Tuesday's review may be accepted
+  // already), then the Halden chat, then a new chat to run one.
+  4: (s) => (s.day >= 1 ? {
+    label: 'Open the Halden statement', ...(s.day === 1 ? { taskId: 'in-corv' } : {}),
+    also: [{ taskId: 'rd-sab', label: 'Review the Halden match' }, { taskId: 'rd-kes', label: 'Review the Northbridge match' }, { taskId: 'in-kes', label: 'Open the Northbridge statement' }],
+    chat: { documentId: 'corvane', label: 'Open the Halden chat' },
+    fallback: { label: 'Try it on a statement', href: '/chat' },
+  } : null),
   5: () => ({ label: 'See the fix', href: '#learned' }),
   6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic', chat: { documentId: 'license', label: 'Open the Larch Mining chat' }, fallback: { label: 'Fork a skill', href: '/skills/new?fork=nda' } } : { label: 'See spotted work', href: '/workflows' }),
   7: () => ({ label: 'Open Settings', href: wfPath('nda', '?tab=settings') }),
   8: () => null,
 };
 
-/** The button to show for a lesson's action: the task while it's on Home, else the chat already open for its statement, else a link. Null when there's nowhere to go. */
+/** The button to show for a lesson's action: the task while it's on Home (or another that serves, from `also`), else the chat already open for its statement, else a link. Null when there's nowhere to go. */
 export function lessonButton(a: LessonAction | null, onHome: (taskId: string) => boolean, chatFor: (documentId: string) => string | null): LessonButton | null {
   if (!a) return null;
   if (a.taskId && onHome(a.taskId)) return { label: a.label, taskId: a.taskId };
+  const other = a.also?.find((x) => onHome(x.taskId));
+  if (other) return { label: other.label, taskId: other.taskId };
   const chat = a.chat ? chatFor(a.chat.documentId) : null;
   if (chat) return { label: a.chat!.label, href: `/chat/${chat}` };
   if (a.href) return { label: a.label, href: a.href };

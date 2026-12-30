@@ -54,7 +54,6 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Adoption: definitions versioned on the page (a small "definition changed" marker on charts).
 - Lantern: cluster unanswered how-to questions into candidate topics (rules in mock mode).
 - Sarah: a run waiting for her (review or a draft's OK) could show in the workflow page's Needs attention with Open the chat. Today Needs attention lists only runs that needed a fix, including last week's that are already learned (v1.2), which need nothing from her. Lantern on that page now points at runs waiting for her (run 4); the Needs attention panel still needs Manish's call on whether it means "needs you now".
-- Sarah: on Thursday with no correction all week, Next lesson is "Correct a result and say why" with no button (no Halden chat to go back to). Point it at a Thursday statement she can correct, if the story has one.
 - Sarah: when the 07:30 rule holds a run, a "Match without the EUR lines this once" action in Lantern (the runner has no override yet; the run sits held until she runs it again).
 - Adoption: onboarding's "Try this morning's statement" is a secondary button on the last screen; the spec puts the try before "It gets better", with "That's your first saved answer" after Accept. Worth a measured look (time to first result) if Manish wants the try earlier.
 - Sarah: the Adoption-style tooltips (`data-tip`) on the workflow page and Home's work map read only on hover or focus; a screen reader gets the label but a phone gets nothing. Tap to show, if a phone audit finds it matters.
@@ -191,3 +190,11 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
   - Tests: a phone test in `m6-mobile` (each row's action under its title; the procedure box over 80% of its card).
 - Learned: a `textarea` sizes itself by its `cols` (about 20 characters) unless given a width; `min-width` alone left it narrow.
 - Next: round 15 of `docs/ROADMAP.md` (Thursday's lesson with no button).
+
+### Run 31, 30 Dec 2026, 21:02 IST (round 15)
+- Focus: A and J (Home's adoption engine), from the Ideas list: Next lesson "Correct a result and say why" later in the week.
+- Fixed (PR in this branch):
+  - Friction: from Wednesday, if Sarah hadn't corrected anything and had never opened Tuesday's Halden statement, the lesson had no button (its only target was the Halden chat). The story's own Thursday showed it that way. The lesson now points at a statement on Home she can still correct: Thursday's Halden match that Tend made on its own ("Review the Halden match"), then the Northbridge match, then Wednesday's Northbridge statement; then the Halden chat; and with none of those, "Try it on a statement" (a new chat, where + attaches one). Fresh statements come before Tuesday's chat, whose review may be accepted already. Hurts adoption most (the engine promises one next step; a lesson with no way to act is a dead end).
+  - Tests: unit for each case; the story's Thursday checks the lesson's "Review the Halden match" button.
+- Learned: a lesson's target should be something she can still do: an accepted review can't be corrected, so an open chat isn't always the right fallback.
+- Next: round 16 of `docs/ROADMAP.md` (Corporate action breaks' week figures).
