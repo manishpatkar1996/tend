@@ -7,7 +7,7 @@ import * as schema from '@/db/schema';
 import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
-import { nextLesson, doneLessons, levelFor, type LessonSignals } from '@/lib/lessons';
+import { nextLesson, doneLessons, levelFor, lessonButton, type LessonSignals } from '@/lib/lessons';
 import { draftFromSopRules, SAMPLE_SOP } from '@/lib/skills/sop';
 import { progress, acceptedFixes } from '@/lib/stats';
 
@@ -38,6 +38,24 @@ describe('adoption engine', () => {
     expect(waiting).toMatchObject({ n: 5, action: null });
     expect(waiting.why).toMatch(/overnight/);
     expect(nextLesson({ ...base, day: 2, corrected: true, improvementOpen: true })).toMatchObject({ n: 5, action: { label: 'See the fix' } });
+  });
+  it('keeps a button when the task it points at is no longer on Home', () => {
+    const none = () => null;
+    const onHome = (id: string) => id === 'in-lic';
+    // Wednesday, the Larch task still on Home: the task button.
+    const wed = nextLesson({ ...base, day: 2, improvementAccepted: true });
+    expect(lessonButton(wed.action, onHome, none)).toEqual({ label: 'Match the Larch Mining split', taskId: 'in-lic' });
+    // Opened but not forked: back to its chat, where the fork is offered.
+    expect(lessonButton(wed.action, () => false, (d) => (d === 'license' ? 'c9' : null))).toEqual({ label: 'Open the Larch Mining chat', href: '/chat/c9' });
+    // Thursday, never opened: the Larch task was Wednesday's, so fork the skill directly.
+    const thu = nextLesson({ ...base, day: 3, improvementAccepted: true });
+    expect(thu.n).toBe(6);
+    expect(lessonButton(thu.action, () => false, none)).toEqual({ label: 'Fork a skill', href: '/skills/new?fork=nda' });
+    // Monday, Northbridge opened but the run not finished: back to that chat.
+    expect(lessonButton(nextLesson(base).action, () => false, (d) => (d === 'larkspur' ? 'c1' : null))).toEqual({ label: 'Open the Northbridge chat', href: '/chat/c1' });
+    // Wednesday with no correction yet: the Halden chat from Tuesday.
+    expect(lessonButton(nextLesson({ ...base, day: 2 }).action, () => false, (d) => (d === 'corvane' ? 'c2' : null))).toEqual({ label: 'Open the Halden chat', href: '/chat/c2' });
+    expect(lessonButton(null, onHome, none)).toBeNull();
   });
   it('counts lessons from the data and names a level', () => {
     const all = { ...base, day: 3, asked: true, usedAt: true, ranToday: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };

@@ -5,7 +5,7 @@ import { DotField } from '@/components/dot-field';
 import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
 import { coverage, progress, acceptedFixes } from '@/lib/stats';
-import { nextLesson, doneLessons, LESSONS, levelFor } from '@/lib/lessons';
+import { nextLesson, doneLessons, lessonButton, LESSONS, levelFor } from '@/lib/lessons';
 import { LessonList } from '@/components/home-client';
 import { TodayList } from '@/components/today-list';
 import { WorkCloud, type CloudItem } from '@/components/work-cloud';
@@ -75,6 +75,7 @@ async function HomeView() {
   const signals = { day: s.day, ranToday: week.statementRuns > 0, asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
   const lesson = alex ? null : nextLesson(signals);
   const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
+  const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null);
   const spotted = props.filter((p) => p.kind === 'new_workflow' && p.status === 'open');
   const cloud: CloudItem[] = alex ? [] : [
     ...wfs.map((w) => {
@@ -125,7 +126,7 @@ async function HomeView() {
       <span className="kicker" style={{ display: 'block', marginTop: 10 }}>{lesson.kind}</span>
       <h3 style={{ margin: '4px 0 4px' }}>{lesson.title}</h3>
       <p className="desc" style={{ fontSize: 13.5 }}>{lesson.why}</p>
-      {lesson.action && <div style={{ marginTop: 10 }}>{lesson.action.taskId && tasks.some((x) => x.id === lesson.action!.taskId) ? <TaskButton taskId={lesson.action.taskId} label={lesson.action.label} /> : lesson.action.href ? <Link className="btn" href={lesson.action.href}>{lesson.action.label}</Link> : null}</div>}
+      {lessonBtn && <div style={{ marginTop: 10 }}>{'taskId' in lessonBtn ? <TaskButton taskId={lessonBtn.taskId} label={lessonBtn.label} /> : <Link className="btn" href={lessonBtn.href}>{lessonBtn.label}</Link>}</div>}
       <LessonList lessons={LESSONS.map((l) => ({ n: l.n, title: l.title, kind: l.kind, done: lessonsDone.has(l.n), next: l.n === lesson.n }))} />
     </section>
   );

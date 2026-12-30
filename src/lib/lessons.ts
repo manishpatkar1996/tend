@@ -4,7 +4,11 @@ import { wfPath } from '@/lib/slugs';
 
 export type LessonKind = 'Try' | 'Deepen' | 'Teach' | 'Expand' | 'Let go';
 export type LessonDef = { n: number; title: string; kind: LessonKind; why: string };
-export type Lesson = LessonDef & { done: number; action: { label: string; href?: string; taskId?: string } | null };
+/** What the lesson's button does. A task button only works while the task is on Home (it hides once opened and belongs to one day),
+ * so a lesson about a task also names the statement's chat to go back to (`chat`) and a link for when neither is there (`fallback`). */
+export type LessonAction = { label: string; href?: string; taskId?: string; chat?: { documentId: string; label: string }; fallback?: { label: string; href: string } };
+export type Lesson = LessonDef & { done: number; action: LessonAction | null };
+export type LessonButton = { label: string; taskId: string } | { label: string; href: string };
 
 export const LESSONS: LessonDef[] = [
   { n: 1, title: 'Ask Tend about a break in chat', kind: 'Try', why: 'Ask in plain words: Tend answers from the statement and the ledger.' },
@@ -39,13 +43,23 @@ export function doneLessons(s: LessonSignals): Set<number> {
 const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   1: (s) => (s.lastChat ? { label: 'Ask in the chat', href: `/chat/${s.lastChat}` } : { label: 'Start a chat', href: '/chat' }),
   2: () => ({ label: 'Try @ in a chat', href: '/chat' }),
-  3: () => ({ label: 'Open the Northbridge statement', taskId: 'in-lark' }),
-  4: (s) => (s.day === 1 ? { label: 'Open the Halden statement', taskId: 'in-corv' } : null),
+  3: () => ({ label: 'Open the Northbridge statement', taskId: 'in-lark', chat: { documentId: 'larkspur', label: 'Open the Northbridge chat' } }),
+  4: (s) => (s.day >= 1 ? { label: 'Open the Halden statement', ...(s.day === 1 ? { taskId: 'in-corv' } : {}), chat: { documentId: 'corvane', label: 'Open the Halden chat' } } : null),
   5: () => ({ label: 'See the fix', href: '#learned' }),
-  6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic' } : { label: 'See spotted work', href: '/workflows' }),
+  6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic', chat: { documentId: 'license', label: 'Open the Larch Mining chat' }, fallback: { label: 'Fork a skill', href: '/skills/new?fork=nda' } } : { label: 'See spotted work', href: '/workflows' }),
   7: () => ({ label: 'Open Settings', href: wfPath('nda', '?tab=settings') }),
   8: () => null,
 };
+
+/** The button to show for a lesson's action: the task while it's on Home, else the chat already open for its statement, else a link. Null when there's nowhere to go. */
+export function lessonButton(a: LessonAction | null, onHome: (taskId: string) => boolean, chatFor: (documentId: string) => string | null): LessonButton | null {
+  if (!a) return null;
+  if (a.taskId && onHome(a.taskId)) return { label: a.label, taskId: a.taskId };
+  const chat = a.chat ? chatFor(a.chat.documentId) : null;
+  if (chat) return { label: a.chat!.label, href: `/chat/${chat}` };
+  if (a.href) return { label: a.label, href: a.href };
+  return a.fallback ?? null;
+}
 
 /** The next lesson: the first not done, in an order that follows the story (eligible, valuable, ready). */
 export function nextLesson(s: LessonSignals): Lesson {
