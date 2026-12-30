@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { skillStatus, coverage, health, share, plural, liveRuns, runStanding, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -77,5 +77,23 @@ describe('liveRuns (Adoption live numbers)', () => {
     expect(runStanding('waiting', { waitingFor: { kind: 'review' } })).toBe('waiting_review');
     expect(runStanding('needs_input', null)).toBe('stopped');
     expect(runStanding('done', null)).toBe('reviewed');
+  });
+});
+
+describe('taskHasSkill (Home: what Tend is ready for)', () => {
+  const first = (id: string) => ({ nda: 'nda', lic: 'license', gap: null } as Record<string, string | null>)[id];
+  it('a task with its own skill is ready while that skill exists', () => {
+    expect(taskHasSkill({ skillId: 'pay', workflowId: null }, new Set(['pay']), first)).toBe(true);
+    expect(taskHasSkill({ skillId: 'pay', workflowId: null }, new Set(), first)).toBe(false);
+  });
+  it('a workflow task is ready only once its first skill exists (the corporate action before and after the fork)', () => {
+    expect(taskHasSkill({ skillId: null, workflowId: 'nda' }, new Set(['nda']), first)).toBe(true);
+    expect(taskHasSkill({ skillId: null, workflowId: 'lic' }, new Set(['nda']), first)).toBe(false);
+    expect(taskHasSkill({ skillId: null, workflowId: 'lic' }, new Set(['nda', 'license']), first)).toBe(true);
+    expect(taskHasSkill({ skillId: null, workflowId: 'gap' }, new Set(['nda']), first)).toBe(false);
+  });
+  it('no workflow and no skill is not ready; an unknown workflow keeps the benefit of the doubt', () => {
+    expect(taskHasSkill({ skillId: null, workflowId: null }, new Set(['nda']), first)).toBe(false);
+    expect(taskHasSkill({ skillId: null, workflowId: 'someone-elses' }, new Set(), first)).toBe(true);
   });
 });

@@ -39,6 +39,18 @@ export function health(outcomes: (string | null)[]): Health {
   return { cls: 'none', label: 'No runs yet' };
 }
 
+/**
+ * Whether Tend has a skill for a task today: its own skill exists, or its workflow's first skill does.
+ * A workflow whose skill isn't made yet (Corporate action breaks before Sarah forks one) has none.
+ * `firstSkill` returns undefined for a workflow it doesn't know; those keep the benefit of the doubt.
+ */
+export function taskHasSkill(task: { skillId: string | null; workflowId: string | null }, skills: Set<string>, firstSkill: (workflowId: string) => string | null | undefined): boolean {
+  if (task.skillId) return skills.has(task.skillId);
+  if (!task.workflowId) return false;
+  const first = firstSkill(task.workflowId);
+  return first === undefined ? true : !!first && skills.has(first);
+}
+
 /** The four numbers on Home that move with adoption (spec section 12). Private to the person. */
 export type Progress = { minutes: number; usual: number; inUse: number; workflows: number; fixes: number; percentile: number | null };
 
