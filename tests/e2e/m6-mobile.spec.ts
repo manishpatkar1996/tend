@@ -86,3 +86,42 @@ test('Phone: each setup step opens at the top, and skipping keeps setup on Home'
   await expect(page.getByRole('heading', { name: /Good morning, Sarah/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Set up my workflows' })).toBeVisible();
 });
+
+test('Phone: the Lantern button shows a Lantern scrolled out of sight before it closes it; menus stay on screen', async ({ page }) => {
+  // As Mike, so Sarah's story is untouched.
+  await signIn(page);
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  // The + menu keeps inside the screen, long file names included.
+  const plus = page.locator('.attachmenu').filter({ visible: true });
+  const pb = (await plus.boundingBox())!;
+  expect(pb.x).toBeGreaterThanOrEqual(0);
+  expect(pb.x + pb.width).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: /Halden_Prime/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  const lantern = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(lantern).toContainText('The EUR statement hadn\u2019t arrived');
+  // The status menu on a line opens leftwards from the status, inside the screen.
+  await page.locator('.review [data-check="fx"] .st').click();
+  const menu = page.locator('.review .menu');
+  const mb = (await menu.boundingBox())!;
+  expect(mb.x + mb.width).toBeLessThanOrEqual(390);
+  await page.keyboard.press('Escape');
+  await page.locator('.review .count').click();
+  // On a phone Lantern sits in the chat below the review. Scrolled up to the review, the button brings it into view.
+  await page.locator('.scrollarea').filter({ visible: true }).evaluate((e) => e.scrollTo(0, 0));
+  await expect(lantern).not.toBeInViewport();
+  const lanBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
+  await lanBtn.click();
+  await expect(lantern.getByText('What happened')).toBeInViewport();
+  await expect(lanBtn).toHaveAttribute('aria-pressed', 'true');
+  // In view, the same button closes it, and opens it again where she can see it.
+  await lanBtn.click();
+  await expect(lantern).toHaveCount(0);
+  await page.locator('.scrollarea').filter({ visible: true }).evaluate((e) => e.scrollTo(0, 0));
+  await lanBtn.click();
+  await expect(lantern.getByText('What happened')).toBeInViewport();
+});
