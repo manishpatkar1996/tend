@@ -248,3 +248,12 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
   - Tests: the story's Tuesday setup adds five, checks the note and the box gone, and checks Daily cash breaks' card shows its own times.
 - Learned: the "two copies of a made-up number" issue (Recurring issues) covers onboarding too; grep for a number's text across `src/components` before trusting a screen's figures.
 - Next: round 9 of `docs/ROADMAP.md` (keyboard review: J, K, A, E).
+
+### Run 26, 30 Dec 2026, 20:04 IST (round 9)
+- Focus: J (a feature from the roadmap): keyboard review, as Mike on Northbridge.
+- Built (PR in this branch):
+  - Feature: with focus in the review, J and K move between lines (focus on each line's status), E opens the line's status menu, F its flag menu, A accepts. J with nothing focused starts on the latest review's first line. A hint under the review says so (hidden on phones, like Today's). Helps Sarah: twelve lines before 10:00 without reaching for the mouse; how we'd know: keyboard Accepts in the event log, if Manish wants them counted.
+  - Bug: pressing Enter on Accept replaced the button with a pill and dropped keyboard focus to the page. Accept (by key or button) now moves focus to the next step, the wrap-up's "Draft a custodian query", once the accepted review is on screen.
+  - Tests: a keyboard review test in `m9-a11y` as Mike (J from the page, J and K, E and F with Escape back, A, focus on the next step, the hint gone).
+- Learned: focusing something the server is about to render must wait for the render, not the action's promise: a `requestAnimationFrame` after `await action()` passed alone and failed under the full suite's load. An effect on the state that render brings (`p.accepted`) is reliable; repeat the tests with `--repeat-each=2` to shake such races out.
+- Next: round 10 of `docs/ROADMAP.md` ("Since yesterday" on Home).

@@ -258,8 +258,46 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   }, [menu]);
   const edited = Object.keys(p.edits).length > 0;
   const flagged = Object.keys(p.flags).length > 0;
+  // Accept replaces its button with a pill, which would drop keyboard focus to the page: once the accepted review and
+  // its wrap-up are on screen (the same render), focus moves on to the next step.
+  const focusNext = useRef(false);
+  const accept = () => { focusNext.current = true; run(() => act.acceptAction(ctx.chatId, m.id)); };
+  useEffect(() => {
+    if (!p.accepted || !focusNext.current) return;
+    focusNext.current = false;
+    document.querySelector<HTMLElement>('.wrapcard .wnext button, .wrapcard button')?.focus({ preventScroll: true });
+  }, [p.accepted]);
+  // Keyboard review, with focus in the review: J and K move between lines, E changes a line's status, F flags it, A accepts.
+  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (p.accepted || e.metaKey || e.ctrlKey || e.altKey) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('.menu') || el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('.rrow')];
+    const at = rows.findIndex((r) => r.contains(el));
+    const k = e.key.toLowerCase();
+    if (k === 'j' || k === 'k') {
+      e.preventDefault();
+      const n = at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + (k === 'j' ? 1 : -1)));
+      rows[n]?.querySelector<HTMLElement>('.st')?.focus();
+    } else if (k === 'e' && at >= 0) { e.preventDefault(); setMenu('st-' + at); }
+    else if (k === 'f' && at >= 0) { e.preventDefault(); setMenu('fl-' + at); }
+    else if (k === 'a' && !pending) { e.preventDefault(); accept(); }
+  };
+  // J with nothing focused starts the keyboard review on the latest review's first line.
+  useEffect(() => {
+    if (p.accepted) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'j' || e.metaKey || e.ctrlKey || e.altKey || document.activeElement !== document.body) return;
+      const last = [...document.querySelectorAll('.msgs .review')].at(-1);
+      if (last !== root.current) return;
+      e.preventDefault();
+      root.current?.querySelector<HTMLElement>('.rrow .st')?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [p.accepted]);
   return (
-    <div className="review" ref={root} style={pending ? { opacity: 0.8 } : undefined}>
+    <div className="review" ref={root} style={pending ? { opacity: 0.8 } : undefined} onKeyDown={keys}>
       <div className="rhead"><h2>{doc?.who} {p.skillId === 'license' ? 'corporate action' : 'statement'}{p.rerun ? ', re-run' : ''}</h2>
         <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Match and explain cash breaks'} {vs(p.version)}</span>
         <span className="count"><b>{counts.fine}</b> matched, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> explained, <b style={{ color: 'var(--red)' }}>{counts.red}</b> open{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
@@ -287,11 +325,12 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       })}
       {doc && doc.couldnt.length > 0 && <div className="couldnt"><b>Couldn&rsquo;t check</b>{doc.couldnt.map((x) => <span key={x}>{x}</span>)}</div>}
       <div className="rfoot">
-        {p.accepted ? <span className="pill"><Icon name="check" /> Accepted</span> : <button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptAction(ctx.chatId, m.id))}>Accept</button>}
+        {p.accepted ? <span className="pill"><Icon name="check" /> Accepted</span> : <button className="btn pri" disabled={pending} onClick={accept}>Accept</button>}
         <button className="btn" disabled={pending || p.pinned} onClick={() => run(() => act.pinAction(ctx.chatId, m.id))}>{p.pinned ? 'Pinned' : 'Keep this right'}</button>
         {p.tokens ? <span className="meta" title="Model tokens and list-price cost for this check">{p.tokens.toLocaleString()} tokens, {money(p.cost ?? 0)}</span> : null}
         <span className="meta">{p.accepted ? (p.findings.every((f) => f.quoteOk !== false) ? 'Every quote matched the statement.' : 'Some quotes didn\u2019t match the statement.') : edited || flagged ? 'Accept when the rest looks right.' : 'Check the open and explained lines. Tap a status to change it, or flag a line, then Accept.'}</span>
       </div>
+      {!p.accepted && <p className="keys desc"><kbd>J</kbd> <kbd>K</kbd> to move between lines, <kbd>E</kbd> to change a status, <kbd>F</kbd> to flag, <kbd>A</kbd> to accept</p>}
     </div>
   );
 }

@@ -13,8 +13,8 @@ Take the top unticked round. Every round names who it helps; anything that needs
 | 5 | Sarah on a phone: a shorter chat header (Lantern on the stages row); Home's work map says Tap and opens on Lanes; tab rows show there's more | Sarah (phone) | Done (run 22, #67) |
 | 6 | Alex on a phone: Adoption's heatmaps readable at 390 px (labels thinned, last column shown) | Alex (phone) | Done (run 23, #68) |
 | 7 | Many users at once: Sarah, Mike and Alex in parallel browsers; fix crossed state, errors or slow pages | Everyone | Done (run 24, #69) |
-| 8 | Onboarding: step 4's time figures from each workflow's own numbers; added work capped at what the server keeps | Adoption (first two minutes) | Done (run 25) |
-| 9 | Feature: keyboard review (J and K between lines, A to accept, E to change a status) | Sarah (speed before cut-off) | |
+| 8 | Onboarding: step 4's time figures from each workflow's own numbers; added work capped at what the server keeps | Adoption (first two minutes) | Done (run 25, #70) |
+| 9 | Feature: keyboard review (J and K between lines, A to accept, E to change a status) | Sarah (speed before cut-off) | Done (run 26) |
 | 10 | Feature: "Since yesterday" on Home from Tuesday: what cleared overnight, replies that came in | Sarah | |
 | 11 | Tests: a routing check in mock mode (which questions open Lantern, which tool each calls) | Harness quality | |
 
