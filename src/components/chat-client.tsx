@@ -319,7 +319,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
-type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'review'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();
@@ -333,7 +333,8 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <h3>What to do</h3>
       <div className="lantodo">{p.todo.map((t) => t.href
         ? <Link key={t.label} className="btn sm" href={t.href}>{t.label}</Link>
-        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action!))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
+        : t.action === 'review' ? <button key={t.label} className="btn sm" onClick={goToReview}>{t.label}</button>
+        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action as Exclude<typeof t.action, 'review' | undefined>))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
       <h3>Why</h3><p>{p.why}</p>
       <h3>Learn more</h3><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
       <div className="lanhelp">{p.helpful === undefined
@@ -356,6 +357,13 @@ function lanternOutOfView(id: number | string): HTMLElement | null {
 }
 function showLantern(el: HTMLElement) {
   el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+/** Lantern's "Go to the review": scroll to the latest review and put focus on the first line to check, else on Accept. */
+function goToReview() {
+  const r = [...document.querySelectorAll<HTMLElement>('.msgs .review')].at(-1);
+  if (!r) return;
+  r.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  r.querySelector<HTMLElement>('.st.red:not(:disabled), .st.amber:not(:disabled), .rfoot .btn.pri')?.focus({ preventScroll: true });
 }
 function focusLanternButton() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>('.chathead .lanbtn')?.focus());

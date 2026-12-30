@@ -199,3 +199,12 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
   - Tests: unit for suggestions with counts, the mock answers and the runs order; e2e in `m10-chat` (a Halden chat suggests and answers the explained lines; a new chat's "What did my last runs find?" lists runs with the tool's note).
 - Learned: "seeded rows share one time" (Recurring issues) also hides in tools the live model calls; anything that claims "newest first" over seeded rows needs a real recency key. The unit test for the runs answer passed while the text ran sentences together; a screenshot of the answer caught it.
 - Next: round 4 of `docs/ROADMAP.md` (Lantern by hand offers the next step).
+
+### Run 21, 30 Dec 2026, 19:01 IST (round 4)
+- Focus: D (Lantern), as Mike on Northbridge: Lantern opened by hand before the review, left open through Accept and the draft; as Sarah, the story's Lantern by hand after Accept.
+- Fixed (PR in this branch):
+  - Friction: Lantern opened by hand on a run waiting for her offered only "Ask Tend about this run" and "See the workflow", so the guide she opened when unsure didn't point at the step in front of her. Its first button is now the run's next step: "Go to the review" (scrolls to the review and puts focus on the first open or explained line, else Accept) while it waits for her review, then "Draft a custodian query" once she's accepted. Hurts Sarah and adoption (Lantern should move her on, not only explain).
+  - Bug: a Lantern left open while she accepted kept saying "Tend has matched it. It's waiting for your review." until she closed and reopened it (run 14 fixed the reopen, not the open panel). An open "where the run is" Lantern now follows the run after Accept and after the draft ("This run finished").
+  - Tests: unit for the next-step buttons, the draft from Lantern (once, even pressed twice) and the open Lantern after Accept; e2e as Mike (Go to the review focuses a line, Lantern follows Accept, its draft button writes the draft); the story checks the button after Accept. `docs/LANTERN-AUDIT.md` scenarios 18 and 19.
+- Learned: a Lantern payload is a snapshot; besides reopening (run 14), anything that moves the run on (Accept, the draft) must refresh an open one. `refreshRunLantern` in `service.ts` does it for the run-state Lantern; a stuck Lantern keeps its own wording.
+- Next: round 5 of `docs/ROADMAP.md` (Sarah on a phone).

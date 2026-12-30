@@ -55,6 +55,7 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   await lanBtn.click();
   const byHand = page.getByRole('complementary', { name: 'Lantern' });
   await expect(byHand).toContainText('You reviewed it. Next step: draft custodian queries.');
+  await expect(byHand.getByRole('button', { name: 'Draft a custodian query' })).toBeVisible();
   await lanBtn.click();
   await expect(byHand).toHaveCount(0);
   // The review, its sources and the feedback bar have no serious accessibility problems (once the rows have faded in).

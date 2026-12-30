@@ -166,12 +166,15 @@ describe('feedback and Lantern', () => {
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
     await chat.askLantern(db, 'mike', id, null);
     expect(String((await last(id, 'lantern')).payload.happened)).toBe('Tend has matched it. It\u2019s waiting for your review.');
+    // Its first button is the next step: the review she hasn't done.
+    expect(((await last(id, 'lantern')).payload.todo as { label: string }[]).map((x) => x.label)).toEqual(['Go to the review', 'Ask Tend about this run', 'See the workflow']);
     await chat.lanternAct(db, 'mike', id, (await last(id, 'lantern')).id, 'close');
     await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
     // Reopening the same Lantern reads the run again: she has reviewed it since.
     await chat.askLantern(db, 'mike', id, null);
     expect((await last(id, 'lantern')).payload).toMatchObject({ dismissed: false });
     expect(String((await last(id, 'lantern')).payload.happened)).toMatch(/^You reviewed it\. Next step: draft custodian queries\./);
+    expect(((await last(id, 'lantern')).payload.todo as { label: string }[])[0]).toEqual({ label: 'Draft a custodian query', action: 'draft' });
     // With the 07:30 rule on, "how do I add a rule" says it's on and doesn't offer it.
     const on = chat.howTo('How do I add a rule?', 'nda', { waitRule: 'Wait until 07:30 for every account\u2019s statement' });
     expect(on?.happened).toMatch(/Your rule \u201cWait until 07:30 for every account\u2019s statement\u201d is on\./);
@@ -192,6 +195,23 @@ describe('feedback and Lantern', () => {
     await chat.askLantern(db, 'mike', h, null);
     const back = (await msgs(h)).filter((m) => m.kind === 'lantern' && !m.payload.dismissed);
     expect(back.map((m) => m.payload.trigger)).toEqual(['missing_input']);
+  });
+  it('Lantern\u2019s "Draft a custodian query" writes the draft, and an open Lantern follows the run', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    // Opened before Accept and left open, it says what's true after Accept without reopening.
+    await chat.askLantern(db, 'mike', id, null);
+    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+    expect(String((await last(id, 'lantern')).payload.happened)).toMatch(/^You reviewed it\. Next step: draft custodian queries\./);
+    const lan = await last(id, 'lantern');
+    await chat.lanternAct(db, 'mike', id, lan.id, 'draft');
+    expect((await msgs(id)).filter((m) => m.kind === 'draft')).toHaveLength(1);
+    const after = (await last(id, 'lantern')).payload;
+    expect(after).toMatchObject({ happened: 'This run finished. Nothing is stuck.', done: ['draft'] });
+    expect((after.todo as { label: string }[]).map((x) => x.label)).toEqual(['Ask Tend about this run', 'See the workflow']);
+    // Pressed again (a double click), it doesn't write a second draft.
+    await chat.lanternAct(db, 'mike', id, lan.id, 'draft');
+    expect((await msgs(id)).filter((m) => m.kind === 'draft')).toHaveLength(1);
   });
   it('accepting a review asks for feedback; Partly with a reason is stored with its cause', async () => {
     const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
