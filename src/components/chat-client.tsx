@@ -285,11 +285,11 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as unknown as ReviewPayload;
   const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  // Closing a menu by choosing or with Escape puts focus back on the button that opened it.
+  // Closing a menu by choosing or with Escape puts focus back on the button that opened it, at once: a key pressed
+  // straight after Escape (A to accept) must land in the review, not on the page.
   const closeMenu = (refocus: boolean) => {
-    const id = menu;
+    if (refocus && menu) root.current?.querySelector<HTMLElement>(`[data-menu="${menu}"]`)?.focus({ preventScroll: true });
     setMenu(null);
-    if (refocus && id) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-menu="${id}"]`)?.focus({ preventScroll: true }));
   };
   const { pending, run } = useAct();
   const doc = ctx.docs[p.docId];
