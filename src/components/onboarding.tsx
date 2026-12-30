@@ -5,7 +5,7 @@ import { finishOnboarding } from '@/app/actions';
 import { Icon } from './icon';
 import { CountUp } from './motion';
 
-type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; steps: { name: string; kind: string; skill: string | null }[] };
+type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; timeBefore: string | null; timeWith: string | null; steps: { name: string; kind: string; skill: string | null }[] };
 const STEPS = ['The idea', 'Connect', 'Your work', 'What Tend can do', 'It gets better'];
 const SOURCES: [string, string, string][] = [['mail', 'Email', 'Outlook and the custodian statements inbox. Senders, subjects and attachments'], ['chat', 'Chats', 'Teams. Questions from the desk'], ['file', 'Documents', 'SharePoint. Statements, procedures and break reports you opened'], ['cal', 'Calendar', 'Recurring meetings and month-end close']];
 const SCAN: [string, string][] = [['214 emails', 'from 38 senders, 96 with statements attached'], ['61 chat threads', 'in Teams, mostly the trading desk'], ['20 days of statements', 'Northbridge and Halden, USD and EUR'], ['6 kinds of work', 'that come back again and again']];
@@ -19,7 +19,10 @@ const SPLIT: Record<string, [string, string]> = {
 const LOOP: [string, string][] = [['You correct a result', 'For example, Tend calls a $1,240 FX fee \u201ctiming\u201d. You change it and say why.'], ['Tend drafts a fix', 'Overnight it writes one rule: check for an FX fee before calling a break timing.'], ['It\u2019s re-tested', 'The fix runs on your saved answers. All still right.'], ['You accept', 'It goes live for everyone using the skill. Undo any time.']];
 
 // How much of each workflow Tend does, and the time it took by hand versus with Tend (sample, from the last 30 days).
-const SHARE: Record<string, [number, string, string]> = { nda: [80, '45 min', '9 min'], stmt: [70, '40 min', '12 min'], payq: [85, '15 min', '2 min'] };
+// The share of each workflow Tend does. The times come from the workflow itself, as its page shows them.
+const SHARE: Record<string, number> = { nda: 80, stmt: 70, payq: 85 };
+/** Most pieces of added work setup keeps (the server keeps the same number). */
+const MAX_ADDED = 5;
 const NEVER = ['Send', 'Approve', 'Pay', 'Clear a break', 'Move cash'];
 
 /** The opening picture: four weeks of work, where the same jobs light up on the same days. */
@@ -94,7 +97,8 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
   // Work typed in twice is added once.
-  const addExtra = () => { const v = extra.trim(); if (v && !added.some((a) => a.toLowerCase() === v.toLowerCase())) setAdded([...added, v]); setExtra(''); };
+  const full = added.length >= MAX_ADDED;
+  const addExtra = () => { const v = extra.trim(); if (v && !full && !added.some((a) => a.toLowerCase() === v.toLowerCase())) setAdded([...added, v]); setExtra(''); };
   // The cards on "Tend can do part of it" are the ones still ticked, so the copy counts them.
   const fits = workflows.filter((w) => SPLIT[w.id] && keep[w.id] !== false);
   const fitsLine = fits.length === 0 ? 'You unticked the work Tend fits best. Tick it again in Your work to see what Tend would do, or carry on.' : `${fits.length === 1 ? 'The one' : fits.length === 2 ? 'The two' : 'The three'} that take${fits.length === 1 ? 's' : ''} you longest and fit${fits.length === 1 ? 's' : ''} best. Each starts the same way: Tend does the steps, you check once at the end.`;
@@ -149,7 +153,9 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
                 {lane === 'Now and then' && added.map((a) => <div className="obtile" key={a}><input type="checkbox" checked readOnly /><span><b>{a}</b><small>Added by you</small></span></div>)}
               </div>
             ))}</div>
-            <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>
+            {full
+              ? <p className="desc" role="status">That&rsquo;s {MAX_ADDED} added. Add more later from Workflows with Create a workflow.</p>
+              : <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>}
             <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button>{skip}</div>
           </>}
         </div>}
@@ -158,13 +164,14 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
           <h1 className="hello">Tend can do part of it</h1>
           <p className="sub" style={{ maxWidth: '64ch' }}>{fitsLine}</p>
           <div className="obsplit">{fits.map((w, i) => {
-            const [share, before, after] = SHARE[w.id] ?? [70, '', ''];
+            const share = SHARE[w.id] ?? 70;
+            const [before, after] = [w.timeBefore, w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? w.timeWith : null];
             return (
               <section className="panel obcard" key={w.id} style={{ animationDelay: `${i * 110}ms` }}><h3>{w.name}</h3>
                 <div className="obshare" role="img" aria-label={`Tend does about ${share}%, you do the rest`}><i className="t" style={{ flexGrow: share }}><span>Tend</span></i><i className="y" style={{ flexGrow: 100 - share }}><span>You</span></i></div>
                 <div className="obrow"><span className="who tend">Tend</span><span>{SPLIT[w.id][0]}</span></div>
                 <div className="obrow"><span className="who you">You</span><span>{SPLIT[w.id][1]}</span></div>
-                {before && <p className="obtime"><s>{before}</s> <b>{after}</b> <span className="desc">each time, from your last 30 days</span></p>}
+                {before && after && <p className="obtime"><s>{before}</s> <b>{after}</b> <span className="desc">each time, from your last 30 days</span></p>}
               </section>
             );
           })}</div>

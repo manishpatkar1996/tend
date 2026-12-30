@@ -227,7 +227,7 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[]; 
   const personaId = await getPersonaId();
   const { workflows: wfs, workflowSteps: ws } = await import('@/db/schema');
   for (const id of o.notMine) await db.update(wfs).set({ ownerId: null }).where(and(eq(wfs.id, id), eq(wfs.ownerId, personaId)));
-  for (const name of o.added.slice(0, 5)) {
+  for (const name of o.added.slice(0, 5)) { // the setup screen stops at five too
     const id = 'cw-' + crypto.randomUUID().slice(0, 8);
     await db.insert(wfs).values({ id, ownerId: personaId, name: name.slice(0, 80), description: 'Added by you. Tend will learn its steps as you work', perLabel: 'Added by you', isNew: true });
     await db.insert(ws).values([{ workflowId: id, position: 0, name: 'Steps to work out with you', kind: 'gap', skillId: null, description: 'No skill yet', gate: false }]);
