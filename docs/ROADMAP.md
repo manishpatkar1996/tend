@@ -16,6 +16,18 @@ Take the top unticked round. Every round names who it helps; anything that needs
 | 8 | Onboarding: step 4's time figures from each workflow's own numbers; added work capped at what the server keeps | Adoption (first two minutes) | Done (run 25, #70) |
 | 9 | Feature: keyboard review (J and K between lines, A to accept, E to change a status) | Sarah (speed before cut-off) | Done (run 26, #71) |
 | 10 | Feature: "Since yesterday" on Home from Tuesday: what cleared overnight, replies that came in | Sarah | Needs Manish: it adds new lines to the demo’s Home on Tuesday to Thursday and would repeat Today’s items (PROGRESS) |
-| 11 | Tests: a routing check in mock mode (which questions open Lantern, which tool each calls) | Harness quality | Done (run 27) |
+| 11 | Tests: a routing check in mock mode (which questions open Lantern, which tool each calls) | Harness quality | Done (run 27, #72) |
 
 Not on the roadmap (Manish's call, see `PROGRESS.md`): the sample team numbers, what Needs attention means, seed text after the fork, a live cut-off clock, approval actions.
+
+## Batch 2 (added in run 28, after the first eleven)
+
+| # | Round | Helps | Status |
+|---|---|---|---|
+| 12 | Keyboard: chat buttons that give way to their result or stay disabled once used (Match the statement, Keep this right, Lantern's steps, wrap-up choices, feedback) keep a keyboard user's place | Sarah (keyboard) | Done (run 28) |
+| 13 | Light theme over this session's changes (menus, Lantern's focus ring, the tab fade, the keyboard hint, the phone header), with axe in light | Sarah, Alex | |
+| 14 | Sarah on a phone: the new-chat page's cards put their action in one place; Create a workflow's paste box uses the card's width | Sarah (phone) | |
+| 15 | Thursday's "Correct a result and say why" lesson with no button when she never opened Halden | Adoption | |
+| 16 | Corporate action breaks says "0 of 1 this week" for monthly work: check the week figures against Home's | Sarah, Alex | |
+| 17 | Many users again after today's changes: six browsers (two Sarah tabs, Mike, Alex, Sarah on a phone, Sarah by keyboard only) | Everyone | |
+
