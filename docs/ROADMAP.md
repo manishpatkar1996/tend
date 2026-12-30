@@ -25,8 +25,8 @@ Not on the roadmap (Manish's call, see `PROGRESS.md`): the sample team numbers, 
 | # | Round | Helps | Status |
 |---|---|---|---|
 | 12 | Keyboard: chat buttons that give way to their result or stay disabled once used (Match the statement, Keep this right, Lantern's steps, wrap-up choices, feedback) keep a keyboard user's place | Sarah (keyboard) | Done (run 28, #73) |
-| 13 | Light theme over this session's changes (menus, Lantern's focus ring, the tab fade, the keyboard hint, the phone header), with axe in light | Sarah, Alex | Done (run 29) |
-| 14 | Sarah on a phone: the new-chat page's cards put their action in one place; Create a workflow's paste box uses the card's width | Sarah (phone) | |
+| 13 | Light theme over this session's changes (menus, Lantern's focus ring, the tab fade, the keyboard hint, the phone header), with axe in light | Sarah, Alex | Done (run 29, #74) |
+| 14 | Sarah on a phone: the new-chat page's cards put their action in one place; Create a workflow's paste box uses the card's width | Sarah (phone) | Done (run 30) |
 | 15 | Thursday's "Correct a result and say why" lesson with no button when she never opened Halden | Adoption | |
 | 16 | Corporate action breaks says "0 of 1 this week" for monthly work: check the week figures against Home's | Sarah, Alex | |
 | 17 | Many users again after today's changes: six browsers (two Sarah tabs, Mike, Alex, Sarah on a phone, Sarah by keyboard only) | Everyone | |

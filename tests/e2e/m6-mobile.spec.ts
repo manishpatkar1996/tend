@@ -177,3 +177,21 @@ test('Phone: Adoption\u2019s heat grids fit the screen as Alex, with every other
     expect(shown.at(-1)).toBe(all.at(-1));
   }
 });
+
+test('Phone: the new-chat page\u2019s work rows put their action in one place; the procedure box uses the card\u2019s width', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  // Each row's action sits under its title and tags (one row used to show it on the right, another below).
+  const rows = page.locator('.ecrow').filter({ visible: true });
+  expect(await rows.count()).toBeGreaterThan(1);
+  for (const row of await rows.all()) {
+    const t = (await row.locator('.t').boundingBox())!;
+    const a = (await row.locator('.desc').boundingBox())!;
+    expect(a.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+  }
+  await page.goto('/workflows/new');
+  const box = page.getByLabel('Procedure text');
+  const panel = (await page.getByRole('region', { name: 'From your procedure' }).boundingBox())!;
+  expect((await box.boundingBox())!.width).toBeGreaterThan(panel.width * 0.8);
+});
