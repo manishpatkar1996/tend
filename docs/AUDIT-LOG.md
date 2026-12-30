@@ -61,7 +61,6 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Sarah: a half-done run on Today could show how long it has been waiting against the 10:00 cut-off ("Waiting for your review since 07:14"), once the cut-off idea is built.
 - Sarah: queue a message typed while Tend answers and send it when the answer is done, instead of asking her to press Enter again, if a live check shows people type ahead often.
 - Alex: after Sarah forks the corporate action skill (Wednesday), Thursday's seeded task still says "Corporate action breaks: 6 asks, no skill" with Fork a skill. Swap it for "feature it" once the skill exists (as "Where people get stuck" now does), if Manish agrees the seed text can follow the story.
-- Sarah: on a phone, the new-chat page's "Pick up today's work" cards put the action in two places (Match positions under the tags, Look it up on the right); Create a workflow's paste box is about 220 px wide in a 340 px card.
 
 ## Entries
 
@@ -183,3 +182,12 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Not a problem: the menus, Lantern's focus ring, the tab fade and the keyboard hint read well in light.
 - Learned: setting `data-theme` with `evaluate` and clicking the sidebar's Light theme link give the same colours; the difference here was timing, not theme. Check a new test fails without its fix (build the old code, run it): this one did.
 - Next: round 14 of `docs/ROADMAP.md` (new-chat cards on a phone).
+
+### Run 30, 30 Dec 2026, 20:52 IST (round 14)
+- Focus: G (phone), as Sarah at 390 px with touch: the new-chat page, Create a workflow, New skill (and both forms on desktop after the change).
+- Fixed (PR in this branch):
+  - Polish: the new-chat page's "Pick up today's work" rows showed their action in two places: on the right when it fitted, under the tags when it didn't ("Match positions"). On a phone every row now puts it under the title and tags.
+  - Polish: Create a workflow's "Paste the procedure here" box was 220 px wide in a 358 px card (a textarea's own width). Text boxes with the `search` style now take their card's width; the step editor and New skill's boxes already did and look the same.
+  - Tests: a phone test in `m6-mobile` (each row's action under its title; the procedure box over 80% of its card).
+- Learned: a `textarea` sizes itself by its `cols` (about 20 characters) unless given a width; `min-width` alone left it narrow.
+- Next: round 15 of `docs/ROADMAP.md` (Thursday's lesson with no button).
