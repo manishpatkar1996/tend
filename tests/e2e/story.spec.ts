@@ -352,6 +352,15 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(page.getByText('This is a corporate action, not a cash statement.')).toBeVisible();
   await btn(page, 'Fork Match and explain cash breaks into a corporate action skill').click();
   await expect(page.getByText('Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.')).toBeVisible();
+  // Forked but not matched yet: Home keeps the split on Today with Continue back to this chat.
+  const licChat = new URL(page.url()).pathname;
+  await page.getByRole('link', { name: 'Home' }).click();
+  const lic = page.locator('[data-task="in-lic"]').filter({ visible: true });
+  await expect(lic).toContainText('Skill ready. Next: match it in the chat.');
+  await expect(lic).not.toContainText('No skill yet');
+  await expect(lic.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', licChat);
+  await lic.getByRole('link', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(new RegExp(`${licChat}$`));
   await btn(page, 'Match the corporate action with it').click();
   const review = page.locator('.review').filter({ visible: true });
   await expect(review.locator('.rhead')).toContainText('Match corporate action breaks v1.1');

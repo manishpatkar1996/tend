@@ -61,6 +61,26 @@ export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[
     const chat = chatRows.find((c) => c.runId === r.id);
     if (chat) out.set(r.taskId, { chatId: chat.id, note: progressNote(r.status, r.state) });
   }
+  // A task opened in a chat that has no run for it yet (a corporate action notice waiting for a skill, or forked and not matched)
+  // still needs the person: find its chat by the task's document.
+  const rest = taskIds.filter((id) => !seen.has(id));
+  if (!rest.length) return out;
+  const taskRows = (await db.select({ id: t.tasks.id, documentId: t.tasks.documentId }).from(t.tasks).where(and(eq(t.tasks.personaId, personaId), inArray(t.tasks.id, rest)))).filter((r) => !!r.documentId);
+  if (!taskRows.length) return out;
+  const docChats = await db.select({ id: t.chats.id, documentId: t.chats.documentId, runId: t.chats.runId }).from(t.chats).where(and(eq(t.chats.personaId, personaId), inArray(t.chats.documentId, taskRows.map((r) => r.documentId!)))).orderBy(desc(t.chats.createdAt));
+  for (const task of taskRows) {
+    if (out.has(task.id)) continue;
+    const chat = docChats.find((c) => c.documentId === task.documentId);
+    if (!chat) continue;
+    if (chat.runId) {
+      const [r] = await db.select({ status: t.runs.status, state: t.runs.state }).from(t.runs).where(eq(t.runs.id, chat.runId));
+      if (r && r.status !== 'done' && r.status !== 'failed') out.set(task.id, { chatId: chat.id, note: progressNote(r.status, r.state) });
+      continue;
+    }
+    const kinds = await db.select({ kind: t.chatMessages.kind }).from(t.chatMessages).where(eq(t.chatMessages.chatId, chat.id));
+    if (kinds.some((m) => m.kind === 'forked')) out.set(task.id, { chatId: chat.id, note: 'Skill ready. Next: match it in the chat.' });
+    else if (kinds.some((m) => m.kind === 'wrongskill')) out.set(task.id, { chatId: chat.id, note: 'Started. No skill for this yet: the chat can fork one.' });
+  }
   return out;
 }
 

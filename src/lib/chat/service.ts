@@ -438,7 +438,9 @@ export async function checkCreditNote(db: Db, personaId: string, day: number, ch
   const c = await getChat(db, chatId, personaId);
   if (c.runId) return;
   const d = await doc(db, 'license');
-  const run = await startRun(db, { workflowId: 'lic', personaId, title: docTitle(d), documentId: 'license', day });
+  // Opened from Home, the run belongs to that item, so Today keeps it with Continue until it's done.
+  const [task] = await db.select({ id: t.tasks.id }).from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day), eq(t.tasks.documentId, 'license')));
+  const run = await startRun(db, { workflowId: 'lic', personaId, title: docTitle(d), documentId: 'license', taskId: task?.id, day });
   await db.update(t.chats).set({ runId: run.id, workflowId: 'lic', skillId: 'license' }).where(eq(t.chats.id, chatId));
   await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, 'license')}`, 'Finding the Larch Mining position in the fund\u2019s books'] });
   await advanceUntilStopped(db, run.id, runnerDeps());

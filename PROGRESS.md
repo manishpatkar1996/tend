@@ -376,3 +376,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2026-12-30: Autopilot run 32 (the chat model sees every card)
 - Skill updates from a correction (applied, held or undone), the Halden wire routed to Treasury and the corporate action fork never reached the chat model; they now do, worded as the cards are (`cardText` in `src/lib/chat/reply.ts`). The corporate action review names its own skill, not Match and explain cash breaks. Workflows and skills picked with @ go to the model by name, not id.
 - Tested: typecheck, lint, 146 unit (new `tests/unit/context.test.ts`, with a guard that fails when a new card kind has no line for the model), 58 e2e.
+
+## 2026-12-30: Autopilot run 35 (the Larch split stays on Today until it's done)
+- On Wednesday, once Sarah pressed Start on the Larch Mining split, the item left Today for good: the chat runs nothing until she forks a skill, and the match it then runs wasn't tied to the item, so Home had no Continue at any point. It now stays with Continue back to its chat and says where it is: "No skill for this yet: the chat can fork one", then "Skill ready. Next: match it in the chat", then "Matched. Waiting for your review", and leaves once she accepts (`unfinishedRuns` in `src/lib/queries.ts`; `checkCreditNote` ties the run to the item). Opening it again goes back to the same chat instead of starting a second one.
+- Tested: typecheck, lint, 151 unit (a new case in `tests/unit/fork.test.ts`), 58 e2e (the story goes Home between the fork and the match and comes back with Continue).
