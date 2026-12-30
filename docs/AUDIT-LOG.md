@@ -23,6 +23,7 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Onboarding: "Skip" must not finish setup (the Home card is the only way back to `/onboarding`). A stepped flow inside one `.scrollarea` keeps its scroll position between steps; scroll to the top on each step.
 - Sticky on desktop means stuck on a phone: a `position: sticky` panel in a two-column layout must turn static where the grid becomes one column, or it covers everything below it. In scrolled screenshots, the same heading at the top of every shot is the tell; in e2e, `document.elementFromPoint` on the content proves nothing covers it.
 - Tabs that start from a prop (`useState(initial)`) ignore later links to another tab on the same page. Read the tab from `useSearchParams()` and, on a click, `history.replaceState(null, '', url)`: pass `null`, because passing `history.state` makes Next skip its sync and `useSearchParams` never updates.
+- Accessibility: the a11y test only covers the pages it lists, and Adoption wasn't one (44 chart cells broke a serious axe rule unseen). Add every new page or tab to `tests/e2e/m9-a11y.spec.ts`. A focusable element with `aria-label` needs a role that allows a name (`role="img"` for a chart cell). A broad `outline:none` on a container (`.cloud a`) also strips the ring from buttons inside it; scope it to the element that draws its own focus.
 - Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action.
 
 ## Ideas
@@ -45,6 +46,7 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Alex: on a phone, Adoption's heatmaps (Coverage by workflow, Who keeps using it) overlap their date and week labels and clip the last column. Rotate or thin the labels below about 500 px.
 - Sarah: on a phone, Home's "Your work" map is too small to read and says "Point at a bubble", which a touch screen can't do. Open on Lanes below about 500 px, or say "Tap".
 - Sarah: on a phone the + menu in the composer runs to the right edge of the screen; keep a margin.
+- Sarah: the Adoption-style tooltips (`data-tip`) on the workflow page and Home's work map read only on hover or focus; a screen reader gets the label but a phone gets nothing. Tap to show, if a phone audit finds it matters.
 - Lantern: when a how-to answer is open and the next question goes to the model, the old answer stays open beside the new reply. Close a how-to Lantern when a later question isn't a how-to.
 
 ## Entries
@@ -142,3 +144,15 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Learned: walking a phone page at several scroll positions (760 px apart) found a bug no test or earlier run saw: the same panel at the top of every shot. Light theme had no contrast or colour issues on the pages walked. The first phone shot after the fix looked layered too; that was the same sticky panel, not a paint glitch. Check the cause before blaming the screenshot.
 - Next focus: H (copy and accessibility).
 
+
+### Run 8, 30 Dec 2026, 08:05 IST
+- Focus: H (copy and accessibility). Axe at every impact (WCAG 2.1 A/AA and best practice) on 11 pages as Sarah and 6 as Alex, dark and light, Lantern open; a keyboard walk (Tab through each page, flag any stop with no visible ring) on 16 pages and a chat with a review; a grep for exclamation marks and title case in UI strings.
+- Fixed (PR in this branch):
+  - Bug (serious axe): Alex's Adoption charts (ladder segments, coverage and return heatmaps, 44 and 35 cells) were focusable with an `aria-label` on a plain `<i>`/`<span>`, which screen readers ignore, so tabbing through the charts read nothing. Each cell now has `role="img"`. Hurts Alex. Adoption wasn't in the a11y test, which is why it slipped through.
+  - Bug (focus visible): the message box, Sarah's main way to ask Tend anything on Home and in every chat, showed no focus at all (`outline:none` on the textarea, nothing on the box). The box's border turns violet while the textarea has focus. Hurts Sarah and adoption (the "ask" entry point is invisible to keyboard users).
+  - Bug (focus visible): Add work on Home had no focus ring; `.cloud a{outline:none}` (meant for the map's bubbles, which draw their own) caught it too. Now scoped to the SVG's links.
+  - Polish: Home had two unnamed complementary landmarks (sidebar and the right rail); they're named "Sidebar" and "Lessons and suggestions". The new-chat page jumped from h1 to h3; its section headings are h2. Adoption's Quality table had an empty last header; it's named Status for screen readers.
+  - Tests: `m9-a11y` now covers the workflow Runs tab, every Adoption tab (dark and light, as Alex), a rule check for landmarks, heading order and table headers on Home, chat and Quality, and a keyboard test that the composer and Add work show focus.
+- Not a problem: the Workflows list rows' name links have no outline of their own; the row draws it (`.wfrow:has(.wfr-name:focus-visible)`). The map's bubbles show focus by thickening their violet edge. No exclamation marks or title-case buttons in UI strings. Light theme had no contrast violations on the pages checked.
+- Learned: axe with `best-practice` and all impacts finds landmark and heading issues the serious-only CI check skips; a temporary spec writing violations to a file covers 17 pages in under a minute. A keyboard walk that reads `getComputedStyle(document.activeElement)` for outline or box-shadow finds missing rings fast, but it can't see rings drawn by a parent (`:has`) or by SVG strokes; screenshot those before calling them bugs.
+- Next focus: I (code health).

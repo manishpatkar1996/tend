@@ -37,7 +37,7 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
           : <>Nothing for <b>{pickedWf.name}</b> came in today. Attach the item with +, or describe it, then send.</>}</p>
       )}
       {todays.length > 0 && (
-        <div className="ecsec"><h3>{forWf.length ? `Today\u2019s ${pickedWf!.name.toLowerCase()}` : 'Pick up today\u2019s work'}</h3><div className="list">
+        <div className="ecsec"><h2>{forWf.length ? `Today\u2019s ${pickedWf!.name.toLowerCase()}` : 'Pick up today\u2019s work'}</h2><div className="list">
           {todays.map((it) => (
             <TaskRowButton key={it.id} taskId={it.id} highlight={forWf.includes(it)}>
               <span className="t"><b>{it.title}</b><span className="ecmeta"><SrcTag app={it.sourceApp} where={it.sourceWhere} />{it.workflowId && wf[it.workflowId] && <span className="wfmini"><Icon name="flow" /> {wf[it.workflowId]}</span>}</span></span>
@@ -46,9 +46,9 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
           ))}
         </div></div>
       )}
-      <div className="ecsec"><h3>Run a workflow</h3><p className="desc">Every step in one go: inputs, the skills, your review, the follow-up.</p>
+      <div className="ecsec"><h2>Run a workflow</h2><p className="desc">Every step in one go: inputs, the skills, your review, the follow-up.</p>
         <div className="rungrid">{data.workflows.slice(0, 4).map((w) => <RunWorkflowCard key={w.id} id={w.id} name={w.name} steps={w.steps} />)}</div></div>
-      <div className="ecsec"><h3>Or use one skill</h3>
+      <div className="ecsec"><h2>Or use one skill</h2>
         <div className="chips" style={{ marginTop: 6 }}>
           {data.skills.slice(0, 5).map((k) => <StartChip key={k.id} input={{ skillId: k.id }} icon="leaf">{k.name}</StartChip>)}
           <StartChip input={{ text: 'How do I use you for cash breaks?' }} icon="spark">How do I use this?</StartChip>

@@ -60,7 +60,7 @@ export function Heat({ rows, cols, values, unit = '%', max = 100, caption, empty
               ...values[i].map((v, j) => {
                 const b = v == null ? 'none' : bucket(v, max);
                 const last = j === cols.length - 1;
-                return <span key={r + j} className={`heatcell rk${b}`} style={{ animationDelay: `${(i * cols.length + j) * 12}ms` }} tabIndex={0} data-tip={`${r}, ${cols[j]}: ${v == null ? empty : `${v}${unit}`}`} aria-label={`${r}, ${cols[j]}: ${v == null ? empty : `${v}${unit}`}`}>{last && v != null ? <b>{v}{unit}</b> : null}</span>;
+                return <span key={r + j} className={`heatcell rk${b}`} style={{ animationDelay: `${(i * cols.length + j) * 12}ms` }} tabIndex={0} role="img" data-tip={`${r}, ${cols[j]}: ${v == null ? empty : `${v}${unit}`}`} aria-label={`${r}, ${cols[j]}: ${v == null ? empty : `${v}${unit}`}`}>{last && v != null ? <b>{v}{unit}</b> : null}</span>;
               }),
             ])}
           </div>
@@ -120,8 +120,8 @@ export function Ladder({ teams, stages, caption }: { teams: { name: string; coun
               <div className="ladrow" key={t.name}>
                 <span className="ladname">{t.name}<small>{t.eligible} eligible</small></span>
                 <span className="ladbar">
-                  {t.counts.map((c, i) => c > 0 && <i key={i} className={`rk${i + 1}`} style={{ flexGrow: c }} tabIndex={0} data-tip={`${t.name}: ${c} at ${stages[i]}`} aria-label={`${t.name}: ${c} at ${stages[i]}`}>{c >= 3 ? c : ''}</i>)}
-                  {none > 0 && <i className="rk0" style={{ flexGrow: none }} tabIndex={0} data-tip={`${t.name}: ${none} not yet aware`} aria-label={`${t.name}: ${none} not yet aware`}>{none >= 3 ? none : ''}</i>}
+                  {t.counts.map((c, i) => c > 0 && <i key={i} className={`rk${i + 1}`} style={{ flexGrow: c }} tabIndex={0} role="img" data-tip={`${t.name}: ${c} at ${stages[i]}`} aria-label={`${t.name}: ${c} at ${stages[i]}`}>{c >= 3 ? c : ''}</i>)}
+                  {none > 0 && <i className="rk0" style={{ flexGrow: none }} tabIndex={0} role="img" data-tip={`${t.name}: ${none} not yet aware`} aria-label={`${t.name}: ${none} not yet aware`}>{none >= 3 ? none : ''}</i>}
                 </span>
               </div>
             );

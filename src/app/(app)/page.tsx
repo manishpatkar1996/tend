@@ -162,7 +162,7 @@ async function HomeView() {
       )}
       <div className="homelay">
         <div className="homemain">{today}</div>
-        <aside className="homerail">
+        <aside className="homerail" aria-label="Lessons and suggestions">
           {sarah && <AutoRunAsk ask={askAuto} />}
           {lessonCard}
           {learned}
