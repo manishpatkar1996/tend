@@ -349,3 +349,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2026-12-30: Autopilot run 10 (a feature: Next lesson never loses its button)
 - Home's Next lesson pointed some lessons at a task button, and a task hides once opened and belongs to one day, so the card lost its button: after Sarah opened Halden without correcting it, on Wednesday when Halden was Tuesday's, and on Thursday when the Larch split was Wednesday's. `lessonButton` in `src/lib/lessons.ts` now picks the task while it's on Home, else the chat already open for that statement ("Open the Halden chat", "Open the Northbridge chat", "Open the Larch Mining chat"), else a link (Thursday's spotted-work lesson offers "Fork a skill").
 - Tested: typecheck, lint, 113 unit (new `lessonButton` cases), 44 e2e (a new story test: Tuesday, open Halden from the lesson, back to Home, the lesson opens the same chat).
+
+## 2026-12-30: Autopilot run 14 (Lantern says where the run really is)
+- Lantern opened by hand read "This run is waiting for your review" for any run that wasn't stuck or done, so after Accept it contradicted the stage bar and Today. `runStateLine` in `src/lib/chat/service.ts` now describes the run from its state (matched, reviewed with the next step, held by a rule, waiting for a named input, failed, still working, finished), and is re-read when a saved Lantern is reopened.
+- With the 07:30 rule on, the rules how-to and "Ask Tend about this run" no longer offer to add it; the how-to says the rule is on.
+- A question for the model closes an open how-to answer (stuck Lanterns stay). The Lantern button reopens the last Lantern about the run, not an old how-to.
+- Tested: typecheck, lint, 114 unit, 45 e2e (story checks added on Monday and in the Lantern test).

@@ -154,6 +154,45 @@ describe('feedback and Lantern', () => {
     expect((await msgs(id2)).some((m) => m.kind === 'lantern')).toBe(false);
     expect((await last(id2, 'user')).payload).toMatchObject({ awaitingReply: true });
   });
+  it('Lantern opened by hand says where the run really is, and a how-to doesn\u2019t offer a rule that\u2019s already on', async () => {
+    expect(chat.runStateLine('waiting', { waitingFor: { position: 2, kind: 'review', step: 'Match' } })).toBe('Tend has matched it. It\u2019s waiting for your review.');
+    expect(chat.runStateLine('waiting', { waitingFor: { position: 3, kind: 'ok', step: 'Draft custodian queries' } })).toBe('You reviewed it. Next step: draft custodian queries. Nothing goes out without your OK.');
+    expect(chat.runStateLine('needs_input', { needs: { kind: 'inputs', missing: ['Cash ledger'] } })).toBe('This run is waiting for the cash ledger before it can match.');
+    expect(chat.runStateLine('needs_input', { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30' } })).toMatch(/^Tend is waiting, as your input rule asks: \u201cWait until 07:30\u201d/);
+    expect(chat.runStateLine('failed', {})).toMatch(/stopped before it finished/);
+    expect(chat.runStateLine('done', {})).toBe('This run finished. Nothing is stuck.');
+    // Accepted, waiting at the draft step: not "waiting for your review".
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+    await chat.askLantern(db, 'mike', id, null);
+    expect(String((await last(id, 'lantern')).payload.happened)).toBe('Tend has matched it. It\u2019s waiting for your review.');
+    await chat.lanternAct(db, 'mike', id, (await last(id, 'lantern')).id, 'close');
+    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+    // Reopening the same Lantern reads the run again: she has reviewed it since.
+    await chat.askLantern(db, 'mike', id, null);
+    expect((await last(id, 'lantern')).payload).toMatchObject({ dismissed: false });
+    expect(String((await last(id, 'lantern')).payload.happened)).toMatch(/^You reviewed it\. Next step: draft custodian queries\./);
+    // With the 07:30 rule on, "how do I add a rule" says it's on and doesn't offer it.
+    const on = chat.howTo('How do I add a rule?', 'nda', { waitRule: 'Wait until 07:30 for every account\u2019s statement' });
+    expect(on?.happened).toMatch(/Your rule \u201cWait until 07:30 for every account\u2019s statement\u201d is on\./);
+    expect(on?.todo.some((x) => x.action === 'rule')).toBe(false);
+    // A how-to answer closes when the next question goes to the model; it doesn't sit beside the new reply.
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I add a rule?' });
+    expect((await last(id, 'lantern')).payload).toMatchObject({ trigger: 'how_to', dismissed: false });
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'Why is the wire open?' });
+    expect((await last(id, 'lantern')).payload).toMatchObject({ trigger: 'how_to', dismissed: true });
+    // The Lantern button then reopens the one about the run, not the old how-to answer.
+    await chat.askLantern(db, 'mike', id, null);
+    const open = (await msgs(id)).filter((m) => m.kind === 'lantern' && !m.payload.dismissed);
+    expect(open.map((m) => m.payload.topic)).toEqual(['run_state']);
+    // Same after a stuck run: the stuck Lantern comes back, with what's missing.
+    const h = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', h, (await last(h, 'form')).id);
+    await chat.sendInChat(db, 'mike', 1, h, { text: 'How do I undo a fix?' });
+    await chat.askLantern(db, 'mike', h, null);
+    const back = (await msgs(h)).filter((m) => m.kind === 'lantern' && !m.payload.dismissed);
+    expect(back.map((m) => m.payload.trigger)).toEqual(['missing_input']);
+  });
   it('accepting a review asks for feedback; Partly with a reason is stored with its cause', async () => {
     const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
     await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);

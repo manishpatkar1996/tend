@@ -31,7 +31,8 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Chat: the composer never knew a reply was streaming, so a second message sent mid-answer was saved before the answer (two questions, then two answers) and a second stream wrote into the same live bubble. `Composer` takes `busy` (the chat passes `waitingId && !live.done`): Enter keeps the text and says to wait or Stop. Anything else that adds a user message to a chat (suggestions already use `busy`) must check the same. To test it in e2e, hold the reply with `page.route('**/api/chat/*/reply', ...)`; mock answers finish in under a second.
 - Seeded rows share one `createdAt` (one insert), so ordering them by time is random among ties. Order by a real key too (version, position).
 - e2e chat: since the composer holds messages while an answer streams (#57), wait for `.a.live` to be gone before sending the next message, or the test flakes (CI's retry hides it).
-- Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action.
+- Lantern offers actions from fixed lists. Before offering one, check it isn't already done (a rule already on, a fix already applied), or Lantern suggests the thing that's causing the stop. Walk a second run after taking each Lantern action. The how-to answers too (`howTo` takes `waitRule`), and the text of "Ask Tend about this run".
+- Lantern payloads are saved once and reopened later. Anything in them that describes the run (`happened` for `run_state`) goes stale as the run moves on; re-read the run on reopening. The Lantern button picks the open Lantern, else the latest, so reopening an older one must keep the button's open state right (`LanternButton` in `chat-client.tsx`).
 
 ## Ideas
 
@@ -56,7 +57,8 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Sarah: a half-done run on Today could show how long it has been waiting against the 10:00 cut-off ("Waiting for your review since 07:14"), once the cut-off idea is built.
 - CI and local demos: in mock mode, five suggested questions get the generic "I can explain the checks" answer ("What do I do after sending the query?", "Which workflow fits this?", "What does this statement show?", "What can Tend do for cash breaks?", "What did my last runs find?"). Production is live, so only CI and local demos see it; give `mockReply` an answer for each (the doc's lines and the runs would need passing in).
 - Sarah: queue a message typed while Tend answers and send it when the answer is done, instead of asking her to press Enter again, if a live check shows people type ahead often.
-- Lantern: when a how-to answer is open and the next question goes to the model, the old answer stays open beside the new reply. Close a how-to Lantern when a later question isn't a how-to.
+- Chat: after a run with 0 open lines, the suggested questions still offer "Why is anything marked open?" (seen on Halden). Suggestions could skip questions the review already answers with nothing.
+- Lantern: opened by hand on a run that's waiting for her, it could offer the next step itself ("Draft a custodian query", "Open the review") instead of only Ask and See the workflow.
 
 ## Entries
 
@@ -221,3 +223,16 @@ Each names its user problem. Pick from here on a feature run (focus J).
 - Deferred: Needs attention still lists runs already learned from, including Sarah's Tuesday Halden correction after v1.5 took it in (Needs Manish, see Ideas). Corporate action breaks says "0 of 1 this week" for work that comes monthly ("1 last month, 2 so far this month"): `perWeek` is set in the seed; check with focus E.
 - Learned: a server action started by a click (Start Tuesday) is cancelled if the test navigates away at once; wait for its visible result ("Demo day: Tuesday") before `page.goto`. `/Morning, Sarah/i` also matches Monday's "Good morning, Sarah", so it proves nothing about the day. Seeded rows inserted in one statement share `createdAt`: never order seeded data by time alone. Since #57, any e2e that sends a second message must wait for `.a.live` to be gone first.
 - Next focus: D (Lantern).
+
+### Run 14, 30 Dec 2026, 14:06 IST
+- Focus: D (Lantern), as Sarah on Monday: Northbridge, Lantern opened by hand before and after Accept and after the draft, a how-to then a question for the model; Halden with the 07:30 rule added from Lantern, then "How do I add a rule?", "How do I stop it waiting...", the held second run reopened, an autonomy how-to; desktop dark.
+- Fixed (PR in this branch):
+  - Bug: Lantern opened by hand said "This run is waiting for your review" for every run that wasn't stuck or done, so right after Sarah accepted Northbridge it contradicted the stage bar (Custodian query) and Today ("Reviewed. Next: draft custodian queries."). A Lantern opened before Accept also came back unchanged after it. `runStateLine` now reads the run each time it opens: matched and waiting for review, reviewed with the next step ("Nothing goes out without your OK"), held by a rule, waiting for an input by name, failed, still working, finished. Hurts Sarah (the guide she opens when unsure tells her to do what she's done) and adoption (Lantern is the trust-building surface).
+  - Bug: with the 07:30 rule on, "How do I add a rule?" still offered "Add a rule: wait until 07:30", and "Ask Tend about this run" said "or add the 07:30 rule so it waits next time". Both now check the workflow; the how-to says "Your rule ... is on." Hurts Sarah (Lantern repeats the action she just took).
+  - Friction (from Ideas): a how-to answer stayed open beside the model's reply to the next question. A question for the model now closes an open how-to answer; a stuck Lantern stays. The Lantern button reopens the last Lantern about the run rather than an old how-to, and its dot shows while a stuck one is closed.
+  - Tests: unit for `runStateLine`, reopening after Accept, the rule-on how-to, closing the how-to, and the button reopening the stuck Lantern after a how-to; the story checks Lantern by hand after Accept on Monday, the model question closing the how-to, and the rule-on how-to in the Lantern test. `docs/LANTERN-AUDIT.md` scenarios 14 to 16.
+- Not a problem: after the draft is shown, Lantern says "This run finished. Nothing is stuck." and the stage bar says Done; Today agrees (the run is done once the draft is shown). The first Halden's "Ask" answer, "9 matched, 3 explained, 0 open", left out "not checked": the EUR line is explained, not counted as couldn't-check, in the mock findings.
+- Deferred (Ideas): Halden's suggested questions offer "Why is anything marked open?" with 0 open; Lantern by hand could offer the run's next step as a button.
+- Learned: a single audit spec that dumps the Lantern panel's `innerText` to stderr at each stop reads faster than screenshots for wording bugs; look at a few screenshots for layout. Fixing one stale state exposed the next (the button reopened an old how-to once the how-to auto-closed): after changing what closes a panel, walk what reopens it.
+- Next focus: E (Adoption), then F.
+
