@@ -79,7 +79,15 @@ export function Composer({ data, onSend, placeholder, down, initial, busy = fals
   const sk = data.skills.find((s) => s.id === skillId);
 
   return (
-    <div ref={box} className={'composer' + (down ? ' opendown' : '')} style={{ position: 'relative' }} data-sending={pending || undefined}>
+    <div ref={box} className={'composer' + (down ? ' opendown' : '')} style={{ position: 'relative' }} data-sending={pending || undefined}
+      onKeyDown={(e) => {
+        // Escape closes an open menu; from inside the menu, focus goes back to the button that opened it.
+        if (e.key !== 'Escape' || !menu) return;
+        e.preventDefault(); e.stopPropagation();
+        const fromMenu = !!(e.target as HTMLElement).closest('.attachmenu');
+        setMenu(null);
+        if (fromMenu) box.current?.querySelector<HTMLElement>(`[data-menu="${menu === 'skills' ? 'skills' : 'plus'}"]`)?.focus();
+      }}>
       {(doc || sk || wf) && (
         <div style={{ margin: '0 4px 8px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {wf && <span className="wfchip"><Icon name="flow" /> {wf.name}<button className="chipx" aria-label="Remove workflow" onClick={() => setWf(null)}><Icon name="x" /></button></span>}
@@ -101,8 +109,8 @@ export function Composer({ data, onSend, placeholder, down, initial, busy = fals
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden aria-label="Upload a PDF" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       {hint && <p className="note" style={{ margin: '2px 6px 0' }}>This sounds like Daily cash breaks. <button className="linkbtn" onClick={() => setWf('nda')}>Run the workflow</button>, or attach the statement with +.</p>}
       <div className="comprow">
-        <button className="iconbtn" aria-label="Attach, run a workflow or add a skill" onClick={() => setMenu(menu ? null : 'plus')}><Icon name="plus" /></button>
-        <button className="iconbtn" aria-label="Run a workflow or pick a skill" style={{ fontWeight: 600 }} onClick={() => setMenu(menu === 'skills' ? null : 'skills')}>@</button>
+        <button className="iconbtn" aria-label="Attach, run a workflow or add a skill" aria-haspopup="true" aria-expanded={menu === 'plus' || menu === 'wfs'} data-menu="plus" onClick={() => setMenu(menu ? null : 'plus')}><Icon name="plus" /></button>
+        <button className="iconbtn" aria-label="Run a workflow or pick a skill" aria-haspopup="true" aria-expanded={menu === 'skills'} data-menu="skills" style={{ fontWeight: 600 }} onClick={() => setMenu(menu === 'skills' ? null : 'skills')}>@</button>
         <span className="demo">Sample documents are made up. Don’t upload real statements</span>
         <button className="send" aria-label="Send" disabled={!ready} onClick={go}><Icon name="send" /></button>
       </div>

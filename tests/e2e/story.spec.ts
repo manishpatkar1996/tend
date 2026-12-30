@@ -121,10 +121,10 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   const review = page.locator('.review');
   await expect(review.locator('.couldnt')).toBeVisible();
   await review.locator('[data-check="fx"] .st').click();
-  await page.locator('.menu').getByRole('button', { name: 'Open' }).click();
+  await page.locator('.menu').getByRole('menuitemradio', { name: 'Open' }).click();
   await expect(review.locator('[data-check="fx"] .edited')).toBeVisible();
   await review.locator('[data-check="ssi"] .flagbtn').click();
-  await page.locator('.menu').getByRole('button', { name: 'Should have escalated' }).click();
+  await page.locator('.menu').getByRole('menuitem', { name: 'Should have escalated' }).click();
   await expect(review.locator('[data-check="ssi"] .flagbtn.on')).toBeVisible();
   // Lantern opens because the EUR statement wasn't in: what happened, what to do, why.
   const lantern = page.getByRole('complementary', { name: 'Lantern' });
@@ -233,10 +233,10 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(page.getByRole('heading', { name: 'Halden Prime statement', level: 2 })).toBeVisible();
   const review = page.locator('.review').filter({ visible: true });
   await review.locator('[data-check="fx"] .st').click();
-  await page.locator('.menu').filter({ visible: true }).getByRole('button', { name: 'Open' }).click();
+  await page.locator('.menu').filter({ visible: true }).getByRole('menuitemradio', { name: 'Open' }).click();
   await expect(review.locator('[data-check="fx"] .edited')).toBeVisible();
   await review.locator('[data-check="ssi"] .flagbtn').click();
-  await page.locator('.menu').filter({ visible: true }).getByRole('button', { name: 'Should have escalated' }).click();
+  await page.locator('.menu').filter({ visible: true }).getByRole('menuitem', { name: 'Should have escalated' }).click();
   await expect(review.locator('[data-check="ssi"] .flagbtn.on')).toBeVisible();
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await page.locator('.wrapcard').filter({ visible: true }).getByRole('button', { name: 'Just this once' }).click();

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { tabKeys } from './tab-keys';
 
 /** One piece of work on the cloud. Everything is computed on the server; this only draws it. */
 export type CloudItem = {
@@ -172,8 +173,8 @@ export function WorkCloud({ items, day = 0 }: { items: CloudItem[]; day?: number
       <div className="cloudhead">
         <h2>Your work</h2>
         <span className="desc">{items.filter((x) => x.skill !== 'spotted').length} workflows, {items.filter((x) => x.skill === 'spotted').length} spotted.</span>
-        <div className="seg" role="tablist" aria-label="View" style={{ marginLeft: 'auto' }}>
-          {(['map', 'lanes', 'week'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'map' ? 'Map' : v === 'lanes' ? 'Lanes' : 'Week'}</button>)}
+        <div className="seg" role="tablist" onKeyDown={tabKeys} aria-label="View" style={{ marginLeft: 'auto' }}>
+          {(['map', 'lanes', 'week'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} tabIndex={view === v ? 0 : -1} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'map' ? 'Map' : v === 'lanes' ? 'Lanes' : 'Week'}</button>)}
         </div>
         <Link className="btn sm" href="/workflows/new">Add work</Link>
       </div>

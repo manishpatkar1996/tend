@@ -211,9 +211,38 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   }
 }
 
+/** A small menu under a button: it opens with focus on a choice (the current one, if marked), the arrow keys move,
+ * Escape closes it and gives focus back to the button, Tab closes it and moves on. */
+function MenuList({ label, onClose, style, children }: { label: string; onClose: (refocus: boolean) => void; style?: React.CSSProperties; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    (el?.querySelector<HTMLElement>('[aria-checked="true"]') ?? el?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true });
+  }, []);
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i < 0 ? items.length - 1 : i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(items.length - 1);
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(true); }
+    else if (e.key === 'Tab') onClose(false);
+  };
+  return <div className="menu" role="menu" aria-label={label} ref={ref} style={style} onKeyDown={onKey}><div className="mh" aria-hidden="true">{label}</div>{children}</div>;
+}
+
 function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as unknown as ReviewPayload;
   const [menu, setMenu] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // Closing a menu by choosing or with Escape puts focus back on the button that opened it.
+  const closeMenu = (refocus: boolean) => {
+    const id = menu;
+    setMenu(null);
+    if (refocus && id) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-menu="${id}"]`)?.focus({ preventScroll: true }));
+  };
   const { pending, run } = useAct();
   const doc = ctx.docs[p.docId];
   const status = (f: Finding) => (p.edits[f.check] ?? f.status) as FindingStatus;
@@ -228,7 +257,7 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const edited = Object.keys(p.edits).length > 0;
   const flagged = Object.keys(p.flags).length > 0;
   return (
-    <div className="review" style={pending ? { opacity: 0.8 } : undefined}>
+    <div className="review" ref={root} style={pending ? { opacity: 0.8 } : undefined}>
       <div className="rhead"><h2>{doc?.who} {p.skillId === 'license' ? 'corporate action' : 'statement'}{p.rerun ? ', re-run' : ''}</h2>
         <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId ?? 'nda']?.name ?? 'Match and explain cash breaks'} {vs(p.version)}</span>
         <span className="count"><b>{counts.fine}</b> matched, <b style={{ color: 'var(--amber)' }}>{counts.amber}</b> explained, <b style={{ color: 'var(--red)' }}>{counts.red}</b> open{counts.escalate ? <>, <b style={{ color: 'var(--blue)' }}>{counts.escalate}</b> escalated</> : null}</span></div>
@@ -240,16 +269,16 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
           <div className={'rrow' + (m.fresh ? ' rowin' : '')} style={m.fresh ? { animationDelay: `${i * 70}ms` } : undefined} key={f.check} data-check={f.check}>
             <div className="name">{f.name ?? f.check}{isEdited && <span className="edited">edited</span>}</div>
             <div className="status">
-              <button className={'st ' + CLS[st]} aria-label={`Status ${LABEL[st]}, change`} disabled={p.accepted} onClick={() => setMenu('st-' + i)}>{LABEL[st]}</button>
-              {menu === 'st-' + i && <div className="menu"><div className="mh">Change to</div>{(['fine', 'amber', 'red', 'escalate'] as FindingStatus[]).map((x) => <button key={x} onClick={() => { setMenu(null); run(() => act.setStatusAction(ctx.chatId, m.id, f.check, x)); }}>{LABEL[x]}</button>)}</div>}
+              <button className={'st ' + CLS[st]} aria-label={`Status ${LABEL[st]}, change`} aria-haspopup="menu" aria-expanded={menu === 'st-' + i} data-menu={'st-' + i} disabled={p.accepted} onClick={() => setMenu(menu === 'st-' + i ? null : 'st-' + i)}>{LABEL[st]}</button>
+              {menu === 'st-' + i && <MenuList label="Change to" onClose={closeMenu}>{(['fine', 'amber', 'red', 'escalate'] as FindingStatus[]).map((x) => <button key={x} role="menuitemradio" aria-checked={x === st} onClick={() => { closeMenu(true); if (x !== st) run(() => act.setStatusAction(ctx.chatId, m.id, f.check, x)); }}>{LABEL[x]}</button>)}</MenuList>}
             </div>
             <div className="note">{f.note}
               {f.quote && <button className="quote" onClick={() => ctx.openDoc(p.docId, f.line)}><span className="cl">Line {f.line}</span>&ldquo;{f.quote}&rdquo;{f.quoteOk === false && <span className="edited" style={{ marginLeft: 6 }}>not found on that line</span>}</button>}
               {(isEdited || flag) && !p.accepted && <span className="noted">Noted{flag ? ': ' + flag.toLowerCase() : ''}. I&rsquo;ll suggest what to do with it when you accept.</span>}
             </div>
             <div style={{ position: 'relative' }}>
-              <button className={'flagbtn' + (flag ? ' on' : '')} aria-label="Not right" title={flag || 'Not right'} disabled={p.accepted} onClick={() => setMenu('fl-' + i)}><Icon name="flag" /></button>
-              {menu === 'fl-' + i && <div className="menu" style={{ left: 'auto', right: 0 }}><div className="mh">Not right because</div>{['Missed something', 'Wrong rule', 'Wrong source', 'Should have escalated'].map((x) => <button key={x} onClick={() => { setMenu(null); run(async () => { const n = await act.flagAction(ctx.chatId, m.id, f.check, x); ctx.note(n ?? 'Noted. I\u2019ll suggest what to do with it when you accept.'); }); }}>{x}</button>)}</div>}
+              <button className={'flagbtn' + (flag ? ' on' : '')} aria-label="Not right" title={flag || 'Not right'} aria-haspopup="menu" aria-expanded={menu === 'fl-' + i} data-menu={'fl-' + i} disabled={p.accepted} onClick={() => setMenu(menu === 'fl-' + i ? null : 'fl-' + i)}><Icon name="flag" /></button>
+              {menu === 'fl-' + i && <MenuList label="Not right because" onClose={closeMenu} style={{ left: 'auto', right: 0 }}>{['Missed something', 'Wrong rule', 'Wrong source', 'Should have escalated'].map((x) => <button key={x} role="menuitem" onClick={() => { closeMenu(true); run(async () => { const n = await act.flagAction(ctx.chatId, m.id, f.check, x); ctx.note(n ?? 'Noted. I\u2019ll suggest what to do with it when you accept.'); }); }}>{x}</button>)}</MenuList>}
             </div>
           </div>
         );
