@@ -359,6 +359,14 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   // The corporate action: wrong skill, fork it, match it with the new skill.
   await page.locator('[data-task="in-lic"] .qrowact button').filter({ visible: true }).click();
   await expect(page.getByText('This is a corporate action, not a cash statement.')).toBeVisible();
+  // Lantern opened here says why nothing matched and offers the fork, not the general "what Lantern is" panel.
+  const licLan = page.locator('.chathead .lanbtn').filter({ visible: true });
+  await licLan.click();
+  const noticeLan = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(noticeLan).toContainText('no skill matches corporate actions yet');
+  await expect(noticeLan.getByRole('button', { name: 'Fork a corporate action skill' })).toBeVisible();
+  await licLan.click();
+  await expect(noticeLan).toHaveCount(0);
   await btn(page, 'Fork Match and explain cash breaks into a corporate action skill').click();
   await expect(page.getByText('Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.')).toBeVisible();
   // Forked but not matched yet: Home keeps the split on Today with Continue back to this chat.

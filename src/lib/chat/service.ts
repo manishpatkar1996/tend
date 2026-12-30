@@ -452,6 +452,7 @@ export async function forkCreditNote(db: Db, personaId: string, day: number, cha
   await ensureCreditNoteSkill(db, personaId, day);
   await setPayload(db, m.id, { ...m.payload, done: true });
   await add(db, chatId, personaId, 'forked', {});
+  await refreshNoticeLantern(db, chatId);
 }
 
 /** Run the notice through the Corporate action breaks workflow with the forked skill. */
@@ -472,6 +473,7 @@ export async function checkCreditNote(db: Db, personaId: string, day: number, ch
   const st = r.state as RunState;
   if (!st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}.` }));
   await add(db, chatId, personaId, 'review', { runId: run.id, docId: 'license', skillId: 'license', version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false } as ReviewPayload);
+  await refreshNoticeLantern(db, chatId);
 }
 
 /** Create Match corporate action breaks (forked from Match and explain cash breaks) if it doesn't exist, and make it step 1 of Corporate action breaks. */
@@ -485,6 +487,8 @@ export async function ensureCreditNoteSkill(db: Db, personaId: string, day: numb
   const [tw] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
   if (tw && !tw.toolkit.includes('license')) await db.update(t.twins).set({ toolkit: [...tw.toolkit, 'license'] }).where(eq(t.twins.personaId, personaId));
   await db.update(t.workflowSteps).set({ kind: 'skill', skillId: 'license' }).where(and(eq(t.workflowSteps.workflowId, 'lic'), eq(t.workflowSteps.name, 'Match the corporate action')));
+  // Forked from New skill, a Lantern left open in a notice chat would still offer the fork.
+  if (!exists) for (const c of await db.select({ id: t.chats.id }).from(t.chats).where(eq(t.chats.documentId, 'license'))) await refreshNoticeLantern(db, c.id);
 }
 
 /** A review with corrections tells Mem0 how this person judges breaks (names stay, amounts and accounts go). */
@@ -594,6 +598,40 @@ async function refreshRunLantern(db: Db, chatId: string) {
   }
 }
 
+/** A corporate action notice open in a chat that hasn't matched it: what Lantern says, read from whether the skill exists
+ *  (it may have been forked from New skill, not this chat). Null once the chat has matched it, or for anything else. */
+async function noticeHelp(db: Db, chatId: string) {
+  const [c] = await db.select().from(t.chats).where(eq(t.chats.id, chatId));
+  if (!c?.documentId || (c.runId && c.workflowId === 'lic')) return null;
+  const [d] = await db.select({ kind: t.documents.kind, who: t.documents.who }).from(t.documents).where(eq(t.documents.id, c.documentId));
+  if (d?.kind !== 'corporate_action') return null;
+  const ready = (await db.select({ id: t.skills.id }).from(t.skills).where(eq(t.skills.id, 'license'))).length > 0;
+  return {
+    topic: 'notice',
+    happened: ready
+      ? `Match corporate action breaks is ready, and the ${d.who} notice hasn\u2019t been matched yet.`
+      : `This is a corporate action notice, and no skill matches corporate actions yet, so nothing has been matched. Match and explain cash breaks would look for cash and miss the position before and after the split.`,
+    todo: [ready ? { label: 'Match the corporate action', action: 'match' as const } : { label: 'Fork a corporate action skill', action: 'fork' as const }, { label: 'See the workflow', href: wfPath('lic') }],
+    why: ready
+      ? 'The skill was forked from Match and explain cash breaks: it keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. Its first runs wait for your review.'
+      : 'A skill does one kind of work. Forking Match and explain cash breaks keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It does the matching step in Corporate action breaks.',
+    learn: wfPath('lic'), learnLabel: 'Corporate action breaks and its steps',
+  };
+}
+
+/** An open Lantern about a notice follows it: after the fork it offers Match; once matched it says where the run is. */
+async function refreshNoticeLantern(db: Db, chatId: string) {
+  const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  for (const l of lans) {
+    if ((l.payload as { topic?: string }).topic !== 'notice') continue;
+    const h = await noticeHelp(db, chatId);
+    if (h) { await setPayload(db, l.id, { ...l.payload, happened: h.happened, todo: h.todo, why: h.why }); continue; }
+    const [c] = await db.select().from(t.chats).where(eq(t.chats.id, chatId));
+    const [run] = c?.runId ? await db.select().from(t.runs).where(eq(t.runs.id, c.runId)) : [];
+    if (run) await setPayload(db, l.id, { ...l.payload, topic: 'run_state', runId: run.id, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
+  }
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
   const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
@@ -604,8 +642,10 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     if (existing.id !== reopen.id && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
     // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
     const rp = reopen.payload as { topic?: string; runId?: number | null };
+    if (rp.topic === 'notice') await refreshNoticeLantern(db, chatId);
     const [now] = rp.topic === 'run_state' && rp.runId ? await db.select().from(t.runs).where(eq(t.runs.id, rp.runId)) : [];
-    await setPayload(db, reopen.id, { ...reopen.payload, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
+    const fresh = rp.topic === 'notice' ? (await msgById(db, chatId, reopen.id)).payload : reopen.payload;
+    await setPayload(db, reopen.id, { ...fresh, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
@@ -613,10 +653,11 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const answer = question ? howTo(question, wf, { waitRule: await waitRuleOn(db, wf) }) : null;
   if (question && !answer) return; // not about Tend: the chat model answers it
   if (existing && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
+  const notice = answer ? null : await noticeHelp(db, chatId);
   const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
   const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
   const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
-  const h = answer ?? (run ? {
+  const h = answer ?? notice ?? (run ? {
     topic: 'run_state',
     happened: runStateLine(run.status, (run.state ?? {}) as RunState),
     todo: runStateTodo(run),
@@ -676,7 +717,7 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
   await db.insert(t.events).values({ runId, type: 'lantern_open', data: { trigger, cause: rule ? 'input_rule' : 'missing_input', missing, chatId } });
 }
 
-export async function lanternAct(db: Db, personaId: string, chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'draft' | 'close' | 'helpful' | 'not_helpful') {
+export async function lanternAct(db: Db, personaId: string, chatId: string, msgId: number, action: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'close' | 'helpful' | 'not_helpful', day = 0) {
   await getChat(db, chatId, personaId);
   const m = await msgById(db, chatId, msgId);
   const p = m.payload as { done?: string[]; runId?: number; trigger?: string; topic?: string; missing?: string[] };
@@ -696,6 +737,13 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
   const [run] = p.runId ? await db.select().from(t.runs).where(eq(t.runs.id, p.runId)) : [];
   if (action === 'query') await cannedNext(db, personaId, chatId, 'lanternQuery');
   if (action === 'draft') await emailVendor(db, personaId, chatId);
+  if (action === 'fork') {
+    // The chat's own card does the fork (and says so), or, with no card to follow, the fork and its note.
+    const ws = (await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'wrongskill')))).find((x) => !(x.payload as { done?: boolean }).done);
+    if (ws) await forkCreditNote(db, personaId, day, chatId, ws.id);
+    else { await ensureCreditNoteSkill(db, personaId, day); await add(db, chatId, personaId, 'forked', {}); await refreshNoticeLantern(db, chatId); }
+  }
+  if (action === 'match') await checkCreditNote(db, personaId, day, chatId);
   if (action === 'rule') {
     const wf = run?.workflowId ?? (await chatWorkflow(db, chatId));
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, wf));
