@@ -367,3 +367,52 @@ test('a status menu opened on the last line is scrolled into view', async ({ pag
   const mb = (await menu.boundingBox())!;
   expect(mb.y + mb.height).toBeLessThanOrEqual(box.y + box.height + 1);
 });
+
+// Setup is a new person's first two minutes. Each step's button goes away with its step, so focus moves to the
+// next step's heading (it used to drop to the page, and a keyboard user started again from the sidebar).
+// Read-only: it never presses Go to Home, so Sarah's setup stays unfinished for the other tests.
+test('setup: every step is clean for axe, and Enter carries focus to the next step', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  await page.goto('/onboarding');
+  const found: string[] = [];
+  const scan = async (step: string) => {
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      await page.waitForTimeout(500);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
+      for (const v of r.violations) found.push(`${theme} ${step} ${v.impact} ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+  };
+  const heading = (name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+  await expect(heading('Most of your work has a pattern.')).toBeVisible();
+  await scan('The idea');
+  const press = async (button: string, next: string | RegExp) => {
+    await page.getByRole('button', { name: button }).focus();
+    await page.keyboard.press('Enter');
+    await expect(heading(next)).toBeFocused();
+  };
+  await press('Show me my work', 'Connect, read only');
+  await scan('Connect');
+  await press('Look through my last 30 days', /Reading your last 30 days|Here’s the work you do/);
+  // The scan ends on its own and says so to a screen reader.
+  await expect(page.getByRole('status').filter({ hasText: 'Found 6 kinds of work' })).toBeAttached();
+  await expect(heading('Here’s the work you do')).toBeVisible();
+  // The next Tab lands on the first piece of work, not the sidebar.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('checkbox', { name: /Daily cash breaks/ })).toBeFocused();
+  await scan('Your work');
+  await press('That’s my work', 'Tend can do part of it');
+  await scan('What Tend can do');
+  await press('See how it gets better', 'It gets better');
+  await page.waitForTimeout(3800); // the loop lights up step by step
+  await scan('It gets better');
+  // Going back from the step bar moves focus too.
+  await page.getByRole('button', { name: /Your work/ }).click();
+  await expect(heading('Here’s the work you do')).toBeFocused();
+  expect(found, found.join('\n')).toEqual([]);
+});

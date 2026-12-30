@@ -5,7 +5,7 @@ import { finishOnboarding } from '@/app/actions';
 import { Icon } from './icon';
 import { CountUp } from './motion';
 
-type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; timeBefore: string | null; timeWith: string | null; steps: { name: string; kind: string; skill: string | null }[] };
+type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; timeBefore: string | null; timeWith: string | null };
 const STEPS = ['The idea', 'Connect', 'Your work', 'What Tend can do', 'It gets better'];
 const SOURCES: [string, string, string][] = [['mail', 'Email', 'Outlook and the custodian statements inbox. Senders, subjects and attachments'], ['chat', 'Chats', 'Teams. Questions from the desk'], ['file', 'Documents', 'SharePoint. Statements, procedures and break reports you opened'], ['cal', 'Calendar', 'Recurring meetings and month-end close']];
 const SCAN: [string, string][] = [['214 emails', 'from 38 senders, 96 with statements attached'], ['61 chat threads', 'in Teams, mostly the trading desk'], ['20 days of statements', 'Northbridge and Halden, USD and EUR'], ['6 kinds of work', 'that come back again and again']];
@@ -79,7 +79,13 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
   const [pending, start] = useTransition();
   const area = useRef<HTMLDivElement>(null);
   // Each step starts at the top: on a phone the last step's button sits far down the page.
-  useEffect(() => { area.current?.scrollTo({ top: 0 }); }, [step]);
+  // The button that moved on is gone with its step, so focus goes to the new step's heading:
+  // a keyboard user carries on from there instead of from the sidebar, and a screen reader reads where they are.
+  const moved = useRef(false);
+  useEffect(() => {
+    area.current?.scrollTo({ top: 0 });
+    if (moved.current) area.current?.querySelector<HTMLElement>('.obstage h1')?.focus({ preventScroll: true });
+  }, [step]);
   useEffect(() => {
     if (step !== 2 || scan >= SCAN.length || scan < 0) return;
     const h = setTimeout(() => setScan((n) => n + 1), 600);
@@ -91,7 +97,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
     return () => clearTimeout(h);
   }, [step, loop]);
   const revealed = scan >= SCAN.length;
-  const go = (n: number) => { setStep(n); if (n === 2 && scan < 0) setScan(0); if (n === 4) setLoop(0); };
+  const go = (n: number) => { moved.current = true; setStep(n); if (n === 2 && scan < 0) setScan(0); if (n === 4) setLoop(0); };
   // Work that comes now and then shows its real count, not a weekly rate.
   const often = (w: Wf, lane: string) => (lane === 'Now and then' ? w.evidence : w.per);
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
@@ -117,7 +123,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
         {step === 0 && <div className="obsplit2">
           <div className="obtext">
             <p className="kicker">Welcome to Tend, {first}</p>
-            <h1 className="hello obbig">Most of your work has a pattern.</h1>
+            <h1 className="hello obbig" tabIndex={-1}>Most of your work has a pattern.</h1>
             <p className="sub">Tend learns it from your email, chats and tools, does the parts it can, and gets better every time you correct it. It never sends, approves or pays.</p>
             <div className="obacts"><button className="btn pri" onClick={() => go(1)}>Show me my work</button>{skip}</div>
           </div>
@@ -126,7 +132,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
 
         {step === 1 && <div className="obsplit2">
           <div className="obtext">
-            <h1 className="hello">Connect, read only</h1>
+            <h1 className="hello" tabIndex={-1}>Connect, read only</h1>
             <p className="sub">Tend reads the last 30 days to spot work that repeats. It starts read only, and only you see what it finds.</p>
             <div className="obnever"><span className="desc">Never, whatever you connect</span><div>{NEVER.map((n) => <span key={n} className="nevchip"><Icon name="lock" /> {n}</span>)}</div></div>
             <div className="obacts"><button className="btn pri" onClick={() => go(2)}>Look through my last 30 days</button>{skip}</div>
@@ -137,7 +143,9 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
         </div>}
 
         {step === 2 && <div>
-          <h1 className="hello">{revealed ? 'Here\u2019s the work you do' : 'Reading your last 30 days\u2026'}</h1>
+          <h1 className="hello" tabIndex={-1}>{revealed ? 'Here\u2019s the work you do' : 'Reading your last 30 days\u2026'}</h1>
+          {/* The scan finishes on its own; say so to a screen reader, whose focus is on the heading above. */}
+          <p className="sronly" role="status">{revealed ? `Found ${workflows.length} kinds of work you do again and again. Untick anything that isn\u2019t yours.` : ''}</p>
           <div className="obscan" aria-hidden="true"><i style={{ width: `${(Math.max(0, scan) / SCAN.length) * 100}%` }} /></div>
           <div className="obcount">{SCAN.map(([a, b], i) => <div key={a} className={'obc' + (scan > i ? ' on' : '')}><b className="num">{scan > i ? <CountUp text={a} /> : a}</b><small>{b}</small></div>)}</div>
           {revealed && <>
@@ -161,13 +169,13 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
         </div>}
 
         {step === 3 && <div>
-          <h1 className="hello">Tend can do part of it</h1>
+          <h1 className="hello" tabIndex={-1}>Tend can do part of it</h1>
           <p className="sub" style={{ maxWidth: '64ch' }}>{fitsLine}</p>
           <div className="obsplit">{fits.map((w, i) => {
             const share = SHARE[w.id] ?? 70;
             const [before, after] = [w.timeBefore, w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? w.timeWith : null];
             return (
-              <section className="panel obcard" key={w.id} style={{ animationDelay: `${i * 110}ms` }}><h3>{w.name}</h3>
+              <section className="panel obcard" key={w.id} style={{ animationDelay: `${i * 110}ms` }}><h2>{w.name}</h2>
                 <div className="obshare" role="img" aria-label={`Tend does about ${share}%, you do the rest`}><i className="t" style={{ flexGrow: share }}><span>Tend</span></i><i className="y" style={{ flexGrow: 100 - share }}><span>You</span></i></div>
                 <div className="obrow"><span className="who tend">Tend</span><span>{SPLIT[w.id][0]}</span></div>
                 <div className="obrow"><span className="who you">You</span><span>{SPLIT[w.id][1]}</span></div>
@@ -180,7 +188,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
 
         {step === 4 && <div className="obsplit2">
           <div className="obtext">
-            <h1 className="hello">It gets better</h1>
+            <h1 className="hello" tabIndex={-1}>It gets better</h1>
             <p className="sub">Your corrections are how the skills improve. Nobody writes a rule, and nothing changes until you accept.</p>
             <ol className="obloop2">{LOOP.map(([t, d], i) => <li key={t} className={i < loop ? 'on' : ''}><b>{t}</b><small>{d}</small></li>)}</ol>
             <p className="desc">Preferences change it for you only. Letting a workflow run on its own is earned, one workflow at a time.</p>
