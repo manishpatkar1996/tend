@@ -217,6 +217,10 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   test.setTimeout(120_000);
   await signIn(page);
   await reset(page);
+  // A second tab left on Monday's Home, to check it after the day moves on.
+  const stale = await page.context().newPage();
+  await stale.goto('/');
+  await expect(stale.locator('[data-task="msg-priya"]')).toBeVisible();
   // Monday
   await page.locator('[data-task="in-lark"] .qrowact button').click();
   await btn(page, 'Match the statement').click();
@@ -228,6 +232,11 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: /Morning, Sarah/ })).toBeVisible();
   await expect(page.getByText('Your Northbridge match is now a saved answer.')).toBeVisible();
+  // The old tab still lists Monday's items. Opening one says the demo moved on and shows Tuesday's Home, not an error.
+  await stale.locator('[data-task="msg-priya"] .qrowact button').click();
+  await expect(stale.getByRole('heading', { name: /^Morning, Sarah/ })).toBeVisible();
+  await expect(stale.locator('[data-task="in-corv"]')).toBeVisible();
+  await stale.close();
   // Tuesday
   await page.locator('[data-task="in-corv"] .qrowact button').filter({ visible: true }).click();
   await btn(page, 'Match the statement').click();

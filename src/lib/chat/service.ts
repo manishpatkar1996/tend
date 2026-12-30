@@ -32,6 +32,12 @@ async function msgById(db: Db, chatId: string, id: number) {
   return m;
 }
 const setPayload = (db: Db, id: number, payload: Record<string, unknown>) => db.update(t.chatMessages).set({ payload }).where(eq(t.chatMessages.id, id));
+export async function chatExists(db: Db, personaId: string, chatId: string) {
+  return (await db.select({ id: t.chats.id }).from(t.chats).where(and(eq(t.chats.id, chatId), eq(t.chats.personaId, personaId)))).length > 0;
+}
+export async function taskToday(db: Db, personaId: string, day: number, taskId: string) {
+  return (await db.select({ id: t.tasks.id }).from(t.tasks).where(and(eq(t.tasks.id, taskId), eq(t.tasks.personaId, personaId), eq(t.tasks.day, day)))).length > 0;
+}
 async function getChat(db: Db, chatId: string, personaId: string) {
   const [c] = await db.select().from(t.chats).where(and(eq(t.chats.id, chatId), eq(t.chats.personaId, personaId)));
   if (!c) throw new Error('Chat not found');
