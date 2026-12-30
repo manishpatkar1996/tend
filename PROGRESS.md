@@ -386,3 +386,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: matching the Larch split with Tend on Wednesday never counted toward the workflow ("0 of 1" stayed, Home's bubble stayed hollow, "workflows in use" didn't move), because `weekFor` only counted Daily cash breaks runs and single-skill runs. Runs of other workflows now count (`workflowRuns`): "1 of 2 this month" after the match.
 - Tested: typecheck, lint, 153 unit (new cases in `stats.test.ts` and `fork.test.ts`), 58 e2e (the story checks the workflow page and the Workflows row after the match).
 
+
+## 2026-12-31: Autopilot run 38 (Run workflow says what Tend can do, never another skill's answer)
+- Bug: Run workflow on Corporate action breaks (from its page, Lantern's Ask, or @) showed "Using Summarize a document v1.4" and a placeholder summary with Accept, before and after the fork: a skill with no sample answer fell back to Summarize's. It now says step 2 has no skill yet and to attach the notice (before the fork), or that it will match the notice with Match corporate action breaks (after). Any skill with no sample (Review aged breaks, the HR policy skill, ...) says nothing ran, under its own name.
+- Bug: after the fork, attaching the notice in another chat still said "There's no corporate action skill yet" and offered the fork again. It now goes straight to the forked skill's review.
+- Bug: Sarah's own message showed a workflow by its id ("lic", "notes"); it shows the name.
+- Tested: typecheck, lint, 155 unit (two new cases in `fork.test.ts`), 59 e2e (the story runs the workflow from its page before and after the fork).

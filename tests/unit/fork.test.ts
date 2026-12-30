@@ -77,4 +77,39 @@ describe('corporate action fork', () => {
     expect(week.statementRuns).toBe(0);
     expect(coverage(await lic(), week)).toEqual([1, 2]);
   });
+
+  it('Run workflow on Corporate action breaks says the step has no skill, then asks for the notice; the notice goes to the forked skill', async () => {
+    await resetDemo(db);
+    const kinds = async (id: string) => (await msgs(id)).map((m) => m.kind);
+    const said = async (id: string) => ((await last(id, 'assistant')).payload as { text: string }).text;
+    // Before the fork: no other skill's answer stands in, and no Accept to count.
+    const a = await chat.startChat(db, 'sarah', 2, { workflowId: 'lic' });
+    expect(await kinds(a)).toEqual(['user', 'assistant']);
+    expect(await said(a)).toBe('Step 2, Match the corporate action, has no skill yet, so a run would stop there. Attach the notice with + and I\u2019ll show which cash checks still apply; you can fork a skill from them.');
+    await chat.sendInChat(db, 'sarah', 2, a, { documentId: 'license' });
+    expect((await kinds(a)).slice(-1)).toEqual(['wrongskill']);
+    await chat.forkCreditNote(db, 'sarah', 2, a, (await last(a, 'wrongskill')).id);
+    // After the fork: Run asks for the notice, and the notice is matched with the new skill, not offered the fork again.
+    const b = await chat.startChat(db, 'sarah', 2, { workflowId: 'lic' });
+    expect(await said(b)).toBe('Attach the notice with + and I\u2019ll match it with Match corporate action breaks v1.1.');
+    await chat.sendInChat(db, 'sarah', 2, b, { documentId: 'license' });
+    expect(await kinds(b)).toEqual(['user', 'assistant', 'user', 'steps', 'review']);
+    expect(((await last(b, 'steps')).payload as { items: string[] }).items[0]).toBe('Reading Northbridge_Corporate_Action_LARCH_Split.pdf');
+    expect(((await last(b, 'review')).payload as unknown as chat.ReviewPayload).skillId).toBe('license');
+    // Attached again in the same chat: no second run.
+    await chat.sendInChat(db, 'sarah', 2, b, { documentId: 'license' });
+    expect(await said(b)).toBe('This chat has matched the notice already: its review is above.');
+    expect((await kinds(b)).filter((k) => k === 'review')).toHaveLength(1);
+  });
+
+  it('a skill with no sample answer says nothing ran, under its own name', async () => {
+    await resetDemo(db);
+    const id = await chat.startChat(db, 'sarah', 0, { workflowId: 'notes' });
+    const m = await msgs(id);
+    expect(m.map((x) => x.kind)).toEqual(['user', 'assistant']);
+    expect((m[1].payload as { text: string }).text).toMatch(/^Nothing ran: this demo has no sample answer for Review aged breaks v\d/);
+    const k = await chat.startChat(db, 'sarah', 0, { skillId: 'policy' });
+    expect(((await last(k, 'assistant')).payload as { text: string }).text).toMatch(/no sample answer for Answer an HR policy question/);
+    expect((await msgs(k)).some((x) => x.kind === 'canned')).toBe(false);
+  });
 });

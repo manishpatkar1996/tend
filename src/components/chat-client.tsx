@@ -16,7 +16,7 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
-type Ctx = { drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
+type Ctx = { wfNames: Record<string, string>; drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
 
 const vs = (n: number) => `v1.${n}`;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -99,7 +99,7 @@ function useFocusKeeper(scroller: React.RefObject<HTMLDivElement | null>, msgs: 
   }, [msgs, scroller]);
 }
 
-export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData }) {
+export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData; wfNames: Record<string, string> }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -132,7 +132,8 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const rp = reviewMsg?.payload as ReviewPayload | undefined;
   const lineStatus = rp ? rp.findings.map((f) => rp.edits[f.check] ?? f.status) : [];
   const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
-  const ctx: Ctx = { drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
+  // A workflow picked with @ or a Run button shows by name, never its id.
+  const ctx: Ctx = { wfNames: props.wfNames, drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;
   return (
@@ -175,7 +176,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
     case 'user': {
       const docId = p.documentId as string | null;
       return <div className="u">
-        {p.workflowId && <span className="wfchip"><Icon name="flow" /> {p.workflowId === 'nda' ? 'Daily cash breaks' : String(p.workflowId)}</span>}
+        {p.workflowId && <span className="wfchip"><Icon name="flow" /> {ctx.wfNames[p.workflowId] ?? 'A workflow'}</span>}
         {p.skillId && ctx.skills[p.skillId] && <span className="skillchip"><Icon name="leaf" /> {ctx.skills[p.skillId].name}</span>}
         {docId && ctx.docs[docId] && <span className="filechip"><Icon name="file" /> {ctx.docs[docId].fileName}</span>}
         {p.text && <span>{p.text}</span>}
