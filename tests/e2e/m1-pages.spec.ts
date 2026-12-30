@@ -207,6 +207,18 @@ test.describe('Workflow page', () => {
     await expect(page.getByText('No runs yet').filter({ visible: true })).toHaveCount(0);
   });
 
+  test('Lantern on a workflow with a step that has no skill offers the skill, not "Run it now"', async ({ page }) => {
+    await login(page);
+    await page.goto('/workflows/corporate-action-breaks');
+    await expect(page.getByRole('heading', { name: 'Corporate action breaks', level: 1 })).toBeVisible();
+    await page.locator('.wfdhead .lanbtn').filter({ visible: true }).click();
+    const lan = page.getByRole('complementary', { name: 'Lantern' });
+    await expect(lan).toContainText('A step has no skill yet');
+    await expect(lan).toContainText('Step 2, Match the corporate action, has no skill yet, so a run would stop there and ask for one.');
+    await expect(lan.getByRole('link', { name: 'Fork a skill for this step' })).toHaveAttribute('href', '/skills/new?fork=nda');
+    await expect(lan.getByRole('link', { name: 'Run it now' })).toHaveCount(0);
+  });
+
   test('adds and deletes a preference', async ({ page }) => {
     await login(page);
     await page.goto('/workflows/payq');

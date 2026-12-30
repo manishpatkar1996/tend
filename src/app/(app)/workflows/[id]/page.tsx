@@ -78,6 +78,11 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: skillPath(stepSkills[0]) } : null;
   const fixTodo = [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: wfPath(w.id, '?tab=settings') }] : []), { label: 'See the runs', href: wfPath(w.id, '?tab=runs') }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: wfPath(w.id, '?tab=improve') }] : [])];
   const learnLinks = [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])];
+  // A step with no skill (the corporate action before the fork, a workflow made from a procedure) stops every run there.
+  // The flow offers the skill; Lantern must say so instead of "Run it now".
+  const gapAt = steps.findIndex((x) => !(x.kind in WHO) || x.kind === 'gap' || (x.kind === 'skill' && !(x.skillId && skills[x.skillId])));
+  const gapStep = gapAt >= 0 ? steps[gapAt] : null;
+  const makeSkill = { label: w.id === 'lic' ? 'Fork a skill for this step' : 'Create a skill for this step', href: `/skills/new${w.id === 'lic' ? '?fork=nda' : ''}` };
   const lantern: WfLanternData = issue ? {
     head: 'Something needs you here', dot: true,
     happened: `${named(issue)}: ${issue.why || issue.cat || 'a problem is still open'}`,
@@ -89,6 +94,12 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     happened: `${named(waits[0])}. ${waits[0].result}.${waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : ''}`,
     todo: [...(waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []), ...fixTodo],
     why: suggestedRule ?? 'Every run stops for your review at the end, and earlier when an input is missing or a rule holds it. Nothing goes out until you accept it.',
+    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
+  } : gapStep ? {
+    head: 'A step has no skill yet', dot: false,
+    happened: `Step ${gapAt + 1}, ${gapStep.name}, has no skill yet, so a run would stop there and ask for one.${w.id === 'lic' ? ' Forking Match and explain cash breaks covers most of it.' : ''}`,
+    todo: [makeSkill, ...(runs.length ? [{ label: 'See the runs', href: wfPath(w.id, '?tab=runs') }] : [])],
+    why: 'Tend does a step only with a skill that says how: it doesn\u2019t guess at work it hasn\u2019t been taught. Runs with the new skill still stop for your review at the end.',
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
   } : lastFix || suggestedRule ? {
     head: 'Nothing is stuck', dot: !!suggestedRule,
@@ -171,7 +182,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         <div className="fmeta">
                           {sk && <Link className="skillchip" href={skillPath(sk.id)}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
                           {sk?.id === 'nda' && ndaNew && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
-                          {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={`/skills/new${w.id === 'lic' ? '?fork=nda' : ''}`}>{w.id === 'lic' ? 'Fork a skill for this step' : 'Create a skill for this step'}</Link>}
+                          {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={makeSkill.href}>{makeSkill.label}</Link>}
                           {st.produces && <span className="fout">Produces: {st.produces}</span>}
                         </div>
                       </div>
