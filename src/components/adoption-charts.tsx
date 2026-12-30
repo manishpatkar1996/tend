@@ -53,8 +53,9 @@ export function Heat({ rows, cols, values, unit = '%', max = 100, caption, empty
         <div className="tablewrap"><table><thead><tr><th></th>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={r}><td>{r}</td>{values[i].map((v, j) => <td key={j}>{v == null ? '\u2014' : `${v}${unit}`}</td>)}</tr>)}</tbody></table></div>
       ) : (
         <TipBox className="heat" >
-          <div className="heatgrid" style={{ gridTemplateColumns: `minmax(120px,1.4fr) repeat(${cols.length}, minmax(28px,1fr))` }}>
-            <span />{cols.map((c) => <span key={c} className="heatcol">{c}</span>)}
+          <div className="heatgrid" style={{ '--cols': cols.length } as React.CSSProperties}>
+            {/* On a phone every other column label hides (counting back from the latest), so the labels don't run together. */}
+            <span />{cols.map((c, j) => <span key={c} className={'heatcol' + ((cols.length - 1 - j) % 2 ? ' alt' : '')}>{c}</span>)}
             {rows.map((r, i) => [
               <span key={r} className="heatrow">{r}</span>,
               ...values[i].map((v, j) => {

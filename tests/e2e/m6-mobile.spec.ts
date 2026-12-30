@@ -158,3 +158,22 @@ test.describe('on a touch phone', () => {
     expect((await head.boundingBox())!.height).toBeLessThan(120);
   });
 });
+
+test('Phone: Adoption\u2019s heat grids fit the screen as Alex, with every other week labelled', async ({ page }) => {
+  await signIn(page);
+  await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
+  for (const path of ['/adoption', '/adoption?tab=funnel']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Adoption', exact: true })).toBeVisible();
+    const grid = page.locator('.heatgrid').filter({ visible: true }).first();
+    await grid.scrollIntoViewIfNeeded();
+    // The latest week's cells (with their values) used to run past the right edge.
+    const right = await grid.evaluate((g) => Math.max(...[...g.querySelectorAll('.heatcell')].map((c) => c.getBoundingClientRect().right)));
+    expect(right).toBeLessThanOrEqual(390);
+    // Labels don't run together: only every other one shows, the latest included.
+    const shown = await grid.evaluate((g) => [...g.querySelectorAll('.heatcol')].filter((c) => getComputedStyle(c).visibility !== 'hidden').map((c) => c.textContent));
+    const all = await grid.locator('.heatcol').allTextContents();
+    expect(shown.length).toBe(Math.ceil(all.length / 2));
+    expect(shown.at(-1)).toBe(all.at(-1));
+  }
+});
