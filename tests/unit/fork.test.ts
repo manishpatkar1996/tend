@@ -59,4 +59,22 @@ describe('corporate action fork', () => {
     expect(await onHome()).toBeNull();
     expect((await tasksFor(db, 'sarah', 2, false, { inProgress: true })).some((r) => r.id === 'in-lic')).toBe(false);
   });
+
+  it('counts the Larch split matched with Tend toward Corporate action breaks, by the month', async () => {
+    await resetDemo(db);
+    const { weekFor, workflowsWithSteps } = await import('@/lib/queries');
+    const { coverage } = await import('@/lib/stats');
+    const lic = async () => (await workflowsWithSteps(db, 'sarah')).find((w) => w.id === 'lic')!;
+    const before = await lic();
+    // Work that comes a few times a month is counted by the month, as Home's map says, not as one a week.
+    expect(before).toMatchObject({ perWeek: 0, perLabel: 'A few times a month' });
+    expect(coverage(before, await weekFor(db, 'sarah'))).toEqual([0, 2]);
+    const id = (await chat.openTask(db, 'sarah', 2, 'in-lic'))!;
+    await chat.forkCreditNote(db, 'sarah', 2, id, (await last(id, 'wrongskill')).id);
+    await chat.checkCreditNote(db, 'sarah', 2, id);
+    const week = await weekFor(db, 'sarah');
+    expect(week.workflowRuns).toEqual({ lic: 1 });
+    expect(week.statementRuns).toBe(0);
+    expect(coverage(await lic(), week)).toEqual([1, 2]);
+  });
 });

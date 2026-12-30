@@ -32,6 +32,12 @@ describe('coverage and health', () => {
   it('adds single-skill runs of the first skill, capped at the total', () => {
     expect(coverage(wfs[1], { statementRuns: 0, skillRuns: { markup: 9 } })).toEqual([5, 5]);
   });
+  it('adds runs of the workflow itself (the Larch split in Corporate action breaks)', () => {
+    const lic = { id: 'lic', perWeek: 0, coverage: [0, 2] as [number, number], firstSkill: 'license' };
+    expect(coverage(lic, none)).toEqual([0, 2]);
+    expect(coverage(lic, { statementRuns: 0, skillRuns: {}, workflowRuns: { lic: 1 } })).toEqual([1, 2]);
+    expect(coverage(wfs[2], { statementRuns: 0, skillRuns: {}, workflowRuns: { lic: 1 } })).toEqual([0, 1]);
+  });
   it('labels health from run outcomes', () => {
     expect(health(['good', 'issue', 'issue'])).toEqual({ cls: 'bad', label: '2 problems to look at' });
     expect(health(['good', 'fixed'])).toEqual({ cls: 'ok', label: 'Running well' });

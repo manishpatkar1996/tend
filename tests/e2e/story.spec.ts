@@ -367,6 +367,13 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(review.locator('.count')).toHaveText('6 matched, 1 explained, 0 open');
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Match corporate action breaks needs 3 saved answers before it counts as checked.')).toBeVisible();
+  // The split matched with Tend counts toward its workflow, by the month (it comes a few times a month, not weekly).
+  await page.goto('/workflows/lic');
+  await expect(page.locator('.hbstat', { hasText: 'with Tend' }).filter({ visible: true })).toContainText(/1 of 2\s*this month with Tend/);
+  await page.goto('/workflows');
+  const licRow = page.locator('[data-workflow="lic"]').filter({ visible: true });
+  await expect(licRow).toContainText('A few times a month');
+  await expect(licRow.locator('.wfr-cov')).toHaveText('1 of 2 this month');
 
   // On its own from Wednesday, Ready for you on Thursday.
   await page.getByRole('link', { name: 'Home' }).click();

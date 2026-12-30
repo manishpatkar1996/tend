@@ -8,6 +8,8 @@ export type Week = {
   statementRuns: number;
   /** Single-skill runs this week, by skill id. */
   skillRuns: Record<string, number>;
+  /** Runs of other workflows this week, by workflow id (the Larch split matched in Corporate action breaks). */
+  workflowRuns?: Record<string, number>;
 };
 
 export type SkillStatusKind = 'auto' | 'out' | 'new' | 'used';
@@ -27,7 +29,7 @@ export function skillStatus(id: string, o: { toolkit: string[]; autoRun: boolean
 export function coverage(w: { id: string; perWeek: number; coverage: [number, number] | null; firstSkill: string | null }, week: Week): [number, number] {
   if (w.id === 'nda') return [Math.min(10, 6 + week.statementRuns), 10];
   const c0 = w.coverage || [0, w.perWeek || 1];
-  const extra = w.firstSkill ? week.skillRuns[w.firstSkill] || 0 : 0;
+  const extra = (w.firstSkill ? week.skillRuns[w.firstSkill] || 0 : 0) + (week.workflowRuns?.[w.id] || 0);
   return [Math.min(c0[1], c0[0] + extra), c0[1]];
 }
 

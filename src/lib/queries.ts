@@ -106,8 +106,13 @@ export async function recentChats(db: Db, personaId: string) {
 export async function weekFor(db: Db, personaId: string): Promise<Week> {
   const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
   const skillRuns: Record<string, number> = {};
-  for (const r of rows) if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
-  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns };
+  const workflowRuns: Record<string, number> = {};
+  for (const r of rows) {
+    if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
+    // Daily cash breaks counts as statementRuns; any other workflow run with Tend (the Larch split) counts toward its own coverage.
+    else if (r.workflowId && r.workflowId !== 'nda') workflowRuns[r.workflowId] = (workflowRuns[r.workflowId] || 0) + 1;
+  }
+  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns, workflowRuns };
 }
 
 /** Workflows with their steps, runs and first skill, in seed order. */
