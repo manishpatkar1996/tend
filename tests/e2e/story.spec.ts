@@ -532,12 +532,22 @@ test('Setup on Tuesday: Enter adds missing work once, the cards count what is st
     await expect(extra).toHaveValue('');
   }
   await expect(page.locator('.obtile', { hasText: 'Added by you' })).toHaveCount(1);
+  // Setup keeps five added pieces of work (as the server does), then says where to add more.
+  for (const name of ['FX confirmations', 'Fee accruals', 'Margin calls', 'Dividend claims']) {
+    await extra.fill(name);
+    await extra.press('Enter');
+  }
+  await expect(page.locator('.obtile', { hasText: 'Added by you' })).toHaveCount(5);
+  await expect(page.getByText('That’s 5 added. Add more later from Workflows with Create a workflow.')).toBeVisible();
+  await expect(extra).toHaveCount(0);
   // Untick one of the three Tend fits best: the next screen says two, not three.
   await page.locator('.obtile', { hasText: 'Position breaks' }).locator('input').uncheck();
   await btn(page, 'That\u2019s my work').click();
   await expect(page.getByRole('heading', { name: 'Tend can do part of it' })).toBeVisible();
   await expect(page.getByText('The two that take you longest and fit best.')).toBeVisible();
   await expect(page.locator('.obcard')).toHaveCount(2);
+  // The times are the workflow's own, the same as its page shows ("9 min typical, was 45 min").
+  await expect(page.locator('.obcard', { hasText: 'Daily cash breaks' }).locator('.obtime')).toContainText('45 min 9 min each time');
   await btn(page, 'See how it gets better').click();
   // On Tuesday "this morning's statement" is Halden's, not Monday's Northbridge, and the button opens it.
   await btn(page, 'Try this morning\u2019s statement').click();

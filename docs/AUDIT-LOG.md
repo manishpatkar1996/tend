@@ -239,3 +239,12 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Not a problem: two tabs opening the same statement at once got one chat (run 11's `openTask` holds); simultaneous Match and Accept made one review, one wrap-up and one feedback bar; each person's recent chats show only their own; Alex's live tiles counted both people's runs (team totals, as designed). No page errors, no 500s, and pages loaded in under a second with four people active.
 - Learned: in a multi-browser audit, Next keeps the previous page mounted, so a script's `#composer-input` matched two elements; filter by visible as the e2e tests do. Testing "a chat that's gone" without Reset (page tests can't reset): switch the persona cookie under an open page.
 - Next: round 8 of `docs/ROADMAP.md` (onboarding's time figures).
+
+### Run 25, 30 Dec 2026, 19:43 IST (round 8)
+- Focus: F (onboarding), as Sarah on Monday and in the story's Tuesday setup.
+- Fixed (PR in this branch):
+  - Polish (drift risk): step 4's "45 min, 9 min each time" came from numbers copied into the onboarding screen, separate from the workflow's own `timeBefore` / `timeWith`, which its page shows as "9 min typical, was 45 min". They agreed today by hand. The cards now read the workflow's values, so the two can't drift; a workflow with no time with Tend yet ("—") shows no line. Helps adoption (the first two minutes and the workflow page tell the same story).
+  - Friction: "Something missing?" let Sarah add any number of pieces of work, but setup keeps only five (`finishOnboarding` slices to 5), so a sixth vanished silently. After five the box gives way to "That's 5 added. Add more later from Workflows with Create a workflow." Helps adoption.
+  - Tests: the story's Tuesday setup adds five, checks the note and the box gone, and checks Daily cash breaks' card shows its own times.
+- Learned: the "two copies of a made-up number" issue (Recurring issues) covers onboarding too; grep for a number's text across `src/components` before trusting a screen's figures.
+- Next: round 9 of `docs/ROADMAP.md` (keyboard review: J, K, A, E).
