@@ -1125,7 +1125,8 @@
   {
    "id": "lic",
    "name": "Corporate action breaks",
-   "per": 1,
+   "per": 0,
+   "perLabel": "A few times a month",
    "ev": "1 last month, 2 so far this month",
    "steps": [
     [
@@ -1135,7 +1136,7 @@
    ],
    "cov": [
     0,
-    1
+    2
    ],
    "isNew": true
   },

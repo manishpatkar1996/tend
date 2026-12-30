@@ -93,7 +93,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
   const revealed = scan >= SCAN.length;
   const go = (n: number) => { setStep(n); if (n === 2 && scan < 0) setScan(0); if (n === 4) setLoop(0); };
   // Work that comes now and then shows its real count, not a weekly rate.
-  const often = (w: Wf, lane: string) => (lane === 'Now and then' && / a week$/.test(w.per) ? w.evidence : w.per);
+  const often = (w: Wf, lane: string) => (lane === 'Now and then' ? w.evidence : w.per);
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
   // Work typed in twice is added once.

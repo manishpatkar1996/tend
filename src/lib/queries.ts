@@ -61,6 +61,26 @@ export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[
     const chat = chatRows.find((c) => c.runId === r.id);
     if (chat) out.set(r.taskId, { chatId: chat.id, note: progressNote(r.status, r.state) });
   }
+  // A task opened in a chat that has no run for it yet (a corporate action notice waiting for a skill, or forked and not matched)
+  // still needs the person: find its chat by the task's document.
+  const rest = taskIds.filter((id) => !seen.has(id));
+  if (!rest.length) return out;
+  const taskRows = (await db.select({ id: t.tasks.id, documentId: t.tasks.documentId }).from(t.tasks).where(and(eq(t.tasks.personaId, personaId), inArray(t.tasks.id, rest)))).filter((r) => !!r.documentId);
+  if (!taskRows.length) return out;
+  const docChats = await db.select({ id: t.chats.id, documentId: t.chats.documentId, runId: t.chats.runId }).from(t.chats).where(and(eq(t.chats.personaId, personaId), inArray(t.chats.documentId, taskRows.map((r) => r.documentId!)))).orderBy(desc(t.chats.createdAt));
+  for (const task of taskRows) {
+    if (out.has(task.id)) continue;
+    const chat = docChats.find((c) => c.documentId === task.documentId);
+    if (!chat) continue;
+    if (chat.runId) {
+      const [r] = await db.select({ status: t.runs.status, state: t.runs.state }).from(t.runs).where(eq(t.runs.id, chat.runId));
+      if (r && r.status !== 'done' && r.status !== 'failed') out.set(task.id, { chatId: chat.id, note: progressNote(r.status, r.state) });
+      continue;
+    }
+    const kinds = await db.select({ kind: t.chatMessages.kind }).from(t.chatMessages).where(eq(t.chatMessages.chatId, chat.id));
+    if (kinds.some((m) => m.kind === 'forked')) out.set(task.id, { chatId: chat.id, note: 'Skill ready. Next: match it in the chat.' });
+    else if (kinds.some((m) => m.kind === 'wrongskill')) out.set(task.id, { chatId: chat.id, note: 'Started. No skill for this yet: the chat can fork one.' });
+  }
   return out;
 }
 
@@ -86,8 +106,13 @@ export async function recentChats(db: Db, personaId: string) {
 export async function weekFor(db: Db, personaId: string): Promise<Week> {
   const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
   const skillRuns: Record<string, number> = {};
-  for (const r of rows) if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
-  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns };
+  const workflowRuns: Record<string, number> = {};
+  for (const r of rows) {
+    if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
+    // Daily cash breaks counts as statementRuns; any other workflow run with Tend (the Larch split) counts toward its own coverage.
+    else if (r.workflowId && r.workflowId !== 'nda') workflowRuns[r.workflowId] = (workflowRuns[r.workflowId] || 0) + 1;
+  }
+  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns, workflowRuns };
 }
 
 /** Workflows with their steps, runs and first skill, in seed order. */
