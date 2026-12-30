@@ -435,3 +435,26 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await page.goto('/');
   await reset(page);
 });
+
+test('Next lesson keeps a way forward after its task is opened: back to the chat for that statement', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  const night = page.getByRole('dialog', { name: 'Next day' });
+  // Reset ends with a redirect to Home; wait for it, or it remounts the page under the Next day overlay.
+  await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+  await btn(page, 'Next day').click();
+  await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible({ timeout: 15000 });
+  await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  const lesson = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
+  await expect(lesson).toContainText('Correct a result and say why');
+  // Open Halden from the lesson, then come back without correcting anything.
+  await lesson.getByRole('button', { name: 'Open the Halden statement' }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  const chatUrl = page.url();
+  await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeVisible();
+  // The task is no longer on Home, so the lesson goes back to its chat instead of losing its button.
+  await expect(lesson).toContainText('Correct a result and say why');
+  await lesson.getByRole('link', { name: 'Open the Halden chat' }).click();
+  await expect(page).toHaveURL(chatUrl);
+});
