@@ -172,3 +172,77 @@ test('keyboard focus stays in the Today sheet and Lantern, and comes back when t
   const r = await new AxeBuilder({ page }).withRules(['page-has-heading-one', 'heading-order']).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 });
+
+// Sarah corrects lines and moves between tabs by keyboard: the review's menus, every tab row, the message box's menus.
+test('the review menus, tab rows and the + menu work by keyboard', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // Tab rows: arrows pick the next tab (and the address follows on the workflow page); Home and End go to the ends.
+  await page.goto('/workflows/nda');
+  const overview = page.getByRole('tab', { name: 'Overview' }).filter({ visible: true });
+  await overview.focus();
+  await page.keyboard.press('ArrowRight');
+  const runs = page.getByRole('tab', { name: 'Runs' }).filter({ visible: true });
+  await expect(runs).toBeFocused();
+  await expect(runs).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/tab=runs/);
+  await expect(overview).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('Home');
+  await expect(overview).toBeFocused();
+  await expect(overview).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('tab').filter({ visible: true }).last()).toHaveAttribute('aria-selected', 'true');
+
+  // As Mike, so Sarah's story is untouched.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  // The + menu opens and closes from the keyboard.
+  const plus = page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true });
+  await plus.focus();
+  await page.keyboard.press('Enter');
+  await expect(plus).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.attachmenu')).toHaveCount(0);
+  await expect(plus).toBeFocused();
+  await plus.click();
+  await page.getByRole('button', { name: /Halden_Prime/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toBeVisible();
+  // The status menu opens on the current status; arrows move; Escape gives focus back to the status.
+  const row = page.locator('.review [data-check="fx"]');
+  const st = row.locator('.st');
+  await st.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: 'Change to' });
+  await expect(menu.locator('[aria-checked="true"]')).toBeFocused();
+  const open = await new AxeBuilder({ page }).include('.review').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(open.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitemradio', { name: 'Escalate' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(menu.getByRole('menuitemradio', { name: 'Open' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(st).toBeFocused();
+  // Choosing a status changes it and leaves focus on the status.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(st).toHaveText('Open');
+  await expect(st).toBeFocused();
+  await expect(row).toContainText('edited');
+  // The flag menu opens on its first reason; Escape gives focus back to the flag.
+  const flag = row.getByRole('button', { name: 'Not right' });
+  await flag.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'Not right because' }).getByRole('menuitem', { name: 'Missed something' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(flag).toBeFocused();
+});

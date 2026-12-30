@@ -6,6 +6,7 @@ import type { Health } from '@/lib/stats';
 import { Icon } from './icon';
 import { Ring } from './ring';
 import { wfPath, skillPath } from '@/lib/slugs';
+import { tabKeys } from './tab-keys';
 
 export type WfStepData = { name: string; kind: string; skillId: string | null; cls: string; note: string };
 export type WfCardData = { id: string; name: string; isNew: boolean; sub: string; health: Health; coverage: string; done: number; total: number; steps: WfStepData[] };
@@ -110,8 +111,8 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
     <div className="scrollarea"><div className="wrap wide">
       <div className="pagehead"><h1>Workflows</h1><Link className="btn pri" href="/workflows/new"><Icon name="plus" /> Create a workflow</Link></div>
       <p className="sub" style={{ margin: '-6px 0 14px', maxWidth: '72ch' }}>{isS ? 'The work you do again and again, and the skills that do it.' : 'The skills you use. Tonight’s overnight run improves every skill here.'}</p>
-      <div className="tabs" role="tablist" style={{ marginTop: 0 }}>
-        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+      <div className="tabs" role="tablist" onKeyDown={tabKeys} style={{ marginTop: 0 }}>
+        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
       {tab === 'wf' && (

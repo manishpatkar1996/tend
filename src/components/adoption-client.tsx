@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
 import { share, plural } from '@/lib/stats';
+import { tabKeys } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
 export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: number; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
@@ -73,8 +74,8 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   return (
     <div className="scrollarea"><div className="wrap wide adopt">
       <div className="pagehead"><h1>Adoption</h1><span className="desc">Operations, Legal and Compliance. Sample data, except figures marked Live, which come from this demo.</span></div>
-      <div className="tabs" role="tablist" style={{ marginTop: 0 }}>
-        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+      <div className="tabs" role="tablist" onKeyDown={tabKeys} style={{ marginTop: 0 }}>
+        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
       {tab === 'overview' && (

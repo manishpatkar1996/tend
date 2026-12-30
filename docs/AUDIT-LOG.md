@@ -178,3 +178,14 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Not a problem: "page has no h1" on Home right after signing in. The first request seeds PGlite and takes seconds, and the login page was still mounted (see Recurring issues).
 - Learned: `disabled={pending}` is on most buttons in the app; it only hurts when focus is on the button pressed, so fix it where the button stays on screen (toggles, Lantern). An audit spec that logs `document.activeElement` after each key press shows focus bugs in one pass; a screenshot can't.
 - Next: round 2 of `docs/ROADMAP.md` (keyboard: review menus and tab rows).
+
+### Run 19, 30 Dec 2026, 18:38 IST (round 2)
+- Focus: H continued (keyboard), as Sarah (tab rows on the workflow page, Workflows, Access, a skill page and Home's map views; Adoption as Alex) and as Mike (a Halden chat: the review's status and flag menus, the message box's + menu).
+- Fixed (PR in this branch):
+  - Bug: the review's status and flag menus, Sarah's way to correct a line, opened from the keyboard but left focus on the button, ignored the arrow keys and didn't close on Escape; the menu stayed open until a click elsewhere. They now open with focus on the current status (or the first reason); arrows, Home and End move; Escape closes and gives focus back; choosing gives focus back to the button. Screen readers hear a menu (`role="menu"`; the status choices are `menuitemradio` with the current one checked) and whether it's open (`aria-expanded`). Hurts Sarah (corrections are what Tend learns from; by keyboard the menu was a trap).
+  - Friction: tab rows (workflow page, Workflows, Access, Adoption, skill page, Home's map views) ignored the arrow keys and made Tab walk through every tab. `tabKeys` in `src/components/tab-keys.ts` gives each the ARIA tabs pattern with one tab stop. Hurts Sarah and Alex.
+  - Friction: the message box's + and @ menus didn't close on Escape. They do now, and focus goes back to the button when it was in the menu.
+  - Tests: a keyboard test in `m9-a11y` (tab rows with the address following, the + menu, the status menu's keys and choosing, the flag menu, axe on the open menu). The story picks menu choices by their new roles; the steps are the same.
+- Not a problem: choosing the status a line already has. `setFindingStatus` already drops an edit back to the original, so nothing is marked edited by mistake.
+- Learned: changing an element's role breaks `getByRole('button', ...)` in the story (it failed at Halden's status menu). Grep the tests for the element's text before changing a role.
+- Next: round 3 of `docs/ROADMAP.md` (chat answers that make sense).
