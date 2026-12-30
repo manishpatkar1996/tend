@@ -335,3 +335,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Workflow page on a phone: the steps no longer stay stuck over the tabs below them (the sticky column is desktop-only now).
 - Workflow tabs follow `?tab=`: Lantern and Needs attention links to another tab on the same page switch it; a tab picked by hand stays on reload; on a phone a link to a tab jumps to it.
 - Tested: typecheck, lint, 116 unit, 40 e2e (new phone test; the story follows Lantern's "Change or turn off the rule").
+
+## 2026-12-30: Autopilot run 8 (copy and accessibility)
+- Adoption chart cells are read by screen readers (`role="img"`); the message box and Add work show keyboard focus; Home's landmarks are named apart; the new-chat page's headings are in order; the Quality table's last column has a name.
+- `tests/e2e/m9-a11y.spec.ts` now covers every Adoption tab as Alex, the workflow Runs tab, a landmark/heading/table check, and keyboard focus on the composer and Add work.
+- Tested: typecheck, lint, 116 unit, 43 e2e.

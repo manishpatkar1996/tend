@@ -25,7 +25,7 @@ export function SideFrame({ side, label, children }: { side: React.ReactNode; la
   const [open, setOpen] = useState(false);
   return (
     <div className="shell">
-      <aside className={'side' + (open ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('a, .persona')) setOpen(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>{side}</aside>
+      <aside aria-label="Sidebar" className={'side' + (open ? ' open' : '')} onClick={(e) => { if ((e.target as HTMLElement).closest('a, .persona')) setOpen(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>{side}</aside>
       {open && <button className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <main className="main">
         <div className="top"><button className="iconbtn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button><b style={{ fontFamily: 'var(--serif)', fontSize: 20 }}>Tend</b><span className="demo" style={{ marginLeft: 'auto' }}>{label}</span></div>

@@ -138,7 +138,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
             <Funnel caption="This week" stages={[{ name: 'Signals from runs', n: 46 }, { name: 'Sorted as skill gaps', n: 18, why: 'The rest were context, preference or one-offs' }, { name: 'Fixes proposed', n: 12, why: 'Several signals, one fix' }, { name: 'Passed replay', n: 9, why: 'Broke a saved answer' }, { name: 'Applied', n: 8, why: 'Waiting for approval' }]} />
           </section>
           <section className="panel span2" aria-label="What the skills learned"><h2>What the skills learned</h2><p className="sub">Every change, its source, and the accept rate in the week before and after. {undone ? `${undone} undone.` : ''}</p>
-            <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Skill</th><th>Version</th><th>Change</th><th>Source</th><th>Before / after</th><th></th></tr></thead><tbody>
+            <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Skill</th><th>Version</th><th>Change</th><th>Source</th><th>Before / after</th><th><span className="sronly">Status</span></th></tr></thead><tbody>
               {log.map((l) => (
                 <tr key={l.sid + l.v} style={l.undone ? { opacity: 0.5 } : undefined}>
                   <td>{l.skill}</td><td>{vs(l.v)}</td><td>{l.change}</td><td>{l.source}</td>
