@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { skillStatus, coverage, health, share, plural, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, liveRuns, runStanding, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -55,5 +55,27 @@ describe('share (Adoption rates)', () => {
     expect(plural(1, 'how-to question')).toBe('1 how-to question');
     expect(plural(0, 'answer')).toBe('0 answers');
     expect(plural(2, 'stuck run')).toBe('2 stuck runs');
+  });
+});
+
+describe('liveRuns (Adoption live numbers)', () => {
+  it('leaves runs waiting for review or stopped out of the accept rate', () => {
+    const rows = [
+      { id: 1, status: 'waiting', state: { waitingFor: { kind: 'ok' } } }, // accepted, draft waiting for OK
+      { id: 2, status: 'waiting', state: { waitingFor: { kind: 'review' } } }, // matched, not reviewed yet
+      { id: 3, status: 'needs_input', state: {} }, // held by a rule
+      { id: 4, status: 'done', state: {} }, // accepted and finished
+      { id: 5, status: 'failed', state: {} }, // failed before review
+    ];
+    expect(liveRuns(rows, [1, 4, null])).toEqual({ runs: 5, reviewed: 2, accepted: 2, waitingReview: 1, stopped: 2 });
+  });
+  it('counts a run that failed after Accept as reviewed', () => {
+    expect(liveRuns([{ id: 7, status: 'failed', state: null }], [7])).toEqual({ runs: 1, reviewed: 1, accepted: 1, waitingReview: 0, stopped: 0 });
+  });
+  it('reads where a run stands', () => {
+    expect(runStanding('running', null)).toBe('waiting_review');
+    expect(runStanding('waiting', { waitingFor: { kind: 'review' } })).toBe('waiting_review');
+    expect(runStanding('needs_input', null)).toBe('stopped');
+    expect(runStanding('done', null)).toBe('reviewed');
   });
 });

@@ -7,7 +7,7 @@ import { MEASURES } from '@/lib/adoption-measures';
 import { share, plural } from '@/lib/stats';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
-export type LiveStats = { runs: number; accepted: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: number; helpful: number; notHelpful: number; resolved: number; stuck: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: number; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -63,11 +63,13 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const lanOpens = Object.values(L.opens).reduce((a, b) => a + b, 0);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '\u2014');
   // Rates follow the page's own rule: the denominator shows, and a handful reads as counts, not a percentage.
-  const acc = share(live.accepted, live.runs);
+  // Runs still waiting for a review, or stopped before a result, haven't been accepted or turned down: they stay out of the rate.
+  const acc = share(live.accepted, live.reviewed);
+  const notYet = [live.waitingReview ? `${live.waitingReview} waiting for review` : '', live.stopped ? `${live.stopped} stopped before a result` : ''].filter(Boolean).join(', ');
   const yes = share(live.feedback.yes, fb);
   const answered = L.helpful + L.notHelpful;
   const helpedBy = share(L.helpful, answered);
-  const through = share(L.resolved, L.stuck);
+  const through = share(L.resolved, L.stuck - L.stillOpen);
   return (
     <div className="scrollarea"><div className="wrap wide adopt">
       <div className="pagehead"><h1>Adoption</h1><span className="desc">Operations, Legal and Compliance. Sample data, except figures marked Live, which come from this demo.</span></div>
@@ -104,7 +106,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
           <section className="panel" aria-label="Live from this demo"><h2>Live from this demo</h2><p className="sub">Counted from Tend&rsquo;s own event log as you use it</p>
             <div className="livegrid">
               <div><span className="livetag">Live</span><b className="num">{live.runs}</b><span>workflow run{live.runs === 1 ? '' : 's'}</span></div>
-              <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>runs accepted{acc.of ? ` (${acc.of})` : ''}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>{live.reviewed ? <>reviewed runs accepted{acc.of ? ` (${acc.of})` : ''}</> : <>No runs reviewed yet</>}{notYet ? <><br />{notYet}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;Was this right?&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;Was this right?&rdquo; yet</>}</span></div>
               <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answer{live.replies === 1 ? '' : 's'}{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
             </div>
@@ -157,7 +159,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
           <div className="kpis">
             <div className="kpi"><span className="kpil">Opened <span className="livetag">Live</span></span><b className="num">{lanOpens}</b><small>{plural(L.stuck, 'stuck run')}, {plural(L.opens.how_to ?? 0, 'how-to question')}</small></div>
             <div className="kpi"><span className="kpil">Helped <span className="livetag">Live</span></span><b className="num">{helpedBy.big}</b><small>{!answered ? <>No answers to &ldquo;Did this help?&rdquo; yet</> : helpedBy.of ? <>{helpedBy.of} who answered &ldquo;Did this help?&rdquo;</> : <>Said Yes to &ldquo;Did this help?&rdquo;</>}</small></div>
-            <div className="kpi"><span className="kpil">Got the run through <span className="livetag">Live</span></span><b className="num">{through.big}</b><small>Stuck runs accepted after Lantern opened{through.of ? ` (${through.of})` : ''}</small></div>
+            <div className="kpi"><span className="kpil">Got the run through <span className="livetag">Live</span></span><b className="num">{through.big}</b><small>Stuck runs accepted after Lantern opened{through.of ? ` (${through.of})` : ''}{L.stillOpen ? `. ${plural(L.stillOpen, 'run')} not finished yet` : ''}</small></div>
             <div className="kpi"><span className="kpil">Acted on <span className="livetag">Live</span></span><b className="num">{L.actions}</b><small>Queries drafted, rules added, questions asked</small></div>
           </div>
           <section className="panel" aria-label="Why Lantern opened"><h2>Why Lantern opened</h2><p className="sub">This demo, by trigger</p>

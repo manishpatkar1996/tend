@@ -355,3 +355,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - With the 07:30 rule on, the rules how-to and "Ask Tend about this run" no longer offer to add it; the how-to says the rule is on.
 - A question for the model closes an open how-to answer (stuck Lanterns stay). The Lantern button reopens the last Lantern about the run, not an old how-to.
 - Tested: typecheck, lint, 114 unit, 45 e2e (story checks added on Monday and in the Lantern test).
+
+## 2026-12-30: Autopilot run 15 (Adoption's live numbers wait for a decision)
+- Adoption's live "runs accepted" and Lantern's "Got the run through" left runs that aren't decided yet (waiting for review, held by a rule) in the denominator, so a run Sarah hadn't reviewed read as turned down. Both now count decided runs only and show the rest as not finished (`liveRuns`, `runStanding` in `src/lib/stats.ts`).
+- Alex's "Where people get stuck" no longer says Sarah forked the corporate action skill before she has.
+- Tested: typecheck, lint, 117 unit, 45 e2e (story checks added in the Core AI picks and 07:30 rule tests).

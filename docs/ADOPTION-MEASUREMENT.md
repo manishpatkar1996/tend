@@ -46,4 +46,4 @@ See the page's tab for the full list. The ones most likely to mislead:
 
 ## For this demo
 
-Everything on the Adoption page is made up, except the figures marked Live: runs, accepts, "Was this right?" answers, chat answers and their cache hits, and every Lantern number. Those are counted from this demo's own event log as you use it.
+Everything on the Adoption page is made up, except the figures marked Live: runs, accepts, "Was this right?" answers, chat answers and their cache hits, and every Lantern number. Those are counted from this demo's own event log as you use it. A run still waiting for its review, or stopped before a result, is left out of the accept rate (and out of "got the run through") until it's decided, and shown beside it as not finished.

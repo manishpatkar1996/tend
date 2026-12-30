@@ -2,6 +2,7 @@ import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { requestDb, DAYS } from '@/lib/session';
 import { helpedBy } from '@/lib/queries';
+import { liveRuns, runStanding } from '@/lib/stats';
 import { skills, skillVersions, demoState, runs, keepers, runFeedback, events } from '@/db/schema';
 import { gte, inArray, isNotNull } from 'drizzle-orm';
 import { AdoptionView, type LogRow, type LiveStats } from '@/components/adoption-client';
@@ -19,12 +20,12 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     .concat([{ skill: 'Review aged breaks', sid: 'cashbreak', v: 5, change: 'Groups breaks by custodian', source: 'Learned from 4 people\u2019s edits', undone: false }]);
   // Live figures from this demo's own event log (everything else on the page is sample data).
   const [runRows, keeperRows, fbRows, evRows] = await Promise.all([
-    db.select({ id: runs.id }).from(runs).where(gte(runs.day, 0)),
+    db.select({ id: runs.id, status: runs.status, state: runs.state }).from(runs).where(gte(runs.day, 0)),
     db.select({ runId: keepers.runId }).from(keepers).where(isNotNull(keepers.runId)),
     db.select({ answer: runFeedback.answer }).from(runFeedback),
-    db.select({ type: events.type, data: events.data }).from(events).where(inArray(events.type, ['lantern_open', 'lantern_action', 'lantern_feedback', 'lantern_resolved', 'chat_reply'])),
+    db.select({ type: events.type, data: events.data, runId: events.runId }).from(events).where(inArray(events.type, ['lantern_open', 'lantern_action', 'lantern_feedback', 'lantern_resolved', 'chat_reply'])),
   ]);
-  const runIds = new Set(runRows.map((r) => r.id));
+  const counted = liveRuns(runRows, keeperRows.map((k) => k.runId));
   const ev = (type: string) => evRows.filter((e) => e.type === type);
   const opens: Record<string, number> = {};
   const topics: Record<string, number> = {};
@@ -33,10 +34,16 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     opens[tr] = (opens[tr] ?? 0) + 1;
     if (tr === 'how_to' && e.data.topic) topics[String(e.data.topic)] = (topics[String(e.data.topic)] ?? 0) + 1;
   }
+  // A stuck run Lantern opened for that hasn't been reviewed yet isn't a miss: it's still open.
+  const stuckRuns = new Set(ev('lantern_open').filter((e) => ['missing_input', 'stopped_input'].includes(String(e.data.trigger))).map((e) => e.runId));
+  const stillOpen = runRows.filter((r) => stuckRuns.has(r.id) && runStanding(r.status, r.state) !== 'reviewed').length;
   const replies = ev('chat_reply');
   const live: LiveStats = {
-    runs: runRows.length,
-    accepted: keeperRows.filter((k) => k.runId != null && runIds.has(k.runId)).length,
+    runs: counted.runs,
+    reviewed: counted.reviewed,
+    accepted: counted.accepted,
+    waitingReview: counted.waitingReview,
+    stopped: counted.stopped,
     feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
     lantern: {
       opens, topics,
@@ -45,6 +52,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
       notHelpful: ev('lantern_feedback').filter((e) => e.data.helpful === false).length,
       resolved: ev('lantern_resolved').length,
       stuck: (opens.missing_input ?? 0) + (opens.stopped_input ?? 0),
+      stillOpen,
     },
     replies: replies.length,
     cacheRead: replies.reduce((n, e) => n + (Number(e.data.cacheRead) || 0), 0),

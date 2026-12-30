@@ -36,7 +36,8 @@ const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cad
   trueup: { effort: 3, cadence: 'monthly', cadenceLabel: 'Seen twice this week', cluster: 'Desk and brokers', insight: 'Spotted in your email. Check broker commissions could do the checking.' },
 };
 // Made-up team figures for Alex: why Lantern opened, and lessons finished by step.
-const STUCK: [string, number, string][] = [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, 'Sarah forked one on Wednesday: feature it']];
+// The last line follows the story: until Sarah forks the corporate action skill (Wednesday), there's nothing to feature yet.
+const stuckRows = (forked: boolean): [string, number, string][] => [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, forked ? 'Sarah forked Match corporate action breaks: feature it' : 'No skill yet. Forking Match and explain cash breaks covers most of it']];
 const TEAM_LESSONS = [38, 31, 35, 17, 12, 6, 9, 5];
 // Made-up team totals for Alex's Home.
 const TEAM_TILES: [string, string, string][] = [['31 of 41', 'people used Tend this week', 'Up from 24 last week'], ['13', 'workflows running on their own', 'Across 9 people'], ['6', 'fixes taught by the team', 'Re-tested before they went live'], ['2.1 days', 'from a flag to a fix', 'Median, this month']];
@@ -181,7 +182,7 @@ async function HomeView() {
             <section className="panel" aria-label="Where people get stuck">
               <h2>Where people get stuck</h2>
               <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>Why Lantern opened this week, across Operations. Never anyone&rsquo;s preferences or memories.</p>
-              {STUCK.map(([n, a, fix]) => (
+              {stuckRows(skillIds.has('license')).map(([n, a, fix]) => (
                 <div key={n} style={{ marginBottom: 10 }}><div className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 40px', marginBottom: 2 }}><span>{n}</span><span className="track"><i style={{ width: (a / 14) * 100 + '%' }} /></span><span className="n">{a}</span></div><small className="desc">{fix}</small></div>
               ))}
             </section>

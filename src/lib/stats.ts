@@ -68,5 +68,24 @@ export function share(n: number, total: number): { big: string; of: string } {
   return { big: `${Math.round((n / total) * 100)}%`, of: `${n} of ${total}` };
 }
 
+/** Where a run stands for Adoption's live numbers. A run still waiting for its review, or stopped before a result,
+ *  hasn't been accepted or turned down yet, so it stays out of the accept rate's denominator. */
+export type RunStanding = 'reviewed' | 'waiting_review' | 'stopped';
+export function runStanding(status: string, state: { waitingFor?: { kind: string } } | null): RunStanding {
+  if (status === 'needs_input') return 'stopped';
+  if (status === 'running' || (status === 'waiting' && state?.waitingFor?.kind === 'review')) return 'waiting_review';
+  return 'reviewed';
+}
+
+/** Live runs for Adoption: how many, how many were reviewed and accepted, and how many are still open. */
+export function liveRuns(rows: { id: number; status: string; state: { waitingFor?: { kind: string } } | null }[], keptRunIds: (number | null)[]) {
+  const kept = new Set(keptRunIds);
+  // A run that failed before anyone reviewed it stopped before a result; one that failed after Accept was reviewed.
+  const standing = (r: (typeof rows)[number]): RunStanding => (r.status === 'failed' && !kept.has(r.id) ? 'stopped' : runStanding(r.status, r.state));
+  const by = (k: RunStanding) => rows.filter((r) => standing(r) === k);
+  const reviewed = by('reviewed');
+  return { runs: rows.length, reviewed: reviewed.length, accepted: reviewed.filter((r) => kept.has(r.id)).length, waitingReview: by('waiting_review').length, stopped: by('stopped').length };
+}
+
 /** "1 run", "2 runs". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
