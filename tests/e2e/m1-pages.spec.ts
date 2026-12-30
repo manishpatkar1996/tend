@@ -234,7 +234,8 @@ test.describe('Skill page', () => {
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     await page.getByRole('tab', { name: 'Examples' }).click();
     await expect(page.getByText('Northbridge EUR statement, duplicate fee (saved answer 07)')).toBeVisible();
-    await expect(page.getByText('Pinned', { exact: true })).toBeVisible();
+    // Saved answers belong to the skill, so a teammate's pinned answer from another test can show here too.
+    await expect(page.getByText('Pinned', { exact: true }).first()).toBeVisible();
     await page.getByRole('link', { name: 'All skills' }).click();
     await expect(page.getByRole('tab', { name: 'Skills library (15)' })).toHaveAttribute('aria-selected', 'true');
   });

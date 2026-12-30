@@ -125,7 +125,9 @@ export async function workflowDetail(db: Db, id: string, personaId: string, day:
   const steps = await db.select().from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, id)).orderBy(asc(t.workflowSteps.position));
   const skillIds = steps.map((s) => s.skillId).filter((x): x is string => !!x);
   const skillRows = await db.select({ id: t.skills.id, name: t.skills.name, liveVersion: t.skills.liveVersion }).from(t.skills);
-  const runRows = await db.select().from(t.runs).where(eq(t.runs.workflowId, id));
+  // Your own runs: the page is yours, and a colleague's runs would show here with no way to open them (and push your
+  // history out of Recent runs).
+  const runRows = await db.select().from(t.runs).where(and(eq(t.runs.workflowId, id), eq(t.runs.personaId, personaId)));
   // Newest first: this week's runs (by id, newest first), then the history from before the demo (seeded newest first).
   const runs = [...runRows.filter((r) => (r.day ?? -1) >= 0).sort((a, b) => b.id - a.id), ...runRows.filter((r) => (r.day ?? -1) < 0).sort((a, b) => a.id - b.id)];
   const prefs = await db.select().from(t.workflowPrefs).where(and(eq(t.workflowPrefs.workflowId, id), eq(t.workflowPrefs.personaId, personaId))).orderBy(asc(t.workflowPrefs.id));
