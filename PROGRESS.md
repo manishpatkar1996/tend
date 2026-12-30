@@ -330,3 +330,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Skip for now no longer finishes setup: it goes to Home and the "Set up Tend for your work" card stays, as the spec asks (skip at any point, pick up later from Home). Skip shows on every step before the last.
 - Each step starts at the top (on a phone the next step used to open mid-page). Corporate action breaks shows its real count in "Now and then" instead of "~1 a week"; the loop example reads "For example" instead of "Tuesday" on Monday's setup; step 4's button says "See how it gets better"; the phone progress shows numbers only so the current label no longer clips.
 - Tests: 116 unit, 39 e2e (new phone test for step scroll and Skip; story checks the tile and button).
+
+## 2026-12-30: Autopilot run 7 (phone and light theme)
+- Workflow page on a phone: the steps no longer stay stuck over the tabs below them (the sticky column is desktop-only now).
+- Workflow tabs follow `?tab=`: Lantern and Needs attention links to another tab on the same page switch it; a tab picked by hand stays on reload; on a phone a link to a tab jumps to it.
+- Tested: typecheck, lint, 116 unit, 40 e2e (new phone test; the story follows Lantern's "Change or turn off the rule").

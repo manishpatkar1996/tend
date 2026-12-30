@@ -1,14 +1,43 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { addInputRule, setInputRule, setPrepareAhead } from '@/app/actions';
 
-/** The right pane of a workflow page: tabs that change while the flow on the left stays put. */
-export function WfTabs({ tabs, initial }: { tabs: { key: string; label: string; node: React.ReactNode }[]; initial?: string }) {
-  const [tab, setTab] = useState(initial && tabs.some((t) => t.key === initial) ? initial : tabs[0].key);
+/** The right pane of a workflow page: tabs that change while the flow on the left stays put.
+ *  The tab lives in `?tab=`, so links from Lantern and Needs attention to another tab on the same page
+ *  switch it, and a tab picked by hand stays on reload. On a phone this pane sits below the steps,
+ *  so a link that names a tab also brings the tabs into view. */
+export function WfTabs({ tabs }: { tabs: { key: string; label: string; node: React.ReactNode }[] }) {
+  const pick = (k?: string | null) => (k && tabs.some((t) => t.key === k) ? k : tabs[0].key);
+  const urlTab = useSearchParams().get('tab');
+  const [tab, setTab] = useState(pick(urlTab));
+  const [seen, setSeen] = useState(urlTab);
+  if (urlTab !== seen) { setSeen(urlTab); setTab(pick(urlTab)); }
+  const ref = useRef<HTMLDivElement>(null);
+  const byHand = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (byHand.current) { byHand.current = false; return; }
+    if (!el || pick(urlTab) === tabs[0].key) return;
+    const r = el.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.6 || r.bottom < 0) {
+      el.scrollIntoView({ block: 'start' });
+    }
+    // Only when the tab in the address changes, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTab]);
+  const choose = (k: string) => {
+    if (k === tab) return;
+    setTab(k);
+    byHand.current = true;
+    const u = new URL(window.location.href);
+    if (k === tabs[0].key) u.searchParams.delete('tab'); else u.searchParams.set('tab', k);
+    window.history.replaceState(null, '', u);
+  };
   return (
-    <div className="wftabs">
+    <div className="wftabs" ref={ref}>
       <div className="tabs" role="tablist" aria-label="Workflow">
-        {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={'tab' + (tab === t.key ? ' on' : '')} onClick={() => setTab(t.key)}>{t.label}</button>)}
+        {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={'tab' + (tab === t.key ? ' on' : '')} onClick={() => choose(t.key)}>{t.label}</button>)}
       </div>
       {tabs.map((t) => <div key={t.key} role="tabpanel" hidden={tab !== t.key}>{t.node}</div>)}
     </div>

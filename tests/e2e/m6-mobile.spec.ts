@@ -37,6 +37,25 @@ test('Phone: pages fit the screen and the menu opens and closes', async ({ page 
   await expect(page.locator('.side').getByRole('link', { name: 'Access' })).not.toBeInViewport();
 });
 
+test('Phone: a link to a workflow tab opens with that tab in view, below the steps', async ({ page }) => {
+  await signIn(page);
+  // Lantern's "Change or turn off the rule" and the Open Settings lesson land here.
+  await page.goto('/workflows/daily-cash-breaks?tab=settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Daily cash breaks' })).toBeAttached();
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+  const rules = page.getByRole('region', { name: 'Input rules' });
+  await expect(rules).toBeInViewport();
+  // Nothing sits on top of it (the steps used to stay stuck to the top and cover the tabs).
+  const onTop = await rules.getByRole('heading', { name: 'Rules on the inputs' }).evaluate((h) => {
+    const r = h.getBoundingClientRect();
+    return h.contains(document.elementFromPoint(r.left + 10, r.top + r.height / 2));
+  });
+  expect(onTop).toBe(true);
+  // Without a tab, the page opens at the top as before.
+  await page.goto('/workflows/daily-cash-breaks');
+  await expect(page.getByRole('heading', { level: 1, name: 'Daily cash breaks' })).toBeInViewport();
+});
+
 test('A workflow, skill or chat that doesn\u2019t exist shows a page with a way back', async ({ page }) => {
   await signIn(page);
   for (const url of ['/workflows/nope', '/skills/nope', '/chat/999999']) {
