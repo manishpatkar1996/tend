@@ -256,3 +256,25 @@ test('Lantern beside a single skill\u2019s answer says it waits for her, goes to
   await lan.getByRole('button', { name: 'Ask Tend about this answer' }).click();
   await expect(page.locator('.a').last()).toContainText('Ask me anything about this answer in the message box below');
 });
+
+test('Lantern beside the statement\u2019s questions says nothing is matched yet, goes to the questions, and follows Match the statement', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await expect(page.getByRole('button', { name: 'Match the statement' })).toBeVisible();
+  await page.locator('.chathead .lanbtn').filter({ visible: true }).click();
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  // Not the general panel: what Tend has done and what it waits for.
+  await expect(lan).toContainText('Tend read Northbridge_FundA_USD_Cash_2026-12-07.pdf and checked its inputs. Nothing has been matched yet');
+  await expect(lan).toContainText('then press Match the statement.');
+  await expect(lan).not.toContainText('Lantern explains what Tend is doing');
+  await lan.getByRole('button', { name: 'Go to the questions' }).click();
+  await expect(page.locator('[data-form]').last().locator('select').first()).toBeFocused();
+  // Left open, it follows the match.
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(lan).toContainText('Tend has matched it. It\u2019s waiting for your review.');
+  await expect(lan.getByRole('button', { name: 'Go to the review' })).toBeVisible();
+});

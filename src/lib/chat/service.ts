@@ -237,6 +237,7 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   // The form answers the ledger account question; it doesn't supply any other missing document.
   if (run.status === 'needs_input') await resume(db, run.id, { inputs: Object.fromEntries(((run.state as RunState).missingRequired ?? []).filter((n) => /ledger/i.test(n)).map((n) => [n, true])) });
   await advanceUntilStopped(db, run.id, runnerDeps());
+  await refreshFormLantern(db, chatId, run.id);
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
   if (after.status === 'needs_input' && st.needs?.kind === 'inputs') await openLantern(db, personaId, chatId, run.id, 'stopped_input', d.who);
@@ -725,6 +726,60 @@ async function refreshAnswerLantern(db: Db, chatId: string) {
   }
 }
 
+const RUN_WHY = 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something in Tend. You can open it any time from the Lantern button or with ?.';
+type FormCard = { known?: boolean; coupa?: boolean; done?: boolean };
+type InputRow = [string, string, boolean, string];
+
+/**
+ * Lantern beside the statement's questions, before Match the statement (Monday 07:15, the story's first screen): Tend has
+ * read the statement and checked its inputs, and nothing is matched until she confirms the fund and the account. Null once
+ * the questions are answered (the run then speaks for itself).
+ */
+export function formHelp(form: FormCard, rows: InputRow[], fileName: string, workflowId = 'nda') {
+  if (form.done) return null;
+  const asks = [...(form.known ? [] : ['which fund it\u2019s for']), form.coupa ? 'the ledger account Tend found' : 'which ledger account it goes to'];
+  // The ledger account is one of the questions; anything else missing is said in the inputs check above.
+  const missing = rows.filter(([n, , ok]) => !ok && !/ledger/i.test(n)).map(([n]) => n.replace(/^The /, ''));
+  const gap = missing.length ? ` The ${missing.join(' and ')} ${missing.length > 1 ? 'aren\u2019t' : 'isn\u2019t'} there yet; the inputs check above says what Tend does without ${missing.length > 1 ? 'them' : 'it'}.` : '';
+  return {
+    topic: 'form',
+    happened: `Tend read ${fileName} and checked its inputs. Nothing has been matched yet: it\u2019s waiting for you to confirm ${asks.join(' and ')}, then press Match the statement.${gap}`,
+    todo: [
+      { label: 'Go to the questions', action: 'form' as const },
+      ...(form.coupa ? [] : [{ label: 'Connect the fund ledger (read-only)', href: '/access?tab=permissions' }]),
+      { label: 'See the workflow\u2019s inputs', href: wfPath(workflowId, '?tab=settings') },
+    ],
+    why: (form.known
+      ? 'Tend asks before it matches so every line is checked against the right ledger account. It already knows the fund from your earlier answer.'
+      : 'Tend asks before its first match so every line is checked against the right fund and ledger account. It remembers the fund you pick, so it won\u2019t ask again.')
+      + (form.coupa ? '' : ' With the fund ledger connected, it finds the account itself.'),
+    learn: wfPath(workflowId, '?tab=settings'), learnLabel: 'Inputs and rules for this workflow',
+  };
+}
+
+/** The chat's latest statement questions in Lantern's words; null when there are none or they're answered. */
+async function chatFormHelp(db: Db, chatId: string) {
+  const cards = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
+  const form = cards.find((m) => m.kind === 'form');
+  if (!form || (form.payload as FormCard).done) return null;
+  const inputs = cards.find((m) => m.kind === 'inputs' && m.id < form.id);
+  const [c] = await db.select().from(t.chats).where(eq(t.chats.id, chatId));
+  const docId = (form.payload as { docId?: string }).docId ?? c?.documentId;
+  const fileName = docId ? (await doc(db, docId)).fileName : 'the statement';
+  return formHelp(form.payload as FormCard, ((inputs?.payload as { rows?: InputRow[] } | undefined)?.rows ?? []), fileName, c?.workflowId ?? 'nda');
+}
+
+/** An open Lantern about the questions follows Match the statement: it then says where the run is. */
+async function refreshFormLantern(db: Db, chatId: string, runId: number) {
+  const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  const [run] = await db.select().from(t.runs).where(eq(t.runs.id, runId));
+  for (const l of lans) {
+    const lp = l.payload as { topic?: string; dismissed?: boolean };
+    if (lp.topic !== 'form' || lp.dismissed || !run) continue;
+    await setPayload(db, l.id, { ...l.payload, topic: 'run_state', runId, why: RUN_WHY, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
+  }
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
   const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
@@ -736,10 +791,12 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
     const rp = reopen.payload as { topic?: string; runId?: number | null };
     if (rp.topic === 'notice') await refreshNoticeLantern(db, chatId);
-    const answer = rp.topic === 'answer' ? await chatAnswerHelp(db, chatId) : null;
-    const [now] = rp.topic === 'run_state' && rp.runId ? await db.select().from(t.runs).where(eq(t.runs.id, rp.runId)) : [];
+    const answer = rp.topic === 'answer' ? await chatAnswerHelp(db, chatId) : rp.topic === 'form' ? await chatFormHelp(db, chatId) : null;
+    // Questions answered since it was closed: say where the run is now.
+    const formRun = rp.topic === 'form' && !answer ? (await db.select({ runId: t.chats.runId }).from(t.chats).where(eq(t.chats.id, chatId)))[0]?.runId : null;
+    const [now] = (rp.topic === 'run_state' && rp.runId) || formRun ? await db.select().from(t.runs).where(eq(t.runs.id, formRun ?? rp.runId!)) : [];
     const fresh = rp.topic === 'notice' ? (await msgById(db, chatId, reopen.id)).payload : reopen.payload;
-    await setPayload(db, reopen.id, { ...fresh, ...(answer ?? {}), ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
+    await setPayload(db, reopen.id, { ...fresh, ...(answer ?? {}), ...(now ? { ...(formRun ? { topic: 'run_state', runId: now.id, why: RUN_WHY } : {}), happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
@@ -751,12 +808,14 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
   const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
   const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
-  const single = answer || notice || run ? null : await chatAnswerHelp(db, chatId);
-  const h = answer ?? notice ?? single ?? (run ? {
+  // The statement's questions come before the run has a card of its own, so they're checked before the run.
+  const form = answer || notice || run ? null : await chatFormHelp(db, chatId);
+  const single = answer || notice || run || form ? null : await chatAnswerHelp(db, chatId);
+  const h = answer ?? notice ?? form ?? single ?? (run ? {
     topic: 'run_state',
     happened: runStateLine(run.status, (run.state ?? {}) as RunState),
     todo: runStateTodo(run),
-    why: 'Lantern opens by itself when a run stops, an input is missing, or you ask how to do something in Tend. You can open it any time from the Lantern button or with ?.',
+    why: RUN_WHY,
     learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
   } : { topic: 'general', happened: 'Lantern explains what Tend is doing and where things live. It opens by itself when a run gets stuck.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Ask \u201chow do I\u2026\u201d about anything in Tend, or press ? on any chat or workflow page.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' });
   await add(db, chatId, personaId, 'lantern', { runId: run?.id ?? null, trigger: question ? 'how_to' : 'asked', head: question ? 'You asked how' : 'You opened Lantern', ...h, dismissed: false });

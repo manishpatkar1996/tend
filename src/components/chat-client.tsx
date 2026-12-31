@@ -242,7 +242,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <p className="note" style={{ marginTop: 6 }}>{p.note}</p></div>;
     case 'form': {
       const done = !!p.done;
-      return <div className="a"><p>{done ? 'Thanks. Matching it now.' : 'Two quick questions before I match it:'}</p>
+      return <div className="a" data-form={m.id}><p>{done ? 'Thanks. Matching it now.' : 'Two quick questions before I match it:'}</p>
         <div className="formcard" style={{ marginTop: 10 }}>
           {!p.known ? <label>Which fund is this statement for?<select disabled={done} defaultValue={p.entity}><option>{p.entity}</option><option>Fund B</option><option>Fund C</option></select></label> : <p className="note">Fund, from what Tend knows: {p.entity}</p>}
           <label>{p.coupa ? 'Ledger account, found in the fund ledger' : 'Which ledger account?'}<select disabled={done}><option>{p.po ?? 'No account on the statement'}</option><option>Another account</option></select></label>
@@ -436,7 +436,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
-type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'review' | 'answer'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'review' | 'answer' | 'form'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();
@@ -452,7 +452,8 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
         ? <Link key={t.label} className="btn sm" href={t.href}>{t.label}</Link>
         : t.action === 'review' ? <button key={t.label} className="btn sm" onClick={goToReview}>{t.label}</button>
         : t.action === 'answer' ? <button key={t.label} className="btn sm" onClick={goToAnswer}>{t.label}</button>
-        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action as Exclude<typeof t.action, 'review' | 'answer' | undefined>))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
+        : t.action === 'form' ? <button key={t.label} className="btn sm" onClick={goToForm}>{t.label}</button>
+        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action as Exclude<typeof t.action, 'review' | 'answer' | 'form' | undefined>))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
       <h3>Why</h3><p>{p.why}</p>
       <h3>Learn more</h3><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
       <div className="lanhelp">{p.helpful === undefined
@@ -489,6 +490,13 @@ function goToAnswer() {
   if (!a) return;
   a.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   a.querySelector<HTMLElement>('.racts .btn.pri:not(:disabled)')?.focus({ preventScroll: true });
+}
+/** Lantern's Go to the questions: the statement's questions before the match, with focus on the first one she can change. */
+function goToForm() {
+  const f = [...document.querySelectorAll<HTMLElement>('.msgs [data-form]')].at(-1);
+  if (!f) return;
+  f.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  f.querySelector<HTMLElement>('select:not(:disabled), .btn.pri:not(:disabled)')?.focus({ preventScroll: true });
 }
 function focusLanternButton() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>('.chathead .lanbtn')?.focus());
