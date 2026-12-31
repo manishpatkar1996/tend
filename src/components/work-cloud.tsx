@@ -138,23 +138,30 @@ function daysFor(it: CloudItem, i: number) {
 
 function WeekView({ items, day }: { items: CloudItem[]; day: number }) {
   return (
-    <div className="wweek" role="table" aria-label="Your work across the week">
-      <div className="wwr wwh" role="row"><span role="columnheader">Work</span>{WEEKDAYS.map((d, i) => <span role="columnheader" key={d} className={i === day ? 'now' : ''}>{d}</span>)}</div>
-      {items.map((it, i) => {
-        const ds = daysFor(it, i);
-        return (
-          <div className="wwr" role="row" key={it.id}>
-            <Link role="cell" href={it.href} className="wwn">{it.name}</Link>
-            {WEEKDAYS.map((d, k) => (
-              <span role="cell" key={d} className={k === day ? 'now' : ''}>
-                {ds.includes(k) && <i className={'wwdot' + (it.skill === 'spotted' || it.skill === 'none' ? ' gap' : it.share > 0 && k <= day ? ' done' : '')} style={{ animationDelay: `${(i * 5 + k) * 25}ms` }} title={`${it.name}, ${d}`} />}
-              </span>
-            ))}
-          </div>
-        );
-      })}
+    <>
+      <div className="wweek" role="table" aria-label="Your work across the week">
+        <div className="wwr wwh" role="row"><span role="columnheader">Work</span>{WEEKDAYS.map((d, i) => <span role="columnheader" key={d} className={i === day ? 'now' : ''}>{d}</span>)}</div>
+        {items.map((it, i) => {
+          const ds = daysFor(it, i);
+          const gap = it.skill === 'spotted' || it.skill === 'none';
+          return (
+            <div className="wwr" role="row" key={it.id}>
+              {/* The name is the row's header and stays a link: role="cell" on the link itself hid that it was one. */}
+              <span role="rowheader" style={{ justifyContent: 'flex-start' }}><Link href={it.href} className="wwn">{it.name}</Link></span>
+              {WEEKDAYS.map((d, k) => {
+                const done = !gap && it.share > 0 && k <= day;
+                return (
+                  <span role="cell" key={d} className={k === day ? 'now' : ''}>
+                    {ds.includes(k) && <><i className={'wwdot' + (gap ? ' gap' : done ? ' done' : '')} style={{ animationDelay: `${(i * 5 + k) * 25}ms` }} title={`${it.name}, ${d}`} aria-hidden="true" /><span className="sronly">{gap ? 'No skill yet' : done ? 'Done with Tend' : 'To come or by hand'}</span></>}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
       <p className="desc" style={{ marginTop: 8 }}>Filled: done with Tend so far this week. Hollow: still to come or done by hand. Dashed: no skill yet.</p>
-    </div>
+    </>
   );
 }
 
