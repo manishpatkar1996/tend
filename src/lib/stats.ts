@@ -124,3 +124,28 @@ export function lanternActionsLine(actions: Record<string, number>) {
   const parts = LANTERN_ACTION.map(([keys, one, many]) => [keys.reduce((n, k) => n + (actions[k] ?? 0), 0), one, many] as const).filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many));
   return parts.length ? parts.join(', ') : 'None yet. Drafts, rules, forks and questions from Lantern count here';
 }
+
+/** Lantern's how-to topics, named by what the person asked (the ids come from `howTo` in `src/lib/chat/service.ts`). */
+const HOW_TO_TOPIC: Record<string, string> = {
+  improve: 'Correcting a result',
+  rules: 'Input rules',
+  undo: 'Undoing a fix',
+  autonomy: 'Running on its own',
+  memory: 'What Tend remembers',
+  access: 'Connecting a system',
+  share: 'Sharing a skill',
+  create: 'Setting up new work',
+  run: 'Running work',
+};
+export const howToTopicLabel = (id: string) => HOW_TO_TOPIC[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
+
+/** Adoption's How-to topics: how often each was asked, most first, and how often its answer helped, so a topic that helps under half the time can be found. */
+export function howToTopicRows(topics: Record<string, number>, help: Record<string, { yes: number; no: number }>) {
+  return Object.entries(topics)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, v]) => {
+      const h = help[id] ?? { yes: 0, no: 0 };
+      const s = share(h.yes, h.yes + h.no);
+      return { label: howToTopicLabel(id), v, note: h.yes + h.no ? `Helped ${s.of ? `${s.big} (${s.of})` : s.big}` : 'No answers to \u201cDid this help?\u201d yet' };
+    });
+}

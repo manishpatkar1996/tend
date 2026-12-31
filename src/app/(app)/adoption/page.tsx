@@ -34,6 +34,13 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     opens[tr] = (opens[tr] ?? 0) + 1;
     if (tr === 'how_to' && e.data.topic) topics[String(e.data.topic)] = (topics[String(e.data.topic)] ?? 0) + 1;
   }
+  // "Did this help?" on how-to answers, by topic.
+  const topicHelp: Record<string, { yes: number; no: number }> = {};
+  for (const e of ev('lantern_feedback')) {
+    if (e.data.trigger !== 'how_to' || !e.data.topic) continue;
+    const h = (topicHelp[String(e.data.topic)] ??= { yes: 0, no: 0 });
+    if (e.data.helpful === true) h.yes++; else h.no++;
+  }
   // A stuck run Lantern opened for that hasn't been reviewed yet isn't a miss: it's still open.
   const stuckRuns = new Set(ev('lantern_open').filter((e) => ['missing_input', 'stopped_input'].includes(String(e.data.trigger))).map((e) => e.runId));
   const stillOpen = runRows.filter((r) => stuckRuns.has(r.id) && runStanding(r.status, r.state) !== 'reviewed').length;
@@ -46,7 +53,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     stopped: counted.stopped,
     feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
     lantern: {
-      opens, topics,
+      opens, topics, topicHelp,
       actions: ev('lantern_action').reduce<Record<string, number>>((m, e) => ({ ...m, [String(e.data.action)]: (m[String(e.data.action)] ?? 0) + 1 }), {}),
       helpful: ev('lantern_feedback').filter((e) => e.data.helpful === true).length,
       notHelpful: ev('lantern_feedback').filter((e) => e.data.helpful === false).length,

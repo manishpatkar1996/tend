@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -74,6 +76,19 @@ describe('Lantern on Adoption', () => {
     expect(lanternActionsLine({})).toMatch(/^None yet\./);
     expect(lanternActionsLine({ fork: 1, match: 1 })).toBe('1 skill forked, 1 match run');
     expect(lanternActionsLine({ query: 1, draft: 1, rule: 1, ask: 3 })).toBe('2 queries drafted, 1 rule added, 3 questions asked');
+  });
+  it('names each how-to topic by what was asked, most asked first, with how often its answer helped', () => {
+    expect(howToTopicRows({ rules: 1, improve: 3, share: 6 }, { improve: { yes: 1, no: 1 }, share: { yes: 4, no: 2 } })).toEqual([
+      { label: 'Sharing a skill', v: 6, note: 'Helped 67% (4 of 6)' },
+      { label: 'Correcting a result', v: 3, note: 'Helped 1 of 2' },
+      { label: 'Input rules', v: 1, note: 'No answers to \u201cDid this help?\u201d yet' },
+    ]);
+  });
+  it('has a name for every topic Lantern answers', () => {
+    const src = readFileSync(join(import.meta.dirname, '../../src/lib/chat/service.ts'), 'utf8');
+    const ids = [...src.matchAll(/\(\) => \(\{ topic: '(\w+)'/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThanOrEqual(9);
+    for (const id of ids) expect(howToTopicLabel(id), id).not.toBe(id.charAt(0).toUpperCase() + id.slice(1));
   });
 });
 
