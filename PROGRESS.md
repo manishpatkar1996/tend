@@ -392,3 +392,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: after the fork, attaching the notice in another chat still said "There's no corporate action skill yet" and offered the fork again. It now goes straight to the forked skill's review.
 - Bug: Sarah's own message showed a workflow by its id ("lic", "notes"); it shows the name.
 - Tested: typecheck, lint, 155 unit (two new cases in `fork.test.ts`), 59 e2e (the story runs the workflow from its page before and after the fork).
+
+## 2026-12-31: Autopilot run 42 (Lantern on the workflow page stays put; long button labels fit on a phone)
+- Bug: the workflow page's Lantern scrolled away with the page (wide screens) and opened over the steps and moved with them (phone), because the page's entry animation left a transform that made every fixed panel sit inside the page. Today's side sheet had the same fault (its scrim covered only the page column). The animation no longer keeps its transform, and the workflow page's Lantern fits the screen on a phone.
+- Polish: on a phone, Wednesday's "Fork Match and explain cash breaks into a corporate action skill" ran off its button. Button labels now wrap inside the button below 600 px.
+- Tested: typecheck, lint, 159 unit, 62 e2e (a page test for Lantern staying in place at 1440 and 390 px; the story checks the fork's label fits at 390 px).

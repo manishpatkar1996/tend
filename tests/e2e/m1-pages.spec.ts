@@ -219,6 +219,23 @@ test.describe('Workflow page', () => {
     await expect(lan.getByRole('link', { name: 'Run it now' })).toHaveCount(0);
   });
 
+  test('Lantern on the workflow page stays in view while the page scrolls, on a wide screen and a phone', async ({ page }) => {
+    await login(page);
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto('/workflows/daily-cash-breaks');
+      await expect(page.getByRole('heading', { name: 'Daily cash breaks', level: 1 })).toBeVisible();
+      await page.locator('.wfdhead .lanbtn').filter({ visible: true }).click();
+      const lan = page.getByRole('complementary', { name: 'Lantern' });
+      await expect(lan.getByRole('button', { name: 'Close' })).toBeVisible();
+      const top = (await lan.boundingBox())!.y;
+      // It used to scroll away with the page: the page's entry animation left a transform that made Lantern move with it.
+      await page.locator('.scrollarea').filter({ visible: true }).evaluate((s) => { s.scrollTop = 500; });
+      await expect.poll(async () => (await lan.boundingBox())!.y).toBe(top);
+      await expect(lan.getByRole('link', { name: 'Ask Tend about this workflow' })).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test('adds and deletes a preference', async ({ page }) => {
     await login(page);
     await page.goto('/workflows/payq');
