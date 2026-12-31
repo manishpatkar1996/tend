@@ -5,22 +5,28 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from './icon';
 
-type Live = { status: string; steps: string[]; text: string; done: boolean; error: string | null };
+/** `lost`: the stream ended without the server saying it was done (a dropped connection, a server that stopped). */
+type Live = { status: string; steps: string[]; text: string; done: boolean; error: string | null; lost?: boolean };
 const EMPTY: Live = { status: 'Reading the chat', steps: [], text: '', done: false, error: null };
 
-/** Streams the reply to the waiting message. Returns what to show while it's written, and a way to stop it. */
+/** Streams the reply to the waiting message. Returns what to show while it's written, a way to stop it, and a way to ask again. */
 export function useReplyStream(chatId: string, waitingId: number | null) {
   const router = useRouter();
   const [live, setLive] = useState<Live | null>(null);
-  const started = useRef<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef<string | null>(null);
   const ctrl = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (waitingId == null || started.current === waitingId) return;
-    started.current = waitingId;
+    // Once nothing is waiting, the slot is free: Ask again after a failed reply puts the same question back, and it streams again.
+    if (waitingId == null) { started.current = null; return; }
+    const key = `${waitingId}:${attempt}`;
+    if (started.current === key) return;
+    started.current = key;
     const ac = new AbortController();
     ctrl.current = ac;
     setLive(EMPTY);
+    let finished = false;
     (async () => {
       try {
         const res = await fetch(`/api/chat/${chatId}/reply`, { method: 'POST', signal: ac.signal });
@@ -38,6 +44,7 @@ export function useReplyStream(chatId: string, waitingId: number | null) {
             buf = buf.slice(nl + 1);
             if (!line) continue;
             const e = JSON.parse(line) as { t: string; text?: string; d?: string; label?: string };
+            if (e.t === 'done') finished = true;
             setLive((l) => {
               const cur = l ?? EMPTY;
               if (e.t === 'status') return { ...cur, status: e.text ?? cur.status };
@@ -50,23 +57,39 @@ export function useReplyStream(chatId: string, waitingId: number | null) {
           }
         }
       } catch {
-        // Stopped, or the connection dropped: the server saves what it had either way.
+        // The connection dropped. If the server got the question it keeps writing and saves the answer.
       }
-      setLive((l) => (l ? { ...l, done: true } : l));
+      // Stop ends with "done" too (the server saves what was written), so a stream without it never finished.
+      setLive((l) => (l ? { ...l, done: true, lost: !finished } : l));
       router.refresh();
     })();
     return () => { /* keep streaming across re-renders; leaving the page ends only the reading, not the answer */ };
-  }, [chatId, waitingId, router]);
+  }, [chatId, waitingId, attempt, router]);
 
   // Stop asks the server to stop; the stream then ends on its own with what was written.
   const stop = useCallback(() => { setLive((l) => (l ? { ...l, status: 'Stopping' } : l)); void fetch(`/api/chat/${chatId}/stop`, { method: 'POST' }); }, [chatId]);
   const clear = useCallback(() => setLive(null), []);
-  return { live, stop, clear };
+  // Ask again after a lost stream whose question is still waiting (the server never got it).
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+  return { live, stop, clear, retry };
 }
 
-/** The answer while it's being written: what Tend is doing, then the words, with a caret. */
-export function LiveReply({ live, onStop, openLine }: { live: Live; onStop: () => void; openLine?: (n: number) => void }) {
+/**
+ * The answer while it's being written: what Tend is doing, then the words, with a caret. If the stream is lost, it
+ * says so instead of spinning: Ask again when the question never reached Tend, Check again when Tend may still be writing.
+ */
+export function LiveReply({ live, onStop, onRetry, onCheck, openLine }: { live: Live; onStop: () => void; onRetry?: () => void; onCheck?: () => void; openLine?: (n: number) => void }) {
   const writing = live.text.length > 0;
+  if (live.done && live.lost) return (
+    <>
+      {writing && <div className="a reply"><div className="rich"><RichText text={live.text} openLine={openLine} /></div></div>}
+      <div className="a errreply" role="alert">
+        <p><Icon name="alert" /> {onRetry ? 'The answer didn\u2019t arrive.' : 'The connection dropped while Tend was answering.'}</p>
+        <p className="desc">{onRetry ? 'Tend didn\u2019t get your question. Nothing was changed.' : 'If Tend finished, Check again shows the answer. If nothing comes, send the question again.'}</p>
+        {onRetry ? <button className="btn sm" onClick={onRetry}>Ask again</button> : onCheck && <button className="btn sm" onClick={onCheck}>Check again</button>}
+      </div>
+    </>
+  );
   return (
     <div className="a live" aria-live="polite" aria-busy={!live.done}>
       {(!writing || live.steps.length > 0) && (

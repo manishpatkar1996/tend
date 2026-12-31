@@ -84,6 +84,48 @@ test('a message sent while Tend is still answering waits in the box, then goes a
   await expect(page.locator('.a.reply').last()).toContainText('Nothing has run in this chat yet');
 });
 
+test('a reply that fails says so, and Ask again answers the same question', async ({ page }) => {
+  await asMike(page);
+  // The first answer fails the way an overloaded model does (mock mode only); Ask again goes through.
+  let failed = false;
+  await page.route('**/api/chat/*/reply', async (route) => {
+    if (!failed) { failed = true; await route.continue({ headers: { ...route.request().headers(), 'x-mock-reply': 'fail' } }); }
+    else await route.continue();
+  });
+  await page.goto('/chat');
+  await page.locator('#composer-input').filter({ visible: true }).fill('Summarise where this stands');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/chat\/c/);
+  const err = page.getByRole('alert').filter({ hasText: 'I couldn\u2019t answer that just now.' });
+  await expect(err).toBeVisible({ timeout: 15000 });
+  await err.getByRole('button', { name: 'Ask again' }).click();
+  await expect(page.locator('.a.reply').last()).toContainText('Nothing has run in this chat yet', { timeout: 15000 });
+  await expect(page.locator('.errreply')).toHaveCount(0);
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await expect(page.locator('.u')).toHaveCount(1);
+});
+
+test('a reply whose connection drops says so, and Ask again answers it', async ({ page }) => {
+  await asMike(page);
+  // The first request never reaches the server (a dropped connection on a phone, say).
+  let dropped = false;
+  await page.route('**/api/chat/*/reply', async (route) => {
+    if (!dropped) { dropped = true; await route.abort('connectionreset'); }
+    else await route.continue();
+  });
+  await page.goto('/chat');
+  await page.locator('#composer-input').filter({ visible: true }).fill('Summarise where this stands');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/chat\/c/);
+  const lost = page.getByRole('alert').filter({ hasText: 'The answer didn\u2019t arrive' });
+  await expect(lost).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await lost.getByRole('button', { name: 'Ask again' }).click();
+  await expect(page.locator('.a.reply').last()).toContainText('Nothing has run in this chat yet', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await expect(page.locator('.u')).toHaveCount(1);
+});
+
 test('a run with nothing open suggests the explained lines; "my last runs" reads them with the tool', async ({ page }) => {
   await asMike(page);
   await page.goto('/chat');
