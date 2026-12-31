@@ -407,6 +407,9 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(licHow).not.toContainText('Match and explain cash breaks');
   // The long label wraps inside the narrow panel instead of running past its edge.
   await expect.poll(async () => (await learned.boundingBox())!.x + (await learned.boundingBox())!.width - ((await licHow.boundingBox())!.x + (await licHow.boundingBox())!.width)).toBeLessThan(0);
+  // She says the answer helped; Alex sees it against the topic on Adoption (below).
+  await licHow.getByRole('button', { name: 'Yes' }).click();
+  await expect(licHow).toContainText('Thanks. This helps Lantern know what works.');
   await licHow.getByRole('button', { name: 'Close' }).click();
   // The split matched with Tend counts toward its workflow, by the month (it comes a few times a month, not weekly).
   await page.goto('/workflows/lic');
@@ -486,6 +489,10 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(pull.getByText('Featured for Operations')).toBeFocused();
   await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
   await expect(page.locator('#feed-Operations')).toHaveValue('license');
+  // Lantern's how-to topics are named by what was asked, with how often the answer helped.
+  await page.getByRole('tab', { name: 'Lantern' }).click();
+  const topics = page.getByRole('region', { name: 'How-to topics' });
+  await expect(topics.locator('.barlabel')).toHaveText(['Correcting a resultHelped 1 of 1']);
   await reset(page);
 });
 
