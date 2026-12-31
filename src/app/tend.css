@@ -683,6 +683,8 @@ h2{letter-spacing:-.02em}
 .lantern:focus-visible{border-radius:10px}
 .lantern h3{line-height:inherit;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;font-weight:500}
 .lantodo{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+/* Lantern's panel is narrow: a long label (a skill's name) wraps inside its button instead of running past the edge. */
+.lantodo .btn{white-space:normal;max-width:100%;text-align:left}
 @keyframes lanin{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.lantern{animation:none}}
 /* ---- Create a workflow (M13) ---- */

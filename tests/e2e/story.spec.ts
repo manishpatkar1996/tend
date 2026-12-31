@@ -398,6 +398,16 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(review.locator('.count')).toHaveText('6 matched, 1 explained, 0 open');
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Match corporate action breaks needs 3 saved answers before it counts as checked.')).toBeVisible();
+  // Asking how to fix a result here points at the new skill, not the cash skill that was wrong for corporate actions.
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I fix a wrong result?');
+  await page.keyboard.press('Enter');
+  const licHow = page.getByRole('complementary', { name: 'Lantern' }).filter({ visible: true });
+  const learned = licHow.getByRole('link', { name: 'See what Match corporate action breaks has learned' });
+  await expect(learned).toHaveAttribute('href', '/skills/match-corporate-action-breaks');
+  await expect(licHow).not.toContainText('Match and explain cash breaks');
+  // The long label wraps inside the narrow panel instead of running past its edge.
+  await expect.poll(async () => (await learned.boundingBox())!.x + (await learned.boundingBox())!.width - ((await licHow.boundingBox())!.x + (await licHow.boundingBox())!.width)).toBeLessThan(0);
+  await licHow.getByRole('button', { name: 'Close' }).click();
   // The split matched with Tend counts toward its workflow, by the month (it comes a few times a month, not weekly).
   await page.goto('/workflows/lic');
   await expect(page.locator('.hbstat', { hasText: 'with Tend' }).filter({ visible: true })).toContainText(/1 of 2\s*this month with Tend/);
