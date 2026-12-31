@@ -2,9 +2,9 @@ import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { requestDb, DAYS } from '@/lib/session';
 import { helpedBy } from '@/lib/queries';
-import { liveRuns, runStanding } from '@/lib/stats';
-import { skills, skillVersions, demoState, runs, keepers, runFeedback, events } from '@/db/schema';
-import { gte, inArray, isNotNull } from 'drizzle-orm';
+import { liveRuns, runStanding, skillAnswers } from '@/lib/stats';
+import { skills, skillVersions, demoState, runs, keepers, runFeedback, events, chatMessages } from '@/db/schema';
+import { eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import { AdoptionView, type LogRow, type LiveStats } from '@/components/adoption-client';
 
 async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -19,11 +19,13 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     .map((v) => ({ skill: name[v.skillId], sid: v.skillId, v: v.version, change: v.change, source: v.source, undone: v.status === 'undone' }))
     .concat([{ skill: 'Review aged breaks', sid: 'cashbreak', v: 5, change: 'Groups breaks by custodian', source: 'Learned from 4 people\u2019s edits', undone: false }]);
   // Live figures from this demo's own event log (everything else on the page is sample data).
-  const [runRows, keeperRows, fbRows, evRows] = await Promise.all([
+  const [runRows, keeperRows, fbRows, evRows, answerRows] = await Promise.all([
     db.select({ id: runs.id, status: runs.status, state: runs.state }).from(runs).where(gte(runs.day, 0)),
     db.select({ runId: keepers.runId }).from(keepers).where(isNotNull(keepers.runId)),
     db.select({ answer: runFeedback.answer }).from(runFeedback),
     db.select({ type: events.type, data: events.data, runId: events.runId }).from(events).where(inArray(events.type, ['lantern_open', 'lantern_action', 'lantern_feedback', 'lantern_resolved', 'chat_reply'])),
+    // Answers a single skill gave (On its own's matches, position files, drafts): not runs, so counted on their own.
+    db.select({ payload: chatMessages.payload }).from(chatMessages).where(eq(chatMessages.kind, 'canned')),
   ]);
   const counted = liveRuns(runRows, keeperRows.map((k) => k.runId));
   const ev = (type: string) => evRows.filter((e) => e.type === type);
@@ -51,6 +53,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     accepted: counted.accepted,
     waitingReview: counted.waitingReview,
     stopped: counted.stopped,
+    answers: skillAnswers(answerRows.map((a) => a.payload)),
     feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
     lantern: {
       opens, topics, topicHelp,

@@ -65,7 +65,7 @@ export const MEASURES: Measure[] = [
   {
     name: 'Accepted as is, and quality',
     definition: 'Share of results accepted without edits; edits and flags labelled by cause.',
-    source: 'The review card: Accept, status changes, flags with a reason, and the \u201cWas this right?\u201d answer after a run.',
+    source: 'The review card: Accept, status changes, flags with a reason, and the \u201cWas this right?\u201d answer after a run. A single skill\u2019s answer (a match Tend made on its own, a draft) has only Accept and Not right, so it is counted on its own, not as a run.',
     pitfalls: [
       'Rubber-stamping: accepting without reading inflates the rate.',
       'People rarely answer feedback questions, and those who do skew negative or positive.',

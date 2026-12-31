@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, taskHasSkill, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -102,6 +102,16 @@ describe('liveRuns (Adoption live numbers)', () => {
       { id: 5, status: 'failed', state: {} }, // failed before review
     ];
     expect(liveRuns(rows, [1, 4, null])).toEqual({ runs: 5, reviewed: 2, accepted: 2, waitingReview: 1, stopped: 2 });
+  });
+  it('counts a single skill\u2019s answers, which are not runs: Accept, Not right, and the rest still waiting', () => {
+    const cards = [
+      { key: 'ndaSable', skillId: 'nda', ok: true, taskId: 'rd-kes-thu' }, // a match Tend made on its own, accepted
+      { key: 'ndaClean', skillId: 'nda', ok: false, wrong: true, taskId: 'rd-sab' }, // marked not right
+      { key: 'markup', skillId: 'markup', ok: false, taskId: 'in-bw' }, // opened, not answered yet
+      { key: 'lanternQuery', skillId: 'email', ok: false }, // a draft from Lantern, not answered yet
+    ];
+    expect(skillAnswers(cards)).toEqual({ accepted: 1, notRight: 1, decided: 2, waiting: 2 });
+    expect(skillAnswers([])).toEqual({ accepted: 0, notRight: 0, decided: 0, waiting: 0 });
   });
   it('counts a run that failed after Accept as reviewed', () => {
     expect(liveRuns([{ id: 7, status: 'failed', state: null }], [7])).toEqual({ runs: 1, reviewed: 1, accepted: 1, waitingReview: 0, stopped: 0 });
