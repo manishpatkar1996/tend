@@ -155,6 +155,19 @@ describe('chat replies', () => {
     const cleanSum = ((await replyToChat(db, 'mike', clean))!.payload as { text: string }).text;
     expect(cleanSum).toMatch(/ 0 open\. You accepted the review\. Nothing is open, so there\u2019s nothing to query\.$/);
   });
+  it('an answer marked not right is never summed up as correct: no next step, and a draft isn\u2019t ready to send', async () => {
+    const askIn = async (chatId: string, text: string) => { await chat.sendInChat(db, 'sarah', 3, chatId, { text }); return ((await replyToChat(db, 'sarah', chatId))!.payload as { text: string }).text; };
+    const match = (await chat.openTask(db, 'sarah', 3, 'rd-sab'))!;
+    await chat.rejectCanned(db, 'sarah', match, (await last(match, 'canned')).id);
+    const m = await askIn(match, 'Summarise where this stands');
+    expect(m).toBe('You marked this answer as not right, so check it against the source yourself before you clear anything. Tonight\u2019s run looks at what was wrong.');
+    expect(m).not.toContain('Nothing to clear');
+    const nudge = (await chat.openTask(db, 'sarah', 3, 'w-nw'))!;
+    await chat.rejectCanned(db, 'sarah', nudge, (await last(nudge, 'canned')).id);
+    const d = await askIn(nudge, 'Where are we?');
+    expect(d).toBe('You marked this draft as not right, so don\u2019t send it as it is: edit it in your email first. Tonight\u2019s run looks at what was wrong.');
+    expect(d).not.toContain('is ready');
+  });
   it('"lines 4 and 7" in a reply links each line on its own', () => {
     const html = renderToStaticMarkup(createElement(RichText, { text: 'See lines 4 and 7, and line 8.', openLine: () => {} }));
     expect(html.match(/<button[^>]*>[^<]*<\/button>/g)?.map((b) => b.replace(/<[^>]+>/g, ''))).toEqual(['lines 4', '7', 'line 8']);

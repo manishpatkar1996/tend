@@ -436,3 +436,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Copy: Today's "Matched at 07:13 with Match and explain cash breaks v1.5" was seed text; it now names the live version (`liveMeta`), as the chat does.
 - Tested: typecheck, lint, 185 unit (`wf-matches.test.ts`), 70 e2e (the story's Thursday checks Home's version and the workflow page's Lantern and band).
 
+
+## 2026-12-31: Autopilot run 58 (an answer marked not right is never summed up as correct)
+- Bug: after Not right on a single skill's answer, the chat model still read it as an answer waiting for her, and the mock summary said "Nothing to clear" for a rejected match and "ready, send it from your email" for a rejected draft. `cardText` now tells the model it was marked not right, and the summary says to check it against the source (or not to send the draft as it is), with no next step.
+- Tested: typecheck, lint, 187 unit (two new, failing without the fix), 70 e2e (the Mike chat test marks the position file not right and checks the summary).
+- Open (Ideas in the audit log): the position file's "Next: Draft a custodian query" still shows after Not right.
