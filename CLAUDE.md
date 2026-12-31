@@ -32,6 +32,7 @@ An hourly scheduled task improves Tend on its own. Its instructions are `docs/AU
 - `npm run typecheck && npm run lint && npm test`
 - `npm run build && npm run e2e` (in the Claude build workspace set `PW_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, because the preinstalled browser is older than this Playwright).
 - The e2e story test (`tests/e2e/story.spec.ts`) is the main signal. Extend it with every user-facing change. It runs after the page tests and resets the demo; page tests must not change shared demo state (use Mike's data if they must).
+- e2e specs import `test` and `expect` from `tests/e2e/fixtures.ts`, not `@playwright/test`: it fails a test on any uncaught browser error or 5xx response. A test that expects one calls `allowPageError(/pattern/)`.
 - Next keeps the previous page mounted but hidden: in e2e, filter shared controls with `.filter({ visible: true })` and wait for the new page's heading before using them.
 
 ## Branches and PRs

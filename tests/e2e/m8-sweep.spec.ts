@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Read-only sweep: every main page, in both themes and on a phone, loads without page errors
 // and without sideways scroll. It must not change shared demo state.
