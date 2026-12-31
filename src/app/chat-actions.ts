@@ -104,6 +104,12 @@ export async function acceptCannedAction(chatId: string, msgId: number) {
   refresh();
 }
 
+export async function rejectCannedAction(chatId: string, msgId: number) {
+  const { db, personaId } = await ctxFor(chatId);
+  await chat.rejectCanned(db, personaId, chatId, msgId);
+  refresh();
+}
+
 export async function cannedNextAction(chatId: string, key: string) {
   const { db, personaId } = await ctxFor(chatId);
   await chat.cannedNext(db, personaId, chatId, key);

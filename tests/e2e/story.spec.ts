@@ -317,6 +317,24 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(thuStatement).toContainText('12 lines to match');
   await thuStatement.locator('.qrowact button').click();
   await expect(page.getByText('The EUR/USD settlement is $95 short.', { exact: false })).toBeVisible();
+  // Opened and not answered yet, it stays on Today with where it is and a way back; Accept takes it off.
+  const thuChat = new URL(page.url()).pathname;
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(thuStatement).toContainText('Matched. Waiting for your review.');
+  await expect(thuStatement.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', thuChat);
+  await thuStatement.getByRole('link', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(new RegExp(`${thuChat}$`));
+  await btn(page, 'Accept').click();
+  await expect(page.locator('.pill', { hasText: 'Accepted' }).filter({ visible: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(today.locator('[data-task="in-sab"]')).toBeVisible();
+  await expect(today.locator('[data-task="in-kes-thu"]')).toHaveCount(0);
+  // Not right is saved too, so the answer stops waiting on her.
+  await today.locator('[data-task="in-sab"] .qrowact button').click();
+  await btn(page, 'Not right').click();
+  await expect(page.locator('.pill', { hasText: 'Noted as not right' }).filter({ visible: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(today.locator('[data-task="in-sab"]')).toHaveCount(0);
   await reset(page);
 });
 

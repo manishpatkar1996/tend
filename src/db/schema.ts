@@ -243,7 +243,7 @@ export const signals = pgTable('signals', {
   id: serial('id').primaryKey(),
   runId: integer('run_id'),
   personaId: text('persona_id').notNull(),
-  type: text('type').notNull(), // edit | flag | accept | pin | reject | draft_edit
+  type: text('type').notNull(), // edit | flag | accept | pin | reject | draft_edit | not_right
   payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
   bucket: text('bucket'),
   scrubbed: text('scrubbed'),

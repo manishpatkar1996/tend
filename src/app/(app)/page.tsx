@@ -78,7 +78,7 @@ async function HomeView() {
   const signals = { day: s.day, ranToday: week.statementRuns > 0, asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
   const lesson = alex ? null : nextLesson(signals);
   const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
-  const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id && !x.progress), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null);
+  const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id && !x.progress), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null, (id) => tasks.find((x) => x.id === id)?.progress?.chatId ?? null);
   const spotted = props.filter((p) => p.kind === 'new_workflow' && p.status === 'open');
   const cloud: CloudItem[] = alex ? [] : [
     ...wfs.map((w) => {
