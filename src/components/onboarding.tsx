@@ -21,7 +21,7 @@ const LOOP: [string, string][] = [['You correct a result', 'For example, Tend ca
 // How much of each workflow Tend does, and the time it took by hand versus with Tend (sample, from the last 30 days).
 // The share of each workflow Tend does. The times come from the workflow itself, as its page shows them.
 const SHARE: Record<string, number> = { nda: 80, stmt: 70, payq: 85 };
-/** Most pieces of added work setup keeps (the server keeps the same number). */
+/** Most pieces of added work setup keeps (`saveSetup` in src/lib/setup.ts keeps the same number). */
 const MAX_ADDED = 5;
 const NEVER = ['Send', 'Approve', 'Pay', 'Clear a break', 'Move cash'];
 
@@ -69,12 +69,13 @@ function LoopRing({ at }: { at: number }) {
 }
 
 /** First run as a story in five beats: your work has a pattern, connect, see your work, what Tend can do, it gets better. */
-export function Onboarding({ first, workflows, tryLabel }: { first: string; workflows: Wf[]; tryLabel: string | null }) {
+export function Onboarding({ first, workflows, tryIt }: { first: string; workflows: Wf[]; tryIt: { label: string; workflowId: string } | null }) {
   const [step, setStep] = useState(0);
   const [scan, setScan] = useState(-1);
   const [keep, setKeep] = useState<Record<string, boolean>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [extra, setExtra] = useState('');
+  const [addNote, setAddNote] = useState('');
   const [loop, setLoop] = useState(0);
   const [pending, start] = useTransition();
   const area = useRef<HTMLDivElement>(null);
@@ -102,9 +103,23 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
   const often = (w: Wf, lane: string) => (lane === 'Now and then' ? w.evidence : w.per);
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
-  // Work typed in twice is added once.
+  // Work typed in twice is added once, and work Tend already found isn't added again: it's ticked, and the line says so.
   const full = added.length >= MAX_ADDED;
-  const addExtra = () => { const v = extra.trim(); if (v && !full && !added.some((a) => a.toLowerCase() === v.toLowerCase())) setAdded([...added, v]); setExtra(''); };
+  const addExtra = () => {
+    const v = extra.trim().replace(/\s+/g, ' ');
+    setExtra('');
+    if (!v) return;
+    const same = workflows.find((w) => w.name.toLowerCase() === v.toLowerCase());
+    if (same) {
+      setAddNote(keep[same.id] === false ? `${same.name} was already on your list, so it\u2019s ticked again.` : `${same.name} is already on your list.`);
+      setKeep({ ...keep, [same.id]: true });
+      return;
+    }
+    if (added.some((a) => a.toLowerCase() === v.toLowerCase())) { setAddNote(`${v} is already added.`); return; }
+    if (!full) { setAdded([...added, v]); setAddNote(''); }
+  };
+  // Trying today's statement only makes sense while its work is still ticked as hers.
+  const tryLabel = tryIt && keep[tryIt.workflowId] !== false ? tryIt.label : null;
   // The cards on "Tend can do part of it" are the ones still ticked, so the copy counts them.
   const fits = workflows.filter((w) => SPLIT[w.id] && keep[w.id] !== false);
   const fitsLine = fits.length === 0 ? 'You unticked the work Tend fits best. Tick it again in Your work to see what Tend would do, or carry on.' : `${fits.length === 1 ? 'The one' : fits.length === 2 ? 'The two' : 'The three'} that take${fits.length === 1 ? 's' : ''} you longest and fit${fits.length === 1 ? 's' : ''} best. Each starts the same way: Tend does the steps, you check once at the end.`;
@@ -164,6 +179,7 @@ export function Onboarding({ first, workflows, tryLabel }: { first: string; work
             {full
               ? <p className="desc" role="status">That&rsquo;s {MAX_ADDED} added. Add more later from Workflows with Create a workflow.</p>
               : <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>}
+            <p className={addNote ? 'desc' : 'sronly'} role="status">{addNote}</p>
             <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button>{skip}</div>
           </>}
         </div>}

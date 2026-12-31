@@ -409,3 +409,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: turning Prepare ahead on in Settings left the same suggestion open on Home and the Improve tab, offering what was already on. It now settles it ("Already on: you turned on Prepare ahead in Settings.").
 - Polish: Needs attention linked "Review 1 suggestion" twice when no run had a problem; once now.
 - Tested: typecheck, lint, 167 unit, 64 e2e (two unit tests, both failing before the fix; a story test for both directions).
+
+## 2026-12-31: Autopilot run 51 (setup never adds a workflow twice; the statement to try follows its work)
+- Bug: typing work Tend had already found into setup's "Something missing?" (or walking setup again after finishing it) made a second workflow of the same name. Setup now ticks the existing one and says so; `saveSetup` (`src/lib/setup.ts`) adds only new names.
+- Friction: with Daily cash breaks unticked, the last step no longer offers Try this morning's statement (a Daily cash breaks run).
+- Tested: typecheck, lint, 176 unit, 65 e2e (a read-only setup page test; two unit tests failing before the fix).

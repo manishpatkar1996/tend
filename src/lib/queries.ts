@@ -31,11 +31,12 @@ export async function tasksFor(db: Db, personaId: string, day: number, autoRun: 
  * A statement already open comes back with its chat, one Tend matched on its own is to review, and none
  * (done already, or no statement today) means there's nothing to try, so setup doesn't offer it.
  */
-export async function statementToTry(db: Db, personaId: string, day: number, autoRun: boolean): Promise<{ taskId: string; chatId: string | null; label: string } | null> {
+export async function statementToTry(db: Db, personaId: string, day: number, autoRun: boolean): Promise<{ taskId: string; chatId: string | null; label: string; workflowId: string } | null> {
   const row = (await tasksFor(db, personaId, day, autoRun, { inProgress: true })).find((r) => r.workflowId === 'nda' && (r.type === 'nda' || r.type === 'ready') && (r.documentId || r.canned));
   if (!row) return null;
-  if (row.progress) return { taskId: row.id, chatId: row.progress.chatId, label: 'Continue this morning\u2019s statement' };
-  return { taskId: row.id, chatId: null, label: row.grp === 'ready' ? 'Review this morning\u2019s match' : 'Try this morning\u2019s statement' };
+  const workflowId = row.workflowId ?? 'nda';
+  if (row.progress) return { taskId: row.id, chatId: row.progress.chatId, label: 'Continue this morning\u2019s statement', workflowId };
+  return { taskId: row.id, chatId: null, label: row.grp === 'ready' ? 'Review this morning\u2019s match' : 'Try this morning\u2019s statement', workflowId };
 }
 
 /** What an unfinished run is waiting for, in the words Today shows under the item. */
