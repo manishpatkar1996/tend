@@ -9,15 +9,15 @@ export type TaskProgress = { chatId: string; note: string };
 
 /** Today's items for a person. Opened items leave the list, except (with `inProgress`) a run that still needs them, which stays with a way back to its chat. */
 export async function tasksFor(db: Db, personaId: string, day: number, autoRun: boolean, opts: { inProgress?: boolean } = {}) {
-  const [nda] = await db.select().from(t.skills).where(eq(t.skills.id, 'nda'));
-  const v = nda?.liveVersion ?? 3;
+  const skillRows = await db.select({ id: t.skills.id, name: t.skills.name, liveVersion: t.skills.liveVersion }).from(t.skills);
+  const v = skillRows.find((k) => k.id === 'nda')?.liveVersion ?? 3;
   const marks = await db.select().from(t.startedTasks).where(eq(t.startedTasks.personaId, personaId));
   const started = marks.filter((m) => m.state === 'started').map((m) => m.taskId);
   const progress = opts.inProgress ? await unfinishedRuns(db, personaId, started) : new Map<string, TaskProgress>();
   const hidden = new Set(marks.filter((m) => m.state !== 'later' && !progress.has(m.taskId)).map((m) => m.taskId));
   const later = new Set(marks.filter((m) => m.state === 'later').map((m) => m.taskId));
   const rows = await db.select().from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day))).orderBy(t.tasks.position);
-  return rows.map((r) => ({ ...r, later: later.has(r.id), progress: progress.get(r.id) ?? null })).filter((r) => {
+  return rows.map((r) => ({ ...r, meta: liveMeta(r.meta, skillRows.find((k) => k.id === r.skillId)), later: later.has(r.id), progress: progress.get(r.id) ?? null })).filter((r) => {
     if (hidden.has(r.id)) return false;
     if (r.cond === 'auto_run') return autoRun;
     if (r.cond === 'not_auto_run') return !autoRun;
@@ -37,6 +37,33 @@ export async function statementToTry(db: Db, personaId: string, day: number, aut
   const workflowId = row.workflowId ?? 'nda';
   if (row.progress) return { taskId: row.id, chatId: row.progress.chatId, label: 'Continue this morning\u2019s statement', workflowId };
   return { taskId: row.id, chatId: null, label: row.grp === 'ready' ? 'Review this morning\u2019s match' : 'Try this morning\u2019s statement', workflowId };
+}
+
+/**
+ * Today's statements for a workflow that a skill matched without a run and that still wait for the person: the matches
+ * Tend made on its own (opened or not), and statements she opened by hand and hasn't answered yet. They aren't runs, so
+ * the workflow page's runs never show them; this is how its Lantern and "needs you" still point at them.
+ * `stepSkills` are the workflow's step skills (a draft reply on the same workflow isn't a match), `runChats` the chats of
+ * its runs (an item answered by a run already shows as that run).
+ */
+export function matchesWaiting(rows: Awaited<ReturnType<typeof tasksFor>>, workflowId: string, stepSkills: string[], runChats: Set<string>) {
+  return rows
+    .filter((r) => r.workflowId === workflowId && !!r.canned && !!r.skillId && stepSkills.includes(r.skillId))
+    .filter((r) => r.grp === 'ready' || (!!r.progress && !runChats.has(r.progress.chatId)))
+    .map((r) => {
+      const at = /at (\d\d:\d\d)/.exec(r.meta ?? '')?.[1];
+      const result = r.grp === 'ready' ? `Tend matched it on its own${at ? ` at ${at}` : ''}: ${r.result ?? 'waiting for your review'}` : (r.progress?.note ?? '').replace(/\.$/, '');
+      return { id: r.id, title: r.title, result, chatId: r.progress?.chatId ?? null };
+    });
+}
+
+/**
+ * A Today line that names a skill's version ("Matched at 07:13 with Match and explain cash breaks v1.5") was written for
+ * the story's Thursday. Say the version that is live, so Home agrees with the chat it opens.
+ */
+export function liveMeta(meta: string | null, skill: { name: string; liveVersion: number } | undefined): string | null {
+  if (!meta || !skill) return meta;
+  return meta.replace(new RegExp(`(${skill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}) v1\\.\\d+`), `$1 v1.${skill.liveVersion}`);
 }
 
 /** What an unfinished run is waiting for, in the words Today shows under the item. */

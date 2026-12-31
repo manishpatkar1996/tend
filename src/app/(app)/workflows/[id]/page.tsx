@@ -6,7 +6,7 @@ import { FlowEditor } from '@/components/flow-editor';
 import { notFound } from 'next/navigation';
 import { getSession, DAYS } from '@/lib/session';
 import { WfLantern, type WfLanternData } from '@/components/wf-lantern';
-import { workflowDetail, weekFor, type RunSummary } from '@/lib/queries';
+import { workflowDetail, weekFor, tasksFor, matchesWaiting, type RunSummary } from '@/lib/queries';
 import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
@@ -74,6 +74,11 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   // What needs her now comes first: an open problem, then runs waiting for her. A run that needed a fix and was learned from needs nothing.
   const issue = runs.find((r) => r.outcome === 'issue');
   const waits = runs.filter((r) => r.outcome === 'wait');
+  // Today's statements a skill matched without a run (the matches Tend made on its own, a statement opened by hand) wait
+  // for her too, though the runs never list them.
+  const answers = matchesWaiting(await tasksFor(s.db, s.personaId, s.day, s.autoRun, { inProgress: true }), w.id, stepSkills, new Set(chatFor.values()));
+  const waitCount = waits.length + answers.length;
+  const answerHref = (a: (typeof answers)[number]) => (a.chatId ? `/chat/${a.chatId}` : '/');
   const lastFix = bad.find((r) => r.outcome === 'fixed');
   // Seeded titles already carry the day ("Halden statement, Thursday"); runs made in the demo don't.
   const named = (r: RunRow) => (r.when && !r.title.includes(',') ? `${r.title}, ${r.when}` : r.title);
@@ -91,10 +96,12 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     todo: fixTodo,
     why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
-  } : waits.length ? {
-    head: waits.length > 1 ? `${waits.length} runs are waiting for you` : 'A run is waiting for you', dot: true,
-    happened: `${named(waits[0])}. ${waits[0].result}.${waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : ''}`,
-    todo: [...(waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []), ...fixTodo],
+  } : waitCount ? {
+    head: waitCount > 1 ? `${waitCount} ${waits.length ? 'runs' : 'matches'} are waiting for you` : waits.length ? 'A run is waiting for you' : 'A match is waiting for you', dot: true,
+    happened: waits.length
+      ? `${named(waits[0])}. ${waits[0].result}.${[waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : '', answers.length ? ` ${answers.length} more on Today.` : ''].join('')}`
+      : `${answers[0].title}. ${answers[0].result}.${answers.length > 1 ? ` ${answers.length - 1} more on Today.` : ''}`,
+    todo: [...(waits.length ? (waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []) : [{ label: answers[0].chatId ? 'Open the chat' : 'Review it on Today', href: answerHref(answers[0]) }]), ...fixTodo],
     why: suggestedRule ?? 'Every run stops for your review at the end, and earlier when an input is missing or a rule holds it. Nothing goes out until you accept it.',
     learn: learnLinks, ask: `/chat?workflow=${w.id}`,
   } : gapStep ? {
@@ -140,9 +147,9 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             <div className="hbstat"><b>{counts.good}</b><span>ran well</span></div>
             <div className="hbstat"><b>{counts.fixed}</b><span>needed a fix</span></div>
             <div className={'hbstat' + (counts.issue ? ' badtxt' : '')}><b>{counts.issue}</b><span>open problem{counts.issue === 1 ? '' : 's'}</span></div>
-            {counts.wait > 0 && <Link className="hbstat hbwait" href={waits.length === 1 && waits[0].chatId ? `/chat/${waits[0].chatId}` : wfPath(w.id, '?tab=runs')}><b>{counts.wait}</b><span>{counts.wait === 1 ? 'needs you' : 'need you'}</span></Link>}
           </>
         ) : <span className="desc">{ranBefore ? `Ran ${period}.` : 'No runs yet.'}</span>}
+        {waitCount > 0 && <Link className="hbstat hbwait" href={waitCount === 1 ? (waits.length ? (waits[0].chatId ? `/chat/${waits[0].chatId}` : wfPath(w.id, '?tab=runs')) : answerHref(answers[0])) : waits.length ? wfPath(w.id, '?tab=runs') : '/'}><b>{waitCount}</b><span>{waitCount === 1 ? 'needs you' : 'need you'}</span></Link>}
         <div className="hbstat"><b className="withring"><Ring done={c[0]} total={c[1]} size={22} />{c[0]} of {c[1]}</b><span>{w.perWeek ? 'this week' : 'this month'} with Tend</span></div>
         {w.timeWith && !/^[\u2014-]$/.test(w.timeWith) ? <div className="hbstat"><b>{w.timeWith}</b><span>typical{w.timeBefore ? `, was ${w.timeBefore}` : ''}</span></div> : w.timeBefore ? <div className="hbstat"><b>{w.timeBefore}</b><span>by hand, each time</span></div> : null}
       </div>
