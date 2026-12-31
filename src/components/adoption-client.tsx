@@ -9,7 +9,7 @@ import { skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
-export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -72,6 +72,10 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const acc = share(live.accepted, live.reviewed);
   const notYet = [live.waitingReview ? `${live.waitingReview} waiting for review` : '', live.stopped ? `${live.stopped} stopped before a result` : ''].filter(Boolean).join(', ');
   const yes = share(live.feedback.yes, fb);
+  // A single skill's answers (On its own's matches, position files, drafts) aren't runs: Accept and Not right count here.
+  const A = live.answers;
+  const ans = share(A.accepted, A.decided);
+  const ansNotYet = [A.notRight ? `${A.notRight} marked not right` : '', A.waiting ? `${A.waiting} waiting for an answer` : ''].filter(Boolean).join(', ');
   const answered = L.helpful + L.notHelpful;
   const helpedBy = share(L.helpful, answered);
   const through = share(L.resolved, L.stuck - L.stillOpen);
@@ -112,6 +116,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
             <div className="livegrid">
               <div><span className="livetag">Live</span><b className="num">{live.runs}</b><span>workflow run{live.runs === 1 ? '' : 's'}</span></div>
               <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>{live.reviewed ? <>reviewed runs accepted{acc.of ? ` (${acc.of})` : ''}</> : <>No runs reviewed yet</>}{notYet ? <><br />{notYet}</> : null}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{ans.big}</b><span>{A.decided ? <>answers from a single skill accepted{ans.of ? ` (${ans.of})` : ''}</> : <>No answers from a single skill reviewed yet</>}{ansNotYet ? <><br />{ansNotYet}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;Was this right?&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;Was this right?&rdquo; yet</>}</span></div>
               <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answer{live.replies === 1 ? '' : 's'}{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
             </div>

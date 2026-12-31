@@ -101,6 +101,17 @@ export function liveRuns(rows: { id: number; status: string; state: { waitingFor
   return { runs: rows.length, reviewed: reviewed.length, accepted: reviewed.filter((r) => kept.has(r.id)).length, waitingReview: by('waiting_review').length, stopped: by('stopped').length };
 }
 
+/**
+ * Answers a single skill gave in a chat (the `canned` card: a match Tend made on its own, a statement matched by hand,
+ * a position file, a draft). They aren't runs, so `liveRuns` never sees them. Accept sets `ok`, Not right sets `wrong`;
+ * anything else is still waiting for an answer and stays out of the accept rate.
+ */
+export function skillAnswers(payloads: Record<string, unknown>[]) {
+  const accepted = payloads.filter((p) => p.ok === true).length;
+  const notRight = payloads.filter((p) => p.ok !== true && p.wrong === true).length;
+  return { accepted, notRight, decided: accepted + notRight, waiting: payloads.length - accepted - notRight };
+}
+
 /** "1 run", "2 runs". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

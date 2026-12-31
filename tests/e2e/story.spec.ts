@@ -335,6 +335,12 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(page.locator('.pill', { hasText: 'Noted as not right' }).filter({ visible: true })).toBeVisible();
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(today.locator('[data-task="in-sab"]')).toHaveCount(0);
+  // Adoption counts both answers, though a single skill's answer isn't a run: one accepted, one marked not right.
+  await page.goto('/adoption');
+  const live = page.getByRole('region', { name: 'Live from this demo' });
+  await expect(live).toContainText(/1 of 2\s*answers from a single skill accepted/);
+  await expect(live).toContainText('1 marked not right');
+  await page.getByRole('link', { name: 'Home' }).click();
   await reset(page);
 });
 
