@@ -713,3 +713,33 @@ test('Position breaks: accepting "start as soon as a file arrives" turns on Prep
   await page.goto('/');
   await reset(page);
 });
+
+test('Phone: Start Tuesday closes the menu, so the new morning is in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const sideLink = page.locator('.side').getByRole('link', { name: 'Workflows' });
+  const menuBtn = page.getByRole('button', { name: 'Open menu' });
+  // Reset lives in the menu; it ends in a redirect, which closes it.
+  await menuBtn.click();
+  await expect(sideLink).toBeInViewport();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(sideLink).not.toBeInViewport({ timeout: 15000 });
+  await expect(page.getByText('Northbridge Custody: Fund A cash statement').first()).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' }).filter({ visible: true })).toBeInViewport();
+  // Next day: the overlay opens from the menu; Start Tuesday closes both. It used to leave the menu over Tuesday's Home.
+  await menuBtn.click();
+  await btn(page, 'Next day').click();
+  const night = page.getByRole('dialog', { name: 'Next day' });
+  await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible({ timeout: 15000 });
+  await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  await expect(page.locator('.top')).toContainText('Sarah, Tuesday');
+  await expect(sideLink).not.toBeInViewport();
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeInViewport();
+  // Focus doesn't stay on a button in the closed menu, off screen.
+  await expect(menuBtn).toBeFocused();
+  // Back to Monday for whoever comes next.
+  await menuBtn.click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page.locator('.top')).toContainText('Sarah, Monday', { timeout: 15000 });
+  await expect(sideLink).not.toBeInViewport();
+});
