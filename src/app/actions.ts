@@ -297,7 +297,8 @@ export async function addInputRule(workflowId: string, text: string) {
 export async function setPrepareAhead(workflowId: string, on: boolean) {
   const o = await ownWorkflow(workflowId);
   if (!o) return;
-  await o.db.update(o.workflows).set({ prepareAhead: on }).where(eq(o.workflows.id, workflowId));
+  const { setPrepareAheadFor } = await import('@/lib/night/proposals');
+  await setPrepareAheadFor(o.db, await getPersonaId(), workflowId, on);
   refresh();
 }
 

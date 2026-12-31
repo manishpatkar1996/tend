@@ -629,3 +629,33 @@ test('Setup on Tuesday: Enter adds missing work once, the cards count what is st
   await page.goto('/');
   await reset(page);
 });
+
+test('Position breaks: accepting "start as soon as a file arrives" turns on Prepare ahead; turning it on in Settings settles the suggestion', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  await page.goto('/workflows/position-breaks');
+  await expect(page.getByRole('heading', { name: 'Position breaks', level: 1 })).toBeVisible();
+  // Needs attention links to the suggestion once, not twice.
+  const attn = page.getByRole('region', { name: 'Needs attention' });
+  await expect(attn).toContainText('No problems in recent runs.');
+  await expect(attn.getByRole('link', { name: 'Review 1 suggestion' })).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Improve' }).click();
+  const sug = page.locator('[data-suggestion="w-stmt"]').filter({ visible: true });
+  await sug.getByRole('button', { name: 'Accept' }).click();
+  await expect(sug.getByRole('status')).toHaveText('Prepare ahead is on: Tend starts the match as soon as a position file arrives, up to your review.');
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  const prep = page.getByRole('switch', { name: 'Prepare ahead' });
+  await expect(prep).toHaveAttribute('aria-checked', 'true');
+  // The other way round: Prepare ahead turned on by hand leaves nothing to accept.
+  await page.goto('/');
+  await reset(page);
+  await page.goto('/workflows/position-breaks?tab=settings');
+  await page.getByRole('switch', { name: 'Prepare ahead' }).click();
+  await expect(page.getByRole('switch', { name: 'Prepare ahead' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('tab', { name: 'Improve' }).click();
+  await expect(page.locator('[data-suggestion="w-stmt"]').filter({ visible: true }).getByRole('status')).toHaveText('Already on: you turned on Prepare ahead in Settings.');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.getByRole('region', { name: 'Needs attention' }).filter({ visible: true })).toContainText('Nothing right now.');
+  await page.goto('/');
+  await reset(page);
+});

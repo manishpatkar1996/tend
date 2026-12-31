@@ -403,3 +403,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: a stream that ends without the server's `done` (dropped connection, stopped server) now says so, with Ask again when Tend never got the question or Check again when it may still be writing, instead of spinning.
 - Bug: a failure while preparing a reply (after the question is claimed) is saved as the usual error with Ask again, instead of leaving the question unanswered.
 - Tested: typecheck, lint, 163 unit, 63 e2e (two new chat tests force a model error and a dropped connection; `x-mock-reply: fail` works in mock mode only).
+
+## 2026-12-31: Autopilot run 47 (a suggestion's Accept turns on the switch Settings shows)
+- Bug: accepting Position breaks' "Start the match as soon as a position file arrives" said it was done, but wrote to a column nothing reads (`workflows.auto_run`), so Settings still showed Prepare ahead Off and nothing changed. It now turns on Prepare ahead, and says so.
+- Bug: turning Prepare ahead on in Settings left the same suggestion open on Home and the Improve tab, offering what was already on. It now settles it ("Already on: you turned on Prepare ahead in Settings.").
+- Polish: Needs attention linked "Review 1 suggestion" twice when no run had a problem; once now.
+- Tested: typecheck, lint, 167 unit, 64 e2e (two unit tests, both failing before the fix; a story test for both directions).
