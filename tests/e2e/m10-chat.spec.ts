@@ -220,4 +220,11 @@ test('after a skill answers on its own, follow-ups ask about that answer and the
   const after = page.locator('.a.reply').last();
   await expect(after).toContainText('You marked this answer as not right, so check it against the source yourself', { timeout: 15000 });
   await expect(after).not.toContainText('Next:');
+  // "My last runs" lists the answer she just got (it isn't a run), with what she said about it.
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await page.locator('#composer-input').filter({ visible: true }).fill('What did my last runs find?');
+  await page.keyboard.press('Enter');
+  const runs = page.locator('.a.reply').last();
+  await expect(runs).toContainText('Read your recent runs', { timeout: 15000 });
+  await expect(runs).toContainText('Northbridge positions, Fund A (Monday, Match position breaks): You marked this answer not right');
 });

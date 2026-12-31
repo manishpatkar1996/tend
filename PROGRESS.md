@@ -441,3 +441,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: after Not right on a single skill's answer, the chat model still read it as an answer waiting for her, and the mock summary said "Nothing to clear" for a rejected match and "ready, send it from your email" for a rejected draft. `cardText` now tells the model it was marked not right, and the summary says to check it against the source (or not to send the draft as it is), with no next step.
 - Tested: typecheck, lint, 187 unit (two new, failing without the fix), 70 e2e (the Mike chat test marks the position file not right and checks the summary).
 - Open (Ideas in the audit log): the position file's "Next: Draft a custodian query" still shows after Not right.
+
+## 2027-01-01: Autopilot run 61 (the chat's "my last runs" lists the answers a single skill gave)
+- Friction: "What did my last runs find?", offered right under a single skill's answer, listed only workflow runs, so it ignored the position file or draft she had just got; the live model's `recentRuns` tool read the same. It now lists this week's single-skill answers too, with the skill and whether she accepted or rejected them (`answerAsWork` in `src/lib/ai/tools.ts`).
+- Tested: typecheck, lint, 191 unit (`recent-work.test.ts`, failing before the fix), 71 e2e (the Mike chat test asks after Not right).

@@ -36,7 +36,7 @@ Read-only lookups. Call one when the answer needs data that isn't already in the
 - lookupLedgerAccount: the fund ledger's cash accounts.
 - lookupCounterparty: custodians and brokers, with the settlement instructions on file.
 - lookupSettlement: whether a trade or wire settled.
-- recentRuns: ${p}'s recent workflow runs.
+- recentRuns: ${p}'s recent workflow runs, and the answers a single skill gave in a chat this week.
 - readSkill: a skill's instructions and version history.
 Say where an answer came from ("In the ledger, ..."). If a lookup finds nothing, say so and use what it suggests instead of guessing.
 ${c.web ? `- webSearch and webFetch: public facts the workspace doesn't have (a custodian's website, news about a broker, a holiday calendar). webFetch only opens links already in the chat. Never put amounts, account numbers, statement text or ${p}'s name in a search. Workspace records beat the web: if they disagree, say so and trust the records.
