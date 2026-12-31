@@ -66,4 +66,33 @@ describe('Today on Thursday', () => {
     for (const r of rows) days.set(r.id, (days.get(r.id) ?? new Set()).add(r.day));
     expect([...days].filter(([, d]) => d.size > 1).map(([id]) => id)).toEqual([]);
   });
+
+  it('repeats an id across days only for an item that carries over, for every person', () => {
+    // Today hides an opened task by its id alone, so a new day's statement or file needs its own id.
+    const carriesOver = new Set(['w-nw', 'w-orb', 'fu-lark', 'm-w', 'a-sum', 'a-lic', 'a-mk', 'a-stk']);
+    const days = new Map<string, Set<number>>();
+    for (const r of D.tasks as { persona: string; day: number; id: string }[]) {
+      const key = `${r.persona}/${r.id}`;
+      days.set(key, (days.get(key) ?? new Set()).add(r.day));
+    }
+    expect([...days].filter(([key, d]) => d.size > 1 && !carriesOver.has(key.split('/')[1])).map(([key]) => key)).toEqual([]);
+  });
+});
+
+describe('Today across the week', () => {
+  const daily = async (day: number) => (await tasksFor(db, 'mike', day, false)).filter((r) => r.type === 'nda' || r.type === 'markup').map((r) => r.title);
+
+  it('keeps each day\u2019s Fund C statement and position file after Monday\u2019s are opened', async () => {
+    const monday = (await tasksFor(db, 'mike', 0, false)).filter((r) => r.type === 'nda' || r.type === 'markup');
+    expect(monday).toHaveLength(2);
+    for (const r of monday) await chat.openTask(db, 'mike', 0, r.id);
+    expect(await daily(0)).toEqual([]);
+    for (const day of [1, 2, 3]) expect(await daily(day)).toEqual(['Northbridge Custody: Fund C cash statement', 'Northbridge position file for Fund C']);
+  });
+
+  it('keeps Sarah\u2019s Tuesday and Wednesday position files after Monday\u2019s is opened', async () => {
+    await chat.openTask(db, 'sarah', 0, 'in-bw');
+    expect((await tasksFor(db, 'sarah', 1, false)).map((r) => r.title)).toContain('Northbridge positions, follow-up 1');
+    expect((await tasksFor(db, 'sarah', 2, false)).map((r) => r.title)).toContain('Northbridge positions, follow-up 2');
+  });
 });
