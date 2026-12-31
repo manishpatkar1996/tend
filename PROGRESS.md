@@ -419,3 +419,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Friction: on a phone, a tab row that scrolls sideways opened at its first tab, so a link to a later tab (Alex's Home to Adoption's People and opportunities, Lantern's links to Access tabs) left the picked tab off screen. Every tab row now scrolls itself so the picked tab shows (`useTabInView`).
 - Tested: typecheck, lint, 176 unit, 66 e2e (a phone page test that fails on the old build).
 
+
+## 2026-12-31: Autopilot run 53 (chat follow-ups fit the chat they're in)
+- Friction: a chat where a skill answered on its own (the position file, Priya's question, a draft) now offers "Summarise where this stands", which sums up that answer and its next step, instead of "What can Tend do for cash breaks?". In mock mode the summary no longer says nothing ran.
+- Copy: a corporate action notice's follow-up says notice, not statement; in mock mode its summary after Accept says to book it in the ledger, not to draft a custodian query, and a review accepted with nothing open says there's nothing to query.
+- Tested: typecheck, lint, 178 unit, 67 e2e (two unit tests failing before the fix; a chat page test as Mike).

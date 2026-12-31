@@ -161,15 +161,18 @@ const plain = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(
 /**
  * Next questions worth asking, from where the chat stands, leaving out any already asked in this chat. Clicking one sends it.
  * With the review's counts, a run with nothing open isn't asked about open lines (it asks about the explained ones instead).
+ * A corporate action notice is asked about as a notice, and a chat where a skill already answered (Priya's question, the
+ * position file) is asked about that answer, not what Tend can do in general.
  */
-export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string; asked?: string[]; open?: number; explained?: number }): string[] {
+export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string; asked?: string[]; open?: number; explained?: number; docKind?: string; answered?: boolean }): string[] {
   const out: string[] = [];
   const open = s.open ?? 1;
   const explained = s.explained ? ['What was explained, and why?'] : [];
   if (s.hasReview && !s.accepted) out.push('What still needs my decision?', ...(open ? ['Why is anything marked open?'] : explained), 'Summarise where this stands');
   else if (s.hasReview && !s.drafted) out.push(...(open ? ['What\u2019s still open?', 'Who should I query about it?'] : explained), 'Summarise where this stands');
   else if (s.drafted) out.push('Summarise where this stands', 'What do I do after sending the query?');
-  else if (s.hasDoc) out.push('What does this statement show?', 'Which workflow fits this?');
+  else if (s.hasDoc) out.push(`What does this ${s.docKind === 'corporate_action' ? 'notice' : 'statement'} show?`, 'Which workflow fits this?');
+  else if (s.answered) out.push('Summarise where this stands', 'What did my last runs find?');
   else out.push('What can Tend do for cash breaks?', 'What did my last runs find?');
   const asked = new Set((s.asked ?? []).map(plain));
   return out.filter((q) => !asked.has(plain(q)) && !s.lastAnswer.toLowerCase().includes(q.toLowerCase().slice(0, 18))).slice(0, 2);

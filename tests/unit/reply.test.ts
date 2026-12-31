@@ -8,6 +8,7 @@ import * as schema from '@/db/schema';
 import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
+import type { ReviewPayload } from '@/lib/chat/service';
 import { replyToChat, chatMessagesFor, mockReply } from '@/lib/chat/reply';
 import { recentRunsFor } from '@/lib/ai/tools';
 import { createElement } from 'react';
@@ -120,6 +121,39 @@ describe('chat replies', () => {
     expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' } })).toMatch(/^Corporate action breaks is the workflow/);
     expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, workflows: ['Daily cash breaks'] })).toMatch(/^None of your workflows handles corporate action notices yet/);
     expect(mockReply('What do I do after sending the query?', { ...base, who: 'Northbridge Custody' })).toMatch(/^Send it from your email: Tend drafts, it never sends\. When Northbridge Custody replies/);
+  });
+  it('a notice is asked about as a notice; a chat a skill answered is asked about that answer', () => {
+    const base = { hasReview: false, accepted: false, drafted: false, hasDoc: true, lastAnswer: '' };
+    expect(suggestionsFor({ ...base, docKind: 'corporate_action' })).toEqual(['What does this notice show?', 'Which workflow fits this?']);
+    expect(suggestionsFor({ ...base, docKind: 'statement' })).toEqual(['What does this statement show?', 'Which workflow fits this?']);
+    expect(suggestionsFor({ ...base, hasDoc: false, answered: true })).toEqual(['Summarise where this stands', 'What did my last runs find?']);
+    expect(suggestionsFor({ ...base, hasDoc: false })).toEqual(['What can Tend do for cash breaks?', 'What did my last runs find?']);
+  });
+  it('mock summaries name the real next step: a skill’s answer, a draft, a corporate action, a run with nothing open', async () => {
+    const pos = (await chat.openTask(db, 'sarah', 0, 'in-bw'))!;
+    const askIn = async (chatId: string, text: string, day = 0) => { await chat.sendInChat(db, 'sarah', day, chatId, { text }); return ((await replyToChat(db, 'sarah', chatId))!.payload as { text: string }).text; };
+    expect(await askIn(pos, 'Summarise where this stands')).toBe('Northbridge positions, Fund A: The file lists 86 positions. 84 match the books. Two don\u2019t:\n- Larch Mining (LRCH): Northbridge shows 24,802 shares, we hold 12,401. The 2-for-1 split isn\u2019t booked yet.\n- Corvid Bank bonds: Northbridge shows $2,000,000, we show $1,500,000. Ask for the trade that added $500,000.\n\nNext: Draft a custodian query.');
+    await chat.cannedNext(db, 'sarah', pos, 'reply');
+    expect(await askIn(pos, 'Where are we?')).toBe('Draft query to Northbridge is ready. Send it from your email: Tend drafts, it never sends.');
+
+    const lic = (await chat.openTask(db, 'sarah', 2, 'in-lic'))!;
+    await chat.forkCreditNote(db, 'sarah', 2, lic, (await last(lic, 'wrongskill')).id);
+    await chat.checkCreditNote(db, 'sarah', 2, lic);
+    expect(await askIn(lic, 'What was explained, and why?', 2)).toMatch(/^One line is explained: it differs from the ledger, and Tend found the reason on the notice:/);
+    await chat.acceptReview(db, 'sarah', lic, (await last(lic, 'review')).id);
+    const sum = await askIn(lic, 'Summarise where this stands', 2);
+    expect(sum).toMatch(/0 open\. You accepted the review\. Next: book the corporate action in the ledger; Tend never books it\.$/);
+    expect(sum).not.toContain('custodian query');
+
+    const clean = await chat.startChat(db, 'mike', 0, { documentId: 'corvane' });
+    await chat.submitForm(db, 'mike', clean, (await last(clean, 'form')).id);
+    const rv = await last(clean, 'review');
+    const p = rv.payload as unknown as ReviewPayload;
+    for (const f of p.findings) if (f.status === 'red') await chat.setFindingStatus(db, 'mike', clean, rv.id, f.check, 'amber');
+    await chat.acceptReview(db, 'mike', clean, rv.id);
+    await chat.sendInChat(db, 'mike', 0, clean, { text: 'Summarise where this stands' });
+    const cleanSum = ((await replyToChat(db, 'mike', clean))!.payload as { text: string }).text;
+    expect(cleanSum).toMatch(/ 0 open\. You accepted the review\. Nothing is open, so there\u2019s nothing to query\.$/);
   });
   it('"lines 4 and 7" in a reply links each line on its own', () => {
     const html = renderToStaticMarkup(createElement(RichText, { text: 'See lines 4 and 7, and line 8.', openLine: () => {} }));

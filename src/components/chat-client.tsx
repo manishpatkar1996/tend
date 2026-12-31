@@ -15,7 +15,7 @@ import { useReplyStream, LiveReply, RichText, Suggestions, suggestionsFor, CopyB
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
-export type DocInfo = { id: string; fileName: string; who: string; title: string; lines: [number, string, string][]; couldnt: string[] };
+export type DocInfo = { id: string; fileName: string; who: string; title: string; kind: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
 type Ctx = { wfNames: Record<string, string>; drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
 
@@ -133,7 +133,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
   const rp = reviewMsg?.payload as ReviewPayload | undefined;
   const lineStatus = rp ? rp.findings.map((f) => rp.edits[f.check] ?? f.status) : [];
-  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
+  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
   // A workflow picked with @ or a Run button shows by name, never its id.
   const ctx: Ctx = { wfNames: props.wfNames, drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
