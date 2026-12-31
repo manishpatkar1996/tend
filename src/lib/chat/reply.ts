@@ -179,7 +179,15 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
 export function mockRunsText(r: Awaited<ReturnType<typeof recentRunsFor>>) {
   if (!Array.isArray(r)) return 'Nothing has run for you yet. Attach a statement with + and Daily cash breaks will match it.';
   const top = r.slice(0, 3);
-  return `Your last ${top.length === 1 ? 'run' : `${top.length} runs`}, newest first:\n${top.map((x) => `- ${x.title}${x.when ? ` (${x.when})` : ''}: ${(x.result ?? (x.status === 'done' ? 'Finished' : 'Not finished yet')).replace(/\.?$/, '.')}`).join('\n')}`;
+  const answers = top.filter((x) => x.skill).length;
+  const what = answers === top.length ? (top.length === 1 ? 'answer' : `${top.length} answers`) : answers ? `${top.length} runs and answers` : top.length === 1 ? 'run' : `${top.length} runs`;
+  const line = (x: (typeof top)[number]) => {
+    if (!x.skill) return `- ${x.title}${x.when ? ` (${x.when})` : ''}: ${(x.result ?? (x.status === 'done' ? 'Finished' : 'Not finished yet')).replace(/\.?$/, '.')}`;
+    const by = x.skill.replace(/ \(.*$/, '');
+    const status = x.status === 'accepted' ? ' You accepted it.' : x.status.startsWith('waiting') ? ` It\u2019s ${x.status}.` : '';
+    return `- ${x.title}${x.when ? ` (${x.when}, ${by})` : ` (${by})`}: ${(x.result ?? '').replace(/([^.\u2026])$/, '$1.')}${status}`;
+  };
+  return `Your last ${what}, newest first:\n${top.map(line).join('\n')}`;
 }
 
 /** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */

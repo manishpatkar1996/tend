@@ -46,7 +46,7 @@ Rules for every tool: one job, a name and description written for the model (whe
 |---|---|---|---|
 | Facts the person stated | `twin_facts` | Onboarding, Access | Every chat turn (stable part) and skill step |
 | Things picked up from chats | Mem0 (`memory.ts`) | After each answered turn, in the background; on purpose with "remember…" | Per turn: top 5 for the question + chat title, deduped |
-| What happened | runs, reviews, keepers | By the runner | `recentRuns` tool; replays |
+| What happened | runs, reviews, keepers | By the runner (single skills' answers: the chat's `canned` cards) | `recentRuns` tool; replays |
 | How to do the work | skill versions | Only through tested, approved versions | Skill steps |
 
 Memory never changes how a skill works. That goes through Things to improve, replayed against saved answers first.
