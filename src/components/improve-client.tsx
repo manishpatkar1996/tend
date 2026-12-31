@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { acceptSuggestion, answerQuestion, rejectSuggestion, runOvernight, undoSuggestion } from '@/app/actions';
 import { Icon } from './icon';
+import { closeMenu } from './shell-client';
 
 export type Suggestion = { id: string; kind: string; title: string; detail: string | null; tag: string | null; status: string; result: string | null; apply: string | null };
 const ICON: Record<string, string> = { skill_change: 'spark', preference: 'spark', access: 'spark', info: 'check', changed: 'spark', tip: 'leaf', held: 'lock', ask: 'users', add_step: 'flow', input_change: 'flow', workflow_change: 'flow' };
@@ -62,7 +63,7 @@ export function NextDay({ day }: { day: number }) {
             <h2>{DAYS[night.day]} night</h2>
             <p className="sub">Tend reads the day&rsquo;s work and drafts improvements. Nobody has to write a rule. In the demo this button moves the clock; in the product it happens on its own.</p>
             {night.steps.map(([t, d], k) => <div key={k} className={'nstep' + (k < shown ? ' on done' : k === shown ? ' on' : '')}><span className="ck">{k < shown ? <Icon name="check" /> : ''}</span><div><b>{t}</b><small>{d}</small></div></div>)}
-            <div style={{ marginTop: 24 }}>{shown >= night.steps.length ? <button className="btn pri" onClick={() => { setNight(null); router.push('/'); router.refresh(); }}>Start {DAYS[night.next]}</button> : <span className="sub">Working&hellip;</span>}</div>
+            <div style={{ marginTop: 24 }}>{shown >= night.steps.length ? <button className="btn pri" onClick={() => { setNight(null); closeMenu(); router.push('/'); router.refresh(); }}>Start {DAYS[night.next]}</button> : <span className="sub">Working&hellip;</span>}</div>
           </div>
         </div>
       )}
