@@ -221,18 +221,12 @@ export async function createSkillFromFile(body: string) {
   redirect(skillPath(id));
 }
 
-/** Finish onboarding: drop workflows that aren't theirs, add the ones they named, mark the twin as set up. */
+/** Finish onboarding: drop workflows that aren't theirs, add the new work they named, mark the twin as set up. */
 export async function finishOnboarding(o: { notMine: string[]; added: string[]; then?: 'home' | 'try' }) {
   const db = await getDb();
   const personaId = await getPersonaId();
-  const { workflows: wfs, workflowSteps: ws } = await import('@/db/schema');
-  for (const id of o.notMine) await db.update(wfs).set({ ownerId: null }).where(and(eq(wfs.id, id), eq(wfs.ownerId, personaId)));
-  for (const name of o.added.slice(0, 5)) { // the setup screen stops at five too
-    const id = 'cw-' + crypto.randomUUID().slice(0, 8);
-    await db.insert(wfs).values({ id, ownerId: personaId, name: name.slice(0, 80), description: 'Added by you. Tend will learn its steps as you work', perLabel: 'Added by you', isNew: true });
-    await db.insert(ws).values([{ workflowId: id, position: 0, name: 'Steps to work out with you', kind: 'gap', skillId: null, description: 'No skill yet', gate: false }]);
-  }
-  await db.update(twins).set({ onboarded: true }).where(eq(twins.personaId, personaId));
+  const { saveSetup } = await import('@/lib/setup');
+  await saveSetup(db, personaId, o);
   revalidatePath('/', 'layout');
   if (o.then === 'try') {
     const { openTask } = await import('@/lib/chat/service');
@@ -240,8 +234,9 @@ export async function finishOnboarding(o: { notMine: string[]; added: string[]; 
     const st = (await db.select().from(demoState).where(eq(demoState.id, 1)))[0];
     const day = st?.day ?? 0;
     // Today's statement, whichever day it is; one already open goes back to its chat rather than starting a second run.
+    // Not for work she just said isn't hers (the screen hides the button then too).
     const pick = await statementToTry(db, personaId, day, st?.autoRun ?? false);
-    const chatId = pick ? pick.chatId ?? await openTask(db, personaId, day, pick.taskId) : null;
+    const chatId = pick && !o.notMine.includes(pick.workflowId) ? pick.chatId ?? await openTask(db, personaId, day, pick.taskId) : null;
     if (chatId) redirect(`/chat/${chatId}`);
   }
   redirect('/');

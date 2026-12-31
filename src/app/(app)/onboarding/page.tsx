@@ -7,7 +7,7 @@ import { Onboarding } from '@/components/onboarding';
 async function View() {
   const s = await getSession();
   const [ws, tryIt] = await Promise.all([workflowsWithSteps(s.db, s.personaId), statementToTry(s.db, s.personaId, s.day, s.autoRun)]);
-  return <Onboarding first={s.persona.first} tryLabel={tryIt?.label ?? null} workflows={ws.map((w) => ({ id: w.id, name: w.name, evidence: w.description, per: w.perLabel ?? (w.perWeek ? `~${w.perWeek} a week` : 'Added by you'), isNew: w.isNew, timeBefore: w.timeBefore, timeWith: w.timeWith }))} />;
+  return <Onboarding first={s.persona.first} tryIt={tryIt ? { label: tryIt.label, workflowId: tryIt.workflowId } : null} workflows={ws.map((w) => ({ id: w.id, name: w.name, evidence: w.description, per: w.perLabel ?? (w.perWeek ? `~${w.perWeek} a week` : 'Added by you'), isNew: w.isNew, timeBefore: w.timeBefore, timeWith: w.timeWith }))} />;
 }
 
 export default function Page() {

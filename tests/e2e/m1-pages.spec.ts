@@ -269,3 +269,40 @@ test.describe('Skill page', () => {
     await expect(page.getByRole('tab', { name: 'Skills library (15)' })).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+// Read-only: it never finishes setup, so Sarah's setup stays unfinished for the other tests.
+test.describe('Setup', () => {
+  test('work Tend already found isn\u2019t added twice, and the statement to try goes with its work', async ({ page }) => {
+    await login(page);
+    await page.goto('/onboarding');
+    await page.getByRole('button', { name: 'Show me my work' }).click();
+    await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
+    await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+    const box = page.getByLabel('Add work Tend missed');
+    const add = page.getByRole('button', { name: 'Add', exact: true });
+    // Typing a workflow Tend found ticks it (again) instead of adding a second one.
+    await page.getByLabel('Position breaks').uncheck();
+    await box.fill('position breaks');
+    await add.click();
+    await expect(page.getByText('Position breaks was already on your list, so it\u2019s ticked again.')).toBeVisible();
+    await expect(page.getByLabel('Position breaks')).toBeChecked();
+    await expect(page.locator('.obtile', { hasText: 'Position breaks' })).toHaveCount(1);
+    await box.fill('Settlement instruction changes');
+    await add.click();
+    await box.fill('settlement instruction changes');
+    await add.click();
+    await expect(page.getByText('Settlement instruction changes is already added.')).toBeVisible();
+    await expect(page.locator('.obtile', { hasText: 'Settlement instruction changes' })).toHaveCount(1);
+    // Unticking Daily cash breaks drops this morning's statement from the last step.
+    await page.getByRole('button', { name: 'That\u2019s my work' }).click();
+    await page.getByRole('button', { name: 'See how it gets better' }).click();
+    await expect(page.getByRole('button', { name: 'Try this morning\u2019s statement' })).toBeVisible();
+    await page.locator('.obseg').nth(2).click();
+    await page.getByLabel('Daily cash breaks').uncheck();
+    await page.getByRole('button', { name: 'That\u2019s my work' }).click();
+    await page.getByRole('button', { name: 'See how it gets better' }).click();
+    await expect(page.getByRole('heading', { name: 'It gets better' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to Home' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try this morning\u2019s statement' })).toHaveCount(0);
+  });
+});

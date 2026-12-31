@@ -7,6 +7,7 @@ import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { statementToTry, tasksFor } from '@/lib/queries';
+import { newWork, saveSetup } from '@/lib/setup';
 import D from '@/db/seed-data.json';
 
 let db: Db;
@@ -19,20 +20,20 @@ beforeAll(async () => {
 
 describe('setup: the statement to try', () => {
   it('is that day\u2019s statement, or the match Tend made on its own', async () => {
-    expect(await statementToTry(db, 'sarah', 0, false)).toEqual({ taskId: 'in-lark', chatId: null, label: 'Try this morning\u2019s statement' });
+    expect(await statementToTry(db, 'sarah', 0, false)).toEqual({ taskId: 'in-lark', chatId: null, label: 'Try this morning\u2019s statement', workflowId: 'nda' });
     expect((await statementToTry(db, 'sarah', 1, false))?.taskId).toBe('in-corv');
     expect((await statementToTry(db, 'sarah', 2, false))?.taskId).toBe('in-kes');
-    expect(await statementToTry(db, 'sarah', 2, true)).toEqual({ taskId: 'rd-kes', chatId: null, label: 'Review this morning\u2019s match' });
+    expect(await statementToTry(db, 'sarah', 2, true)).toEqual({ taskId: 'rd-kes', chatId: null, label: 'Review this morning\u2019s match', workflowId: 'nda' });
     expect((await statementToTry(db, 'sarah', 3, true))?.label).toBe('Review this morning\u2019s match');
     // Thursday with On its own off still has statements to match.
-    expect(await statementToTry(db, 'sarah', 3, false)).toEqual({ taskId: 'in-sab', chatId: null, label: 'Try this morning\u2019s statement' });
+    expect(await statementToTry(db, 'sarah', 3, false)).toEqual({ taskId: 'in-sab', chatId: null, label: 'Try this morning\u2019s statement', workflowId: 'nda' });
     // Alex has no statements to match.
     expect(await statementToTry(db, 'alex', 0, false)).toBeNull();
   });
 
   it('goes back to a statement already open, and offers nothing once it\u2019s done', async () => {
     const id = (await chat.openTask(db, 'sarah', 0, 'in-lark'))!;
-    expect(await statementToTry(db, 'sarah', 0, false)).toEqual({ taskId: 'in-lark', chatId: id, label: 'Continue this morning\u2019s statement' });
+    expect(await statementToTry(db, 'sarah', 0, false)).toEqual({ taskId: 'in-lark', chatId: id, label: 'Continue this morning\u2019s statement', workflowId: 'nda' });
     const last = async (kind: string) => (await db.query.chatMessages.findMany({ where: (m, { eq }) => eq(m.chatId, id) })).filter((m) => m.kind === kind).pop()!;
     await chat.submitForm(db, 'sarah', id, (await last('form')).id);
     await chat.acceptReview(db, 'sarah', id, (await last('review')).id);
@@ -94,5 +95,28 @@ describe('Today across the week', () => {
     await chat.openTask(db, 'sarah', 0, 'in-bw');
     expect((await tasksFor(db, 'sarah', 1, false)).map((r) => r.title)).toContain('Northbridge positions, follow-up 1');
     expect((await tasksFor(db, 'sarah', 2, false)).map((r) => r.title)).toContain('Northbridge positions, follow-up 2');
+  });
+});
+
+describe('setup: the work she adds', () => {
+  it('keeps only new work: not a workflow she has, not typed twice, at most five', () => {
+    expect(newWork(['Settlement instruction changes', ' settlement  instruction changes ', 'position breaks', 'Broker commission checks'], ['Daily cash breaks', 'Position breaks'])).toEqual(['Settlement instruction changes', 'Broker commission checks']);
+    expect(newWork(['a', 'b', 'c', 'd', 'e', 'f'], [])).toHaveLength(5);
+    expect(newWork(['', '   '], [])).toEqual([]);
+  });
+
+  it('never adds a second workflow of the same name, even when setup is finished twice', async () => {
+    const pdb = drizzle(new PGlite(), { schema });
+    await migrate(pdb, { migrationsFolder: 'drizzle' });
+    const fresh = pdb as unknown as Db;
+    await seed(fresh);
+    const names = async () => (await fresh.query.workflows.findMany({ where: (w, { eq }) => eq(w.ownerId, 'sarah') })).map((w) => w.name).sort();
+    const before = await names();
+    await saveSetup(fresh, 'sarah', { notMine: [], added: ['Settlement instruction changes', 'Position breaks'] });
+    expect(await names()).toEqual([...before, 'Settlement instruction changes'].sort());
+    // Back to setup after finishing it (the browser's Back button), the same work typed again.
+    await saveSetup(fresh, 'sarah', { notMine: [], added: ['settlement instruction changes'] });
+    expect((await names()).filter((n) => n === 'Settlement instruction changes')).toHaveLength(1);
+    expect((await fresh.query.twins.findFirst({ where: (t, { eq }) => eq(t.personaId, 'sarah') }))?.onboarded).toBe(true);
   });
 });
