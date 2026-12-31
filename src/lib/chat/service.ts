@@ -523,23 +523,31 @@ export async function submitFeedback(db: Db, personaId: string, chatId: string, 
 export const HOW_TO = /^(how (do|can|should|would|does) |where (do|can|is|are) |what('s| is) the way to|is there a way to|can i (make|get|set|add|turn|stop|undo|connect|share|teach)\b)/i;
 type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string };
 type LanAnswer = { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string; topic: string };
-export function howTo(q: string, wf = 'nda', opts: { waitRule?: string | null } = {}): LanAnswer | null {
+/** What a how-to answer is about: the chat's workflow by name, the skill doing its work, and whether one of its inputs
+ *  arrives late enough that the 07:30 wait rule fits. `howToContext` reads these for a chat. */
+export type HowToCtx = { waitRule?: string | null; wfName?: string | null; skill?: { id: string; name: string } | null; lateInput?: boolean };
+const CASH_CTX: HowToCtx = { wfName: 'Daily cash breaks', skill: { id: 'nda', name: 'Match and explain cash breaks' }, lateInput: true };
+export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | null {
   const x = q.toLowerCase();
-  const name = wf === 'nda' ? 'Daily cash breaks' : 'this workflow';
+  const c: HowToCtx = { ...(wf === 'nda' ? CASH_CTX : {}), ...opts };
+  const settings = c.wfName ? `Open ${c.wfName} settings` : 'Open the workflow\u2019s settings';
   // "How do I stop it waiting…" asks to turn a rule off, not to add one.
   const off = /\b(stop|turn off|switch off|remove|delete|disable|without)\b/.test(x);
   // A 07:30 rule that's already on isn't offered again: say it's on instead.
-  const on = opts.waitRule ? ` Your rule \u201c${opts.waitRule}\u201d is on.` : '';
+  const on = c.waitRule ? ` Your rule \u201c${c.waitRule}\u201d is on.` : '';
+  // The 07:30 rule waits for a statement that comes late (the EUR statement); a workflow with no such input isn't offered it.
+  const offerRule = !off && !on && !!c.lateInput;
+  const fixes = { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') };
   const topics: [RegExp, () => LanAnswer][] = [
     // Input rules, not a skill's rule: "teach it the dividend rule" is about improving the skill.
-    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}`, todo: [{ label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') }, ...(off || on ? [] : [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
+    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}`, todo: [{ label: settings, href: wfPath(wf, '?tab=settings') }, ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : [])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
     [/\bundo\b|\brevert\b|\broll ?back\b|go back|\bfixes\b|fix history/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
     // Sharing a skill with someone is about sharing, not improving it.
-    [/^(?!.*\b(share|colleagues?)\b).*(\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake)/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: [{ label: 'See what the skill has learned', href: skillPath('nda') }, { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') }], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: skillPath('nda'), learnLabel: 'What Match and explain cash breaks is good at, and not for' })],
-    [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => ({ topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath(wf), learnLabel: `${name}: autonomy path` })],
+    [/^(?!.*\b(share|colleagues?)\b).*(\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake)/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: c.skill ? [{ label: `See what ${c.skill.name} has learned`, href: skillPath(c.skill.id) }, fixes] : [fixes], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: c.skill ? skillPath(c.skill.id) : fixes.href, learnLabel: c.skill ? `What ${c.skill.name} is good at, and not for` : 'Fixes and their history' })],
+    [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => ({ topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath(wf), learnLabel: `${c.wfName ?? 'This workflow'}: autonomy path` })],
     [/\bremember|\bforget|\bmemor|knows? about me/, () => ({ topic: 'memory', happened: 'You asked about what Tend remembers. Everything it keeps about how you work is listed in Access, with Delete on each line.', todo: [{ label: 'See what Tend knows', href: '/access?tab=knows' }], why: 'Say \u201cremember that\u2026\u201d or \u201cforget\u2026\u201d in any chat. Memory never changes a skill; fixes go through review first.', learn: '/access?tab=knows', learnLabel: 'What Tend knows about your work' })],
     [/\bconnect|\baccess\b|\bpermission|\bledger\b/, () => ({ topic: 'access', happened: 'You asked about connecting a system. Connections and what Tend may read are in Access.', todo: [{ label: 'Open permissions', href: '/access?tab=permissions' }], why: 'Connections are read-only. With the fund ledger connected, runs start without asking you for the account.', learn: '/access?tab=permissions', learnLabel: 'Connections and permissions' })],
-    [/\bshare\b|\bteam\b|colleague|\bfeature\b/, () => ({ topic: 'share', happened: 'You asked about sharing. A skill\u2019s page has Share with a colleague; your lead can feature it for the team.', todo: [{ label: 'Open the skill', href: skillPath('nda') }], why: 'Sharing gives the skill, never your preferences or memories.', learn: skillPath('nda'), learnLabel: 'Sharing a skill' })],
+    [/\bshare\b|\bteam\b|colleague|\bfeature\b/, () => ({ topic: 'share', happened: 'You asked about sharing. A skill\u2019s page has Share with a colleague; your lead can feature it for the team.', todo: [c.skill ? { label: `Open ${c.skill.name}`, href: skillPath(c.skill.id) } : { label: 'See your workflows and skills', href: '/workflows' }], why: 'Sharing gives the skill, never your preferences or memories.', learn: c.skill ? skillPath(c.skill.id) : '/workflows', learnLabel: 'Sharing a skill' })],
     [/new workflow|\bcreate\b|\bautomate\b|\bset up\b|\bsop\b/, () => ({ topic: 'create', happened: 'You asked how to set up new work. Start from something Tend spotted, a sentence, or an SOP document.', todo: [{ label: 'Create a workflow', href: '/workflows/new' }], why: 'A new workflow tries itself on past examples before you turn it on, and every run stops for your review at first.', learn: '/workflows', learnLabel: 'Your workflows' })],
     [/\brun\b|\bstart\b|\bmatch\b|(attach|upload|add) (a |the )?\w* ?statement/, () => ({ topic: 'run', happened: 'You asked how to run work. Each item on Home has its workflow attached; in a chat, type @ to pick a workflow or press + to attach a statement.', todo: [{ label: 'Go to Home', href: '/' }], why: 'Tend reads, matches and drafts; you review and send.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' })],
   ];
@@ -557,6 +565,22 @@ async function chatWorkflow(db: Db, chatId: string) {
 async function waitRuleOn(db: Db, wf: string) {
   const [w] = await db.select({ inputRules: t.workflows.inputRules }).from(t.workflows).where(eq(t.workflows.id, wf));
   return w?.inputRules.find((r) => r.on && /07:30/.test(r.text))?.text ?? null;
+}
+
+/** What a how-to answer in this chat is about: its workflow (Daily cash breaks when it has none), that workflow's name,
+ *  the skill doing the work (the chat's own, else the workflow's first skill that exists), whether an input arrives
+ *  late (the EUR statement, "usually by 07:30"), and the 07:30 rule when it's on. */
+export async function howToContext(db: Db, chatId: string): Promise<{ wf: string; ctx: HowToCtx }> {
+  const wf = await chatWorkflow(db, chatId);
+  const [c] = await db.select({ skillId: t.chats.skillId }).from(t.chats).where(eq(t.chats.id, chatId));
+  const [w] = await db.select({ name: t.workflows.name, inputs: t.workflows.inputs }).from(t.workflows).where(eq(t.workflows.id, wf));
+  const steps = await db.select({ kind: t.workflowSteps.kind, skillId: t.workflowSteps.skillId }).from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, wf)).orderBy(asc(t.workflowSteps.position));
+  const names = new Map((await db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills)).map((s) => [s.id, s.name]));
+  const skillId = [c?.skillId, ...steps.filter((s) => s.kind === 'skill').map((s) => s.skillId)].find((id): id is string => !!id && names.has(id));
+  return {
+    wf,
+    ctx: { wfName: w?.name ?? null, skill: skillId ? { id: skillId, name: names.get(skillId)! } : null, lateInput: !!w?.inputs.some((i) => /07:30/.test(i.from)), waitRule: await waitRuleOn(db, wf) },
+  };
 }
 
 /** Where a run is, in Lantern's words when it's opened by hand. Agrees with Today's note (`progressNote`). */
@@ -649,8 +673,8 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
-  const wf = await chatWorkflow(db, chatId);
-  const answer = question ? howTo(question, wf, { waitRule: await waitRuleOn(db, wf) }) : null;
+  const how = question ? await howToContext(db, chatId) : null;
+  const answer = question && how ? howTo(question, how.wf, how.ctx) : null;
   if (question && !answer) return; // not about Tend: the chat model answers it
   if (existing && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
   const notice = answer ? null : await noticeHelp(db, chatId);

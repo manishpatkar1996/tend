@@ -1,0 +1,75 @@
+// Lantern's how-to answers name the chat's own workflow and skill (run 48): on Wednesday's corporate action chat they
+// pointed at Match and explain cash breaks, the skill that was wrong for corporate actions, and offered the 07:30
+// statement rule to workflows that have no late statement.
+import { describe, it, expect, beforeAll } from 'vitest';
+import { asc, eq } from 'drizzle-orm';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import * as schema from '@/db/schema';
+import { seed } from '@/db/seed';
+import type { Db } from '@/db/client';
+import * as chat from '@/lib/chat/service';
+
+let db: Db;
+beforeAll(async () => {
+  const pdb = drizzle(new PGlite(), { schema });
+  await migrate(pdb, { migrationsFolder: 'drizzle' });
+  db = pdb as unknown as Db;
+  await seed(db);
+});
+const lantern = async (id: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === 'lantern').pop()!.payload as { topic: string; todo: { label: string; href?: string; action?: string }[]; learn: string; learnLabel: string };
+const hrefs = (p: { todo: { href?: string; action?: string }[] }) => p.todo.map((x) => x.href ?? x.action);
+
+describe('Lantern how-to answers follow the chat', () => {
+  it('a Daily cash breaks chat names its skill and offers the 07:30 rule', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+    const { wf, ctx } = await chat.howToContext(db, id);
+    expect(wf).toBe('nda');
+    expect(ctx).toMatchObject({ wfName: 'Daily cash breaks', skill: { id: 'nda', name: 'Match and explain cash breaks' }, lateInput: true, waitRule: null });
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I fix a wrong result?' });
+    const improve = await lantern(id);
+    expect(improve.topic).toBe('improve');
+    expect(improve.todo[0]).toEqual({ label: 'See what Match and explain cash breaks has learned', href: '/skills/match-and-explain-cash-breaks' });
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I add a rule?' });
+    expect(hrefs(await lantern(id))).toEqual(['/workflows/daily-cash-breaks?tab=settings', 'rule']);
+  });
+
+  it('a Position breaks chat names Position breaks and its skill, and has no 07:30 rule to offer', async () => {
+    const id = await chat.startChat(db, 'mike', 0, { workflowId: 'stmt' });
+    expect((await chat.howToContext(db, id)).ctx).toMatchObject({ wfName: 'Position breaks', skill: { id: 'markup', name: 'Match position breaks' }, lateInput: false });
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I add a rule?' });
+    const rules = await lantern(id);
+    expect(rules.todo).toEqual([{ label: 'Open Position breaks settings', href: '/workflows/position-breaks?tab=settings' }]);
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I correct a mistake?' });
+    const improve = await lantern(id);
+    expect(hrefs(improve)).toEqual(['/skills/match-position-breaks', '/workflows/position-breaks?tab=improve']);
+    expect(improve.learnLabel).toBe('What Match position breaks is good at, and not for');
+  });
+
+  it('the corporate action chat, once matched, points at Match corporate action breaks, not the cash skill', async () => {
+    const id = await chat.startChat(db, 'sarah', 2, { documentId: 'license' });
+    await chat.ensureCreditNoteSkill(db, 'sarah', 2);
+    await chat.checkCreditNote(db, 'sarah', 2, id);
+    const { wf, ctx } = await chat.howToContext(db, id);
+    expect(wf).toBe('lic');
+    expect(ctx).toMatchObject({ wfName: 'Corporate action breaks', skill: { id: 'license', name: 'Match corporate action breaks' }, lateInput: false });
+    await chat.sendInChat(db, 'sarah', 2, id, { text: 'How do I fix a wrong result?' });
+    const improve = await lantern(id);
+    expect(hrefs(improve)).toEqual(['/skills/match-corporate-action-breaks', '/workflows/corporate-action-breaks?tab=improve']);
+    expect(JSON.stringify(improve)).not.toMatch(/cash breaks/i);
+    await chat.sendInChat(db, 'sarah', 2, id, { text: 'How do I share this skill?' });
+    expect((await lantern(id)).todo).toEqual([{ label: 'Open Match corporate action breaks', href: '/skills/match-corporate-action-breaks' }]);
+    await chat.sendInChat(db, 'sarah', 2, id, { text: 'How do I make it run on its own?' });
+    expect((await lantern(id)).learnLabel).toBe('Corporate action breaks: autonomy path');
+    await chat.sendInChat(db, 'sarah', 2, id, { text: 'How do I add a rule?' });
+    expect(hrefs(await lantern(id))).toEqual(['/workflows/corporate-action-breaks?tab=settings']);
+  });
+
+  it('with nothing known about the workflow, says "the workflow" and links only to what exists', () => {
+    expect(chat.howTo('How do I add a rule?', 'mine')?.todo).toEqual([{ label: 'Open the workflow\u2019s settings', href: '/workflows/mine?tab=settings' }]);
+    expect(hrefs(chat.howTo('How do I teach it?', 'mine')!)).toEqual(['/workflows/mine?tab=improve']);
+    expect(chat.howTo('How do I share it with the team?', 'mine')?.todo).toEqual([{ label: 'See your workflows and skills', href: '/workflows' }]);
+    expect(chat.howTo('How does it run by itself?', 'mine')?.learnLabel).toBe('This workflow: autonomy path');
+  });
+});
