@@ -414,3 +414,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: typing work Tend had already found into setup's "Something missing?" (or walking setup again after finishing it) made a second workflow of the same name. Setup now ticks the existing one and says so; `saveSetup` (`src/lib/setup.ts`) adds only new names.
 - Friction: with Daily cash breaks unticked, the last step no longer offers Try this morning's statement (a Daily cash breaks run).
 - Tested: typecheck, lint, 176 unit, 65 e2e (a read-only setup page test; two unit tests failing before the fix).
+
+## 2026-12-31: Autopilot run 52 (a link to a later tab keeps that tab in sight on a phone)
+- Friction: on a phone, a tab row that scrolls sideways opened at its first tab, so a link to a later tab (Alex's Home to Adoption's People and opportunities, Lantern's links to Access tabs) left the picked tab off screen. Every tab row now scrolls itself so the picked tab shows (`useTabInView`).
+- Tested: typecheck, lint, 176 unit, 66 e2e (a phone page test that fails on the old build).
+

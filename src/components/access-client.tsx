@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { confirmFact, forgetFact, clearRightNow, setAccess, forgetMemory } from '@/app/actions';
 import { wfPath } from '@/lib/slugs';
-import { tabKeys } from './tab-keys';
+import { tabKeys, useTabInView } from './tab-keys';
 
 export type Fact = { id: number; text: string; source: string; when: string | null; used: number | null; expires: string | null; conflict: string | null; learned: boolean };
 export type ActivityRow = [string, string, string, string];
@@ -36,6 +36,7 @@ export type Stage = { id: string; name: string; stage: 'With you' | 'On its own'
 export function AccessView({ stages, memories, work, everywhere, rightNow, workflows, access, activity }: { stages: Stage[]; memories: { mode: 'mem0' | 'local'; items: { id: string; text: string; createdAt: string | null; categories?: string[] }[]; failed: boolean }; work: Fact[]; everywhere: Fact[]; rightNow: Fact[]; workflows: { id: string; name: string; prefs: number }[]; access: Record<string, boolean>; activity: ActivityRow[] }) {
   const initial = useSearchParams().get('tab');
   const [tab, setTab] = useState(initial && ['connections', 'permissions', 'knows', 'activity'].includes(initial) ? initial : 'connections');
+  const tabRow = useTabInView(tab);
   const [pending, startT] = useTransition();
   const start = (fn: () => Promise<void>) => startT(fn);
   const pend = [...work, ...everywhere, ...rightNow].filter((x) => x.learned);
@@ -45,7 +46,7 @@ export function AccessView({ stages, memories, work, everywhere, rightNow, workf
       <div className="pagehead"><h1>Access</h1></div>
       <p className="sub" style={{ maxWidth: '66ch' }}>What Tend can see, what it may do, and what it has done. It reads and drafts; it never sends, approves or pays.</p>
       <div className="callout" style={{ marginTop: 12, maxWidth: '72ch' }}><b>Only you can give Tend work</b><span>Colleagues can use workflows you share, never your preferences or what Tend knows about you.</span></div>
-      <div className="tabs" role="tablist" onKeyDown={tabKeys}>
+      <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys}>
         {[['connections', 'Connections'], ['permissions', 'Permissions'], ['knows', 'What Tend knows'], ['activity', 'Activity']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 

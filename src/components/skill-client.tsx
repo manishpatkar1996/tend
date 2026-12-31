@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import { changeSkill, setSkillApproval, undoSkillVersion } from '@/app/actions';
 import { Icon } from './icon';
-import { tabKeys } from './tab-keys';
+import { tabKeys, useTabInView } from './tab-keys';
 
 type SkillInfo = { id: string; name: string; description: string; clearedFor: string; notFor: string | null; inputs: string | null; outcome: string | null; version: string; approval: boolean; stats: { uses: number; accept: number; pick: number; keepers: number; expert?: number; trend?: string } };
 type Version = { n: number; version: string; change: string; source: string; when: string | null; check: string | null; undone: boolean; held: boolean; canUndo: boolean };
@@ -15,6 +15,7 @@ const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill: SkillInfo; timeline: Version[]; keepers: Keeper[]; prefs: Pref[]; body: string }) {
   const [tab, setTab] = useState('overview');
+  const tabRow = useTabInView(tab);
   const [shared, setShared] = useState(false);
   const [pending, start] = useTransition();
   const seen = `${s.name} ${s.description} ${s.clearedFor}`;
@@ -25,7 +26,7 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
           ? <span className="desc" role="status" style={{ fontSize: 13 }}>Link copied. Your colleague lands on this skill with Try it ready.</span>
           : <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={() => { void navigator.clipboard?.writeText(window.location.href).catch(() => {}); setShared(true); }}><Icon name="users" /> Share with a colleague</button>}
       </div>
-      <div className="tabs" role="tablist" onKeyDown={tabKeys}>
+      <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys}>
         {[['overview', 'Overview'], ['instructions', 'Instructions'], ['examples', 'Examples']].map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 

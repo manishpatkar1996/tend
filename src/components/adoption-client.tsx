@@ -6,7 +6,7 @@ import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
 import { share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows } from '@/lib/stats';
 import { skillPath } from '@/lib/slugs';
-import { tabKeys } from './tab-keys';
+import { tabKeys, useTabInView } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
 export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }> }; replies: number; cacheRead: number; inputTokens: number };
@@ -54,6 +54,7 @@ const vs = (n: number) => `v1.${n}`;
 
 export function AdoptionView({ initialTab, log, helped, skills, picks, live }: { initialTab?: string; log: LogRow[]; helped: number; skills: { id: string; name: string }[]; picks: Record<string, string>; live: LiveStats }) {
   const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab! : 'overview');
+  const tabRow = useTabInView(tab);
   const [skill, setSkill] = useState('nda');
   const [feed, setFeed] = useState<Record<string, string>>({ Operations: '', Legal: '', Compliance: '', ...picks });
   const [saving, startSave] = useTransition();
@@ -77,7 +78,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   return (
     <div className="scrollarea"><div className="wrap wide adopt">
       <div className="pagehead"><h1>Adoption</h1><span className="desc">Operations, Legal and Compliance. Sample data, except figures marked Live, which come from this demo.</span></div>
-      <div className="tabs" role="tablist" onKeyDown={tabKeys} style={{ marginTop: 0 }}>
+      <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys} style={{ marginTop: 0 }}>
         {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 

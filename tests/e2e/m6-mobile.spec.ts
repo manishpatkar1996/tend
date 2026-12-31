@@ -180,6 +180,32 @@ test('Phone: Adoption\u2019s heat grids fit the screen as Alex, with every other
   }
 });
 
+// A tab row that scrolls sideways used to open at its start, so a link to a later tab showed that tab's content
+// under a row of unpicked tabs (Alex's Home opens Adoption on People and opportunities).
+test('Phone: a link to a later tab opens with that tab in sight in its row', async ({ page }) => {
+  await signIn(page);
+  const inSight = async (name: string) => {
+    const tab = page.getByRole('tab', { name, exact: true }).filter({ visible: true });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => tab.evaluate((t) => { const b = t.getBoundingClientRect(); return b.left >= 0 && b.right <= window.innerWidth; })).toBe(true);
+  };
+  await page.goto('/access?tab=activity');
+  await expect(page.getByRole('heading', { level: 1, name: 'Access' })).toBeVisible();
+  await inSight('Activity');
+  // Back to the first tab by keyboard: the row scrolls back with it.
+  await page.getByRole('tab', { name: 'Activity' }).focus();
+  await page.keyboard.press('Home');
+  await inSight('Connections');
+  await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
+  for (const [path, name] of [['/adoption?tab=people', 'People and opportunities'], ['/adoption?tab=lantern', 'Lantern']]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Adoption', exact: true })).toBeVisible();
+    await inSight(name);
+    // Only the row moves: the page itself still opens at the top.
+    expect(await page.locator('.scrollarea').filter({ visible: true }).first().evaluate((e) => e.scrollTop)).toBe(0);
+  }
+});
+
 test('Phone: the new-chat page\u2019s work rows put their action in one place; the procedure box uses the card\u2019s width', async ({ page }) => {
   await signIn(page);
   await page.goto('/chat');

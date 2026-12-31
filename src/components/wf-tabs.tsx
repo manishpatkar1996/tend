@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { addInputRule, setInputRule, setPrepareAhead } from '@/app/actions';
-import { tabKeys } from './tab-keys';
+import { tabKeys, useTabInView } from './tab-keys';
 
 /** The right pane of a workflow page: tabs that change while the flow on the left stays put.
  *  The tab lives in `?tab=`, so links from Lantern and Needs attention to another tab on the same page
@@ -12,6 +12,7 @@ export function WfTabs({ tabs }: { tabs: { key: string; label: string; node: Rea
   const pick = (k?: string | null) => (k && tabs.some((t) => t.key === k) ? k : tabs[0].key);
   const urlTab = useSearchParams().get('tab');
   const [tab, setTab] = useState(pick(urlTab));
+  const tabRow = useTabInView(tab);
   const [seen, setSeen] = useState(urlTab);
   if (urlTab !== seen) { setSeen(urlTab); setTab(pick(urlTab)); }
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +38,7 @@ export function WfTabs({ tabs }: { tabs: { key: string; label: string; node: Rea
   };
   return (
     <div className="wftabs" ref={ref}>
-      <div className="tabs" role="tablist" onKeyDown={tabKeys} aria-label="Workflow">
+      <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys} aria-label="Workflow">
         {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} tabIndex={tab === t.key ? 0 : -1} className={'tab' + (tab === t.key ? ' on' : '')} onClick={() => choose(t.key)}>{t.label}</button>)}
       </div>
       {tabs.map((t) => <div key={t.key} role="tabpanel" hidden={tab !== t.key}>{t.node}</div>)}
