@@ -8,6 +8,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { llmMode, liveModel } from '@/lib/ai/models';
 import { proposeChain, replay } from '@/lib/skills/update';
+import { plural, runStanding } from '@/lib/stats';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 export type Bucket = 'skill_gap' | 'preference' | 'missing_context' | 'one_off' | 'keeper';
@@ -52,6 +53,28 @@ export async function sortSignals(sigs: Sig[], o: { model?: LanguageModel } = {}
   return sigs.map((s, i) => res.output.items.find((x) => x.i === i)?.bucket ?? rule(s));
 }
 
+/**
+ * The night's first line: what happened to the day's runs. A run counts as reviewed only when someone accepted, changed
+ * or flagged it (each leaves a signal); one left waiting for review or stopped before a result says so, rather than being
+ * summed up as "accepted with no corrections". Uses Adoption's words for runs not decided yet.
+ */
+export function readRunsLine(runs: { id: number; status: string; state: unknown }[], sigs: { runId: number | null; type: string }[]) {
+  if (!runs.length) return 'No runs today';
+  const fixed = new Set(sigs.filter((s) => s.type === 'edit' || s.type === 'flag').map((s) => s.runId));
+  const decided = new Set(sigs.filter((s) => s.type === 'accept' || s.type === 'edit' || s.type === 'flag').map((s) => s.runId));
+  const standing = (r: (typeof runs)[number]) => (decided.has(r.id) ? 'reviewed' : r.status === 'failed' ? 'stopped' : runStanding(r.status, r.state as { waitingFor?: { kind: string } } | null));
+  const corrected = runs.filter((r) => fixed.has(r.id)).length;
+  const waiting = runs.filter((r) => standing(r) === 'waiting_review').length;
+  const stopped = runs.filter((r) => standing(r) === 'stopped').length;
+  const clean = runs.length - corrected - waiting - stopped;
+  const head = plural(runs.length, 'run');
+  if (!waiting && !stopped) return `${head}, ${corrected ? `${corrected} with corrections or flags` : 'accepted with no corrections'}`;
+  if (waiting === runs.length) return runs.length === 1 ? `${head}, waiting for review` : `${head}, all waiting for review`;
+  if (stopped === runs.length) return runs.length === 1 ? `${head}, stopped before a result` : `${head}, all stopped before a result`;
+  const parts = [clean ? `${clean} accepted with no corrections` : '', corrected ? `${corrected} with corrections or flags` : '', waiting ? `${waiting} waiting for review` : '', stopped ? `${stopped} stopped before a result` : ''];
+  return `${head}: ${parts.filter(Boolean).join(', ')}`;
+}
+
 /** Run the night for the current demo day, then move the demo to the next morning. */
 export async function runNight(db: Db, o: { model?: LanguageModel; advance?: boolean } = {}) {
   const [state] = await db.select().from(t.demoState).where(eq(t.demoState.id, 1));
@@ -64,8 +87,7 @@ export async function runNight(db: Db, o: { model?: LanguageModel; advance?: boo
   // 1. Read the day.
   const runs = await db.select().from(t.runs).where(eq(t.runs.day, day));
   const sigs = await db.select().from(t.signals).where(isNull(t.signals.nightId));
-  const corrected = new Set(sigs.filter((s) => s.type === 'edit' || s.type === 'flag').map((s) => s.runId)).size;
-  steps.push(['Read today\u2019s runs', runs.length ? `${runs.length} run${runs.length > 1 ? 's' : ''}, ${corrected ? `${corrected} with corrections or flags` : 'accepted with no corrections'}` : 'No runs today']);
+  steps.push(['Read today\u2019s runs', readRunsLine(runs, sigs)]);
 
   // 2. Scrub and sort.
   for (const s of sigs) await db.update(t.signals).set({ scrubbed: scrub(describe(s) + ' ' + JSON.stringify(s.payload), vendors), nightId: night.id }).where(eq(t.signals.id, s.id));
