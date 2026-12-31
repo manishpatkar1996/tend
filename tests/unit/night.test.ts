@@ -8,7 +8,7 @@ import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { runNight, scrub } from '@/lib/night';
-import { acceptProposal, rejectProposal, undoProposal, addTreasuryStep } from '@/lib/night/proposals';
+import { acceptProposal, rejectProposal, undoProposal, addTreasuryStep, setPrepareAheadFor } from '@/lib/night/proposals';
 
 let db: Db;
 beforeAll(async () => {
@@ -93,5 +93,31 @@ describe('Monday to Wednesday', () => {
     await addTreasuryStep(db);
     const steps = await db.select().from(schema.workflowSteps).where(and(eq(schema.workflowSteps.workflowId, 'nda')));
     expect(steps.filter((s) => /Treasury/.test(s.name))).toHaveLength(1);
+  });
+});
+
+describe('Prepare ahead and the suggestion to start on arrival', () => {
+  const stmt = async () => (await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'stmt')))[0];
+  const sug = async () => (await db.select().from(schema.proposals).where(eq(schema.proposals.id, 'w-stmt')))[0];
+
+  it('accepting "Start the match as soon as a position file arrives" turns on the Prepare ahead that Settings shows', async () => {
+    expect((await stmt()).prepareAhead).toBe(false);
+    const r = await acceptProposal(db, 'sarah', 'w-stmt');
+    expect(r?.result).toMatch(/^Prepare ahead is on/);
+    expect((await stmt()).prepareAhead).toBe(true);
+  });
+
+  it('turning Prepare ahead on in Settings settles the open suggestion; off leaves it settled; other workflows leave it alone', async () => {
+    await db.update(schema.workflows).set({ prepareAhead: false }).where(eq(schema.workflows.id, 'stmt'));
+    await db.update(schema.proposals).set({ status: 'open', result: null }).where(eq(schema.proposals.id, 'w-stmt'));
+    await setPrepareAheadFor(db, 'sarah', 'nda', true);
+    expect((await sug()).status).toBe('open');
+    await setPrepareAheadFor(db, 'mike', 'stmt', true);
+    expect((await sug()).status).toBe('open');
+    await setPrepareAheadFor(db, 'sarah', 'stmt', true);
+    expect(await sug()).toMatchObject({ status: 'accepted', result: 'Already on: you turned on Prepare ahead in Settings.' });
+    await setPrepareAheadFor(db, 'sarah', 'stmt', false);
+    expect((await stmt()).prepareAhead).toBe(false);
+    expect((await sug()).status).toBe('accepted');
   });
 });

@@ -1,5 +1,5 @@
 // Accepting or rejecting a suggestion from Things to improve (Home) or a workflow's suggestions.
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { applyChain, undoVersion } from '@/lib/skills/update';
@@ -42,12 +42,25 @@ export async function acceptProposal(db: Db, personaId: string, id: string) {
     await addTreasuryStep(db);
     result = 'Added the Treasury step after your review.';
   } else if (p.apply === 'w-stmt') {
-    await db.update(t.workflows).set({ autoRun: true }).where(eq(t.workflows.id, 'stmt'));
-    result = 'Position breaks now starts the match as soon as a position file arrives.';
+    // The same switch as Prepare ahead in the workflow's Settings, so both say On.
+    await db.update(t.workflows).set({ prepareAhead: true }).where(eq(t.workflows.id, 'stmt'));
+    result = 'Prepare ahead is on: Tend starts the match as soon as a position file arrives, up to your review.';
   }
   await db.update(t.proposals).set({ status: 'accepted', result }).where(eq(t.proposals.id, id));
   await db.insert(t.events).values({ type: 'proposal_accepted', data: { id, personaId, apply: p.apply } });
   return { result, chatId };
+}
+
+/** Suggestions whose Accept turns on Prepare ahead for their workflow. */
+const PREPARE_AHEAD = ['w-stmt'];
+
+/** Prepare ahead from a workflow's Settings. Turning it on settles a suggestion to do the same,
+ *  so Home and the Improve tab don't keep offering what's already on. */
+export async function setPrepareAheadFor(db: Db, personaId: string, workflowId: string, on: boolean) {
+  await db.update(t.workflows).set({ prepareAhead: on }).where(eq(t.workflows.id, workflowId));
+  if (!on) return;
+  await db.update(t.proposals).set({ status: 'accepted', result: 'Already on: you turned on Prepare ahead in Settings.' })
+    .where(and(eq(t.proposals.workflowId, workflowId), eq(t.proposals.personaId, personaId), eq(t.proposals.status, 'open'), inArray(t.proposals.apply, PREPARE_AHEAD)));
 }
 
 export async function rejectProposal(db: Db, personaId: string, id: string) {
