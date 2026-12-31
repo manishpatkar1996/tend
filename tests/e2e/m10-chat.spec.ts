@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // Chat as Mike (page tests keep off Sarah's story): the answer streams in, then carries Copy and follow-up questions.
 async function asMike(page: Page) {

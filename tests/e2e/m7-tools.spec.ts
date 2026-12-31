@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 /** Mike isn't in the switcher; tests still view as him (his data keeps Sarah's story untouched). */
 async function viewAsMike(page: Page) {

@@ -12,6 +12,8 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Audit tricks from those runs: a temporary vitest printing run states after each service call maps a run in seconds; leaving tasks half done finds what finishing hides; measuring every open menu's bounding box against 390 px; a `MutationObserver` fixture across the whole e2e suite proves CSS classes dead.
 - From run 18, Manish asked for back-to-back rounds from `docs/ROADMAP.md`.
 - Rounds 1 to 8 (runs 18 to 25, 30 Dec, PRs #63 to #70): Lantern and the Today sheet keep keyboard focus (Escape, Close, Tab wraps in the sheet); the review's status and flag menus and every tab row work by arrow keys; chat suggestions fit the run's counts and `recentRuns` lists newest first; Lantern by hand offers the run's next step and follows Accept; the chat header and Home's map fit a phone; Adoption's heat grids fit 390 px; a Reset or Next day elsewhere sends an open chat or Home to a true message instead of an error; onboarding reads each workflow's own times and says when five pieces of work is the limit.
+- Rounds 9 and 11 to 14 (runs 26 to 30, 30 Dec, PRs #71 to #75): keyboard review (J, K, E, F, A, with focus moving to the next step after Accept); a routing table for chat questions in mock mode (`tests/unit/routing.test.ts`, which caught three misroutes); every chat button keeps a keyboard user's place (`useFocusKeeper`); Adoption's heat grid and funnel labels pass contrast in light theme; review menus scroll into view; new-chat rows and the procedure box fit a phone. Round 10 ("Since yesterday" on Home) went to Needs Manish.
+- Tricks from those rounds: wait for the render a server action brings (an effect on the new state), not the action's promise, before moving focus; rebuild before rerunning e2e after a source change; check a new test fails without its fix.
 
 ## Recurring issues
 
@@ -53,6 +55,8 @@ The autopilot's memory (see `docs/AUTOPILOT.md`). Each hourly run reads the summ
 - Many users share one demo database: Reset or Next day in one tab (or by someone else) changes what every open page means. Chat actions go through `ctxFor(chatId)` (a gone chat sends the page to "That page isn't here"); Home's task buttons check `taskToday` and refresh. New actions on a chat or a day's item need the same.
 - `position: fixed` only means the viewport when no ancestor has a transform. `.wrap`'s entry animation used `both`, which kept a transform after it ended, so the workflow page's Lantern scrolled away with the page and Today's sheet and its scrim covered only `.wrap` (run 42; now `backwards`). Any animation on an ancestor of a fixed panel must not keep `transform` (or `filter`) after it ends; in an audit, scroll the page with a fixed panel open and check its box doesn't move.
 - `.btn` is `white-space: nowrap`, so a long label ran off its button on a phone (the chat's fork button, 402 px of text in a 356 px button). From 600 px down, buttons wrap their label and stay inside their container (run 42). Measure `scrollWidth > clientWidth` on every button in a phone audit; a check that skips anything inside a sideways-scrolling ancestor misses it, because the clipped button makes its own ancestor scroll.
+- e2e: every spec imports `test` from `tests/e2e/fixtures.ts`, which fails a test on an uncaught browser error or a 5xx response (run 44). A test that expects one calls `allowPageError(/.../)`. Leaving a not-found page reports React #419 twice (Next finishes a streamed `notFound()` boundary on the client and reports it as recoverable); that's framework behaviour, allowed only in the not-found test. A new spec that imports from `@playwright/test` skips the check.
+- Stale servers: `pkill -f "next start"` stops the npx wrapper and leaves `next-server` on port 3100, and Playwright then reuses it (old build). Run `pgrep -af next-server` and kill by pid before every e2e run you mean to trust (it bit run 34 and again run 44).
 
 ## Ideas
 
@@ -72,52 +76,6 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Alex: after Sarah forks the corporate action skill (Wednesday), Thursday's seeded task still says "Corporate action breaks: 6 asks, no skill" with Fork a skill. Swap it for "feature it" once the skill exists (as "Where people get stuck" now does), if Manish agrees the seed text can follow the story.
 
 ## Entries
-
-### Run 26, 30 Dec 2026, 20:04 IST (round 9)
-- Focus: J (a feature from the roadmap): keyboard review, as Mike on Northbridge.
-- Built (PR in this branch):
-  - Feature: with focus in the review, J and K move between lines (focus on each line's status), E opens the line's status menu, F its flag menu, A accepts. J with nothing focused starts on the latest review's first line. A hint under the review says so (hidden on phones, like Today's). Helps Sarah: twelve lines before 10:00 without reaching for the mouse; how we'd know: keyboard Accepts in the event log, if Manish wants them counted.
-  - Bug: pressing Enter on Accept replaced the button with a pill and dropped keyboard focus to the page. Accept (by key or button) now moves focus to the next step, the wrap-up's "Draft a custodian query", once the accepted review is on screen.
-  - Tests: a keyboard review test in `m9-a11y` as Mike (J from the page, J and K, E and F with Escape back, A, focus on the next step, the hint gone).
-- Learned: focusing something the server is about to render must wait for the render, not the action's promise: a `requestAnimationFrame` after `await action()` passed alone and failed under the full suite's load. An effect on the state that render brings (`p.accepted`) is reliable; repeat the tests with `--repeat-each=2` to shake such races out.
-- Next: round 10 of `docs/ROADMAP.md` ("Since yesterday" on Home).
-
-### Run 27, 30 Dec 2026, 20:07 IST (round 11)
-- Focus: I (code health) from the roadmap: a routing check for chat questions in mock mode. Round 10 ("Since yesterday" on Home) went to Needs Manish instead: it adds new lines to the demo's Home on Tuesday to Thursday and repeats what Today and Things to improve already show.
-- Fixed (PR in this branch):
-  - Tests: `tests/unit/routing.test.ts`, one table of questions and where each goes (a Lantern how-to topic, or the model), plus the tool the mock model calls (recent runs, memory, none) and a how-to getting no model reply on top. A change to the topic patterns that moves a question now shows up as a one-line diff.
-  - Bug, production too (Lantern answers how-to questions without the model): the table caught three misroutes. "How do I teach it the dividend rule?" got the input-rules answer (any "rule" matched); "How do I share a skill with a colleague?" got "how to make Tend better" (any "skill" matched first); "Where can I see what Tend knows about me?" fell to the model ("knows" didn't match "know about me"). The rules topic now skips questions about teaching a skill, the improve topic skips questions about sharing, and the memory topic matches "knows". Hurts Sarah (Lantern answers a different question than she asked) and adoption.
-- Learned: write the routing table before trusting topic regexes; the first draft of the table found three bugs that months of single-question tests hadn't. Folded runs 9 to 17 into the Summary (the log was near 270 lines).
-- Next: the roadmap's rounds are done or with Manish. Pick from Ideas, or restart the rotation at A with the new keyboard and phone changes in mind.
-
-### Run 28, 30 Dec 2026, 20:30 IST (round 12)
-- Focus: H (keyboard), as Mike in a Halden chat, pressing every chat button from the keyboard and logging where focus lands. Added batch 2 to `docs/ROADMAP.md`.
-- Main's CI went red after #71: the keyboard review test pressed A before focus came back to the flag (the menu gives focus back in the next frame), so A landed on the page. It passed locally and in #71's own CI, then failed twice on main and on #72. #72 now waits for the flag to have focus; merging it fixes main.
-- Fixed (PR in this branch):
-  - Bug: every chat button pressed from the keyboard dropped focus to the page, because it disables itself while it works or gives way to its result: Match the statement, Keep this right (becomes Pinned), Lantern's steps (done), Did this help?, wrap-up choices, the feedback bar, Draft a custodian query. A keyboard user started again from the top after every action. The chat now keeps their place after each update (`useFocusKeeper` in `chat-client.tsx`): the same control if it's usable again, else the next control in its card (or the one before: Pinned gives focus to Accept), else what follows, else the message box. Only for keyboard use; a mouse user's next click decides. Hurts Sarah (keyboard) and adoption.
-  - Tests: an e2e in `m9-a11y` (Match to the first line, a Lantern step to the next, Pinned to Accept, a wrap-up choice to the next choice, and no focus move after a mouse click), run three times.
-- Learned: rebuild before rerunning e2e after any source change; a stale build made a fixed bug look unfixed for two rounds of debugging (the `.next` chunk didn't contain the new check). A focus move that waits a frame (`requestAnimationFrame`) races the next key press in a test; assert focus before pressing the next key.
-- Next: round 13 of `docs/ROADMAP.md` (light theme).
-
-### Run 29, 30 Dec 2026, 20:42 IST (round 13)
-- Focus: G and H (light theme), switching with the sidebar's Light theme link: the review with a status menu opened by keyboard, Lantern with focus, Access's tab row and Adoption on a phone, every Adoption tab, axe at each stop.
-- Fixed (PR in this branch):
-  - Bug (serious axe, light theme): Adoption's heat grid wrote the latest week's value ("58%") in white on the middle purple, which is the same in both themes: 4.2:1, under AA. Light theme now writes that shade's value in ink. The funnel's drop labels ("-2", "-4") used a fixed red on a pale pink, also under AA in light; they use the theme's red. Hurts Alex (the numbers he reads) and anyone on the light theme.
-  - Test gap: the Adoption accessibility test scanned before the cells finished fading in, so axe skipped their contrast; it now waits for the animation and covers every tab in light too.
-  - Friction: a line's status or flag menu opened near the bottom of the chat ran under the message box (opened by keyboard, its focused choice was out of sight). The menu now scrolls fully into view when it opens.
-  - Tests: Adoption a11y in light on all tabs; an e2e that opens the status menu on a line at the bottom edge and checks it's in view (it fails without the fix: the menu's bottom was 180 px below the visible area).
-- Not a problem: the menus, Lantern's focus ring, the tab fade and the keyboard hint read well in light.
-- Learned: setting `data-theme` with `evaluate` and clicking the sidebar's Light theme link give the same colours; the difference here was timing, not theme. Check a new test fails without its fix (build the old code, run it): this one did.
-- Next: round 14 of `docs/ROADMAP.md` (new-chat cards on a phone).
-
-### Run 30, 30 Dec 2026, 20:52 IST (round 14)
-- Focus: G (phone), as Sarah at 390 px with touch: the new-chat page, Create a workflow, New skill (and both forms on desktop after the change).
-- Fixed (PR in this branch):
-  - Polish: the new-chat page's "Pick up today's work" rows showed their action in two places: on the right when it fitted, under the tags when it didn't ("Match positions"). On a phone every row now puts it under the title and tags.
-  - Polish: Create a workflow's "Paste the procedure here" box was 220 px wide in a 358 px card (a textarea's own width). Text boxes with the `search` style now take their card's width; the step editor and New skill's boxes already did and look the same.
-  - Tests: a phone test in `m6-mobile` (each row's action under its title; the procedure box over 80% of its card).
-- Learned: a `textarea` sizes itself by its `cols` (about 20 characters) unless given a width; `min-width` alone left it narrow.
-- Next: round 15 of `docs/ROADMAP.md` (Thursday's lesson with no button).
 
 ### Run 31, 30 Dec 2026, 20:05 IST (scheduled hourly run)
 - Another session was running the roadmap rounds at the same time (runs 26 to 30, PRs #71 to #75, minutes apart). This run waited for each of its PRs to merge before opening its own, so only one autopilot PR was open at a time, and took a focus that touched none of its files.
@@ -269,3 +227,14 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Not a problem: axe reported nothing at any impact (best-practice included) on any page audited, in either persona; no button, tab or menu label broke the writing rules.
 - Learned: an audit spec that waits for `h1` after signing in scans the login page (its `h1` matches first) and reports the same `region` findings on every "page"; wait for Home's heading, as the a11y tests do. When findings repeat identically across pages, suspect the script before the app.
 - Next: I (code health). Then A again with the last week's changes (Thursday after a full story, and a day where nothing was done).
+
+### Run 44, 31 Dec 2026, 07:05 IST (scheduled hourly run)
+- Start: main green (CI and Vercel on #87's merge), no open PRs. Folded runs 26 to 30 into the Summary.
+- Focus: I (code health): typecheck, lint and unit output for warnings; unit and e2e timings; exports and files nothing uses; the production build's output; and a full e2e run with a temporary fixture logging every browser error, console warning and 5xx response, plus the server's own log.
+- Fixed (PR in this branch):
+  - Test gap: e2e checked what's on screen but never noticed an uncaught browser error or a server 500 on the way, so a broken client handler or a failing server action behind a page that still rendered passed. A shared fixture (`tests/e2e/fixtures.ts`) now fails the test on either; all nine specs use it, and CLAUDE.md says so. Checked it fails on a real error (the not-found test, before allowing #419). Helps Sarah (nothing silently wrong reaches the demo) and adoption (an error mid-flow is what makes people stop trying).
+  - Dead files: five create-next-app SVGs in `public/` (`file`, `globe`, `next`, `vercel`, `window`) that nothing referenced, removed.
+  - Warning: vitest printed "Your Vite config uses `__dirname`" on every run; `vitest.config.mts` uses `import.meta.dirname`.
+- Not a problem: the full suite logged no browser errors except React #419 twice after leaving a not-found page (Next reports a streamed `notFound()` boundary as a recoverable error; the page itself is right, status 200 with `noindex`, which is how streaming works) and the expected 404 for `/no-such-page`; the server log had nothing. Lint and typecheck had no warnings. Every export nothing else imports is used inside its own file (no dead functions). Unit tests take 48 s, mostly PGlite setup per file; the slowest test is 238 ms. e2e takes 5.5 min; the longest are the story's Wednesday (33 s) and Adoption's axe test (26 s, which waits for chart animations on purpose).
+- Learned: a fixture that wraps `page` covers the whole suite with a one-line import change, and is the fastest way to audit for console errors (run it once logging, then turn it into a check). ESLint's hooks rule flags Playwright's `use` callback inside `extend`; name it `provide`. Kill stale `next-server` processes by pid before trusting an e2e result: this run's first green run was against a server left over from the audit.
+- Next: A (Home and Today) with the last week's changes: Thursday after a full story, and a Thursday where nothing was done Monday to Wednesday.

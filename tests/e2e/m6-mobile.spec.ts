@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, allowPageError, type Page } from './fixtures';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -57,6 +57,8 @@ test('Phone: a link to a workflow tab opens with that tab in view, below the ste
 });
 
 test('A workflow, skill or chat that doesn\u2019t exist shows a page with a way back', async ({ page }) => {
+  // Leaving a not-found page: Next reports React #419 for the boundary it finished on the client.
+  allowPageError(/#419/);
   await signIn(page);
   for (const url of ['/workflows/nope', '/skills/nope', '/chat/999999']) {
     await page.goto(url);
