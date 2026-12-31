@@ -421,3 +421,61 @@ test('setup: every step is clean for axe, and Enter carries focus to the next st
   await expect(heading('Here’s the work you do')).toBeFocused();
   expect(found, found.join('\n')).toEqual([]);
 });
+
+// The source document opens on request, like Lantern: focus goes to the cited line, the text scrolls from the keyboard,
+// and Escape or Close gives focus back to the quote or line link that opened it. As Mike, to keep off Sarah's story.
+test('the source document takes focus on its cited line and gives it back when it closes', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toHaveText('9 matched, 2 explained, 1 open');
+  const quote = page.locator('.review [data-check="fx"] .quote');
+  await quote.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('complementary', { name: 'Document' });
+  await expect(panel.locator('.clause.hl')).toBeFocused();
+  await expect(panel.locator('.clause.hl')).toHaveAttribute('aria-current', 'true');
+  // The statement's text can be reached and scrolled by keyboard.
+  await page.waitForTimeout(500);
+  const axe = await new AxeBuilder({ page }).include('.docpanel').withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  await page.keyboard.press('Shift+Tab');
+  await expect(panel.getByRole('region')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(quote).toBeFocused();
+  // A line link in a reply: Close document puts focus back on the link.
+  await page.locator('#composer-input').filter({ visible: true }).fill('Why is anything marked open?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('Wires (line 8)', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
+  const link = reply.getByRole('button', { name: 'line 8' });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.locator('#cl-8')).toBeFocused();
+  await panel.getByRole('button', { name: 'Close document' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
+
+// The sign-in page has a main landmark, and a wrong password is announced.
+test('the sign-in page is one main landmark and announces a wrong password', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('main')).toContainText('Enter the password you were given.');
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  await page.getByLabel('Password').fill('not-it');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('That password isn\u2019t right.');
+});
