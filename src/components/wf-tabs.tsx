@@ -46,8 +46,14 @@ export function WfTabs({ tabs }: { tabs: { key: string; label: string; node: Rea
   );
 }
 
-/** Input rules: plain-English checks before the skill runs, each switchable, plus Add a rule. */
-export function InputRules({ workflowId, rules, suggested }: { workflowId: string; rules: { text: string; on: boolean; source: string }[]; suggested: string | null }) {
+/** A setting someone who doesn't own the workflow can read but not change (the server ignores them: `ownWorkflow`). */
+function ReadOnlyState({ on }: { on: boolean }) {
+  return <span className={'pill' + (on ? ' on' : '')}>{on ? 'On' : 'Off'}</span>;
+}
+
+/** Input rules: plain-English checks before the skill runs, each switchable, plus Add a rule.
+ *  `readOnlyFor` names the owner when the viewer isn't them: the rules show, the controls don't (the page says who can). */
+export function InputRules({ workflowId, rules, suggested, readOnlyFor = null }: { workflowId: string; rules: { text: string; on: boolean; source: string }[]; suggested: string | null; readOnlyFor?: string | null }) {
   const [text, setText] = useState('');
   const [pending, start] = useTransition();
   return (
@@ -58,25 +64,29 @@ export function InputRules({ workflowId, rules, suggested }: { workflowId: strin
       {rules.map((r, i) => (
         <div className="lrow" key={i} data-rule={i}>
           <span className="t">{r.text}<br /><small>{r.source}</small></span>
-          <button className={'switch' + (r.on ? ' on' : '')} role="switch" aria-checked={r.on} aria-label={r.text} disabled={pending} onClick={() => start(() => setInputRule(workflowId, i, !r.on))}><i></i> {r.on ? 'On' : 'Off'}</button>
+          {readOnlyFor ? <ReadOnlyState on={r.on} /> : <button className={'switch' + (r.on ? ' on' : '')} role="switch" aria-checked={r.on} aria-label={r.text} disabled={pending} onClick={() => start(() => setInputRule(workflowId, i, !r.on))}><i></i> {r.on ? 'On' : 'Off'}</button>}
         </div>
       ))}
-      {suggested && <div className="callout" style={{ marginTop: 10 }}><b>Suggested from your runs</b><span>{suggested}</span><div style={{ marginTop: 8 }}><button className="btn sm" disabled={pending} onClick={() => start(() => addInputRule(workflowId, suggested))}>Add this rule</button></div></div>}
-      <div className="asrow" style={{ marginTop: 10 }}>
-        <input className="search" placeholder="Add a rule, e.g. Every account has a statement before 07:30" aria-label="Add a rule" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="btn" disabled={pending || !text.trim()} onClick={() => start(async () => { await addInputRule(workflowId, text); setText(''); })}>Add</button>
-      </div>
+      {!readOnlyFor && (
+        <>
+          {suggested && <div className="callout" style={{ marginTop: 10 }}><b>Suggested from your runs</b><span>{suggested}</span><div style={{ marginTop: 8 }}><button className="btn sm" disabled={pending} onClick={() => start(() => addInputRule(workflowId, suggested))}>Add this rule</button></div></div>}
+          <div className="asrow" style={{ marginTop: 10 }}>
+            <input className="search" placeholder="Add a rule, e.g. Every account has a statement before 07:30" aria-label="Add a rule" value={text} onChange={(e) => setText(e.target.value)} />
+            <button className="btn" disabled={pending || !text.trim()} onClick={() => start(async () => { await addInputRule(workflowId, text); setText(''); })}>Add</button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
 
-export function PrepareAhead({ workflowId, on }: { workflowId: string; on: boolean }) {
+export function PrepareAhead({ workflowId, on, readOnlyFor = null }: { workflowId: string; on: boolean; readOnlyFor?: string | null }) {
   const [pending, start] = useTransition();
   return (
     <section className="panel" aria-label="Prepare ahead">
       <div className="lrow" style={{ border: 0, padding: 0 }}>
         <span className="t"><b>Prepare ahead</b><br /><small>Tend runs this workflow as soon as the work appears, up to your review. It never sends, approves or pays.</small></span>
-        <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Prepare ahead" disabled={pending} onClick={() => start(() => setPrepareAhead(workflowId, !on))}><i></i> {on ? 'On' : 'Off'}</button>
+        {readOnlyFor ? <ReadOnlyState on={on} /> : <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Prepare ahead" disabled={pending} onClick={() => start(() => setPrepareAhead(workflowId, !on))}><i></i> {on ? 'On' : 'Off'}</button>}
       </div>
     </section>
   );

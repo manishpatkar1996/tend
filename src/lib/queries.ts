@@ -161,7 +161,10 @@ export async function workflowDetail(db: Db, id: string, personaId: string, day:
   const prefs = await db.select().from(t.workflowPrefs).where(and(eq(t.workflowPrefs.workflowId, id), eq(t.workflowPrefs.personaId, personaId))).orderBy(asc(t.workflowPrefs.id));
   const facts = (await db.select().from(t.twinFacts).where(and(eq(t.twinFacts.personaId, personaId), eq(t.twinFacts.section, 'skill'))).orderBy(asc(t.twinFacts.id))).filter((f) => f.skillId && skillIds.includes(f.skillId));
   const props = (await db.select().from(t.proposals).where(and(eq(t.proposals.workflowId, id), eq(t.proposals.personaId, personaId), lte(t.proposals.day, day)))).filter((p) => ['add_step', 'input_change', 'workflow_change', 'skill_change'].includes(p.kind));
-  return { w, steps, skills: Object.fromEntries(skillRows.map((s) => [s.id, s])), runs, prefs, facts, props };
+  // Only the owner changes a workflow's steps and settings (`ownWorkflow` in actions.ts); a colleague who runs it reads them.
+  const [owner] = w.ownerId ? await db.select({ first: t.personas.first }).from(t.personas).where(eq(t.personas.id, w.ownerId)) : [];
+  const own = !w.ownerId || w.ownerId === personaId;
+  return { w, steps, skills: Object.fromEntries(skillRows.map((s) => [s.id, s])), runs, prefs, facts, props, own, ownerFirst: owner?.first ?? null };
 }
 
 /** Every document column except the uploaded file itself, for lists that don't need the bytes. */

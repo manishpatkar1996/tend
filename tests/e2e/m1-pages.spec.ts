@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './fixtures';
+import AxeBuilder from '@axe-core/playwright';
 
 /** Mike isn't in the switcher; tests still view as him (his data keeps Sarah's story untouched). */
 async function viewAsMike(page: Page) {
@@ -234,6 +235,38 @@ test.describe('Workflow page', () => {
       await expect.poll(async () => (await lan.boundingBox())!.y).toBe(top);
       await expect(lan.getByRole('link', { name: 'Ask Tend about this workflow' })).toBeInViewport({ ratio: 1 });
     }
+  });
+
+  test('a colleague who runs Sarah’s workflow reads its steps and settings but can’t change them', async ({ page }) => {
+    await login(page);
+    await viewAsMike(page);
+    // Mike runs Daily cash breaks for Fund C. Its switches used to show and do nothing for him, and Edit steps rewrote Sarah's flow.
+    await page.goto('/workflows/daily-cash-breaks?tab=settings');
+    await expect(page.getByRole('heading', { name: 'Daily cash breaks', level: 1 })).toBeVisible();
+    const flow = page.getByRole('region', { name: 'How it works' });
+    await expect(flow.getByText('Sarah’s workflow')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit steps' })).toHaveCount(0);
+    await expect(page.getByRole('note').filter({ hasText: 'Only Sarah, who owns it, can change its steps and settings.' })).toBeVisible();
+    await expect(page.getByRole('switch').filter({ visible: true })).toHaveCount(0);
+    const rules = page.getByRole('region', { name: 'Input rules' });
+    await expect(rules.locator('[data-rule="1"]')).toContainText('Every Fund A cash account is on a statement');
+    await expect(rules.locator('[data-rule="1"] .pill')).toHaveText('On');
+    await expect(rules.getByLabel('Add a rule')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Prepare ahead' }).locator('.pill')).toHaveText('Off');
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+      const r = await new AxeBuilder({ page }).include('.wfdside').withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(r.violations.map((v) => `${theme} ${v.id}`)).toEqual([]);
+    }
+    // The address that opens the step editor shows the steps instead.
+    await page.goto('/workflows/daily-cash-breaks?edit=1');
+    await expect(flow.locator('[data-step]')).toHaveCount(5);
+    await expect(page.getByRole('button', { name: 'Save steps' })).toHaveCount(0);
+    // Sarah still sees her controls.
+    await page.context().addCookies([{ name: 'tend_persona', value: 'sarah', url: new URL(page.url()).origin }]);
+    await page.goto('/workflows/daily-cash-breaks?tab=settings');
+    await expect(page.getByRole('switch', { name: 'Prepare ahead' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit steps' })).toBeVisible();
   });
 
   test('adds and deletes a preference', async ({ page }) => {

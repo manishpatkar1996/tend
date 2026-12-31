@@ -26,10 +26,12 @@ const vs = (n: number) => `v1.${n}`;
 async function View({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; tab?: string }> }) {
   const id = wfId((await params).id);
   const sp = await searchParams;
-  const editing = sp.edit === '1';
   const s = await getSession();
   const d = await workflowDetail(s.db, id, s.personaId, s.day);
   if (!d) notFound();
+  // A colleague who runs this workflow (Mike runs Daily cash breaks for Fund C) reads its steps and settings; only the owner changes them.
+  const readOnlyFor = d.own ? null : (d.ownerFirst ?? 'its owner');
+  const editing = sp.edit === '1' && d.own;
   const week = await weekFor(s.db, s.personaId);
   const { w, steps, skills, props } = d;
   const firstSkill = steps.find((x) => x.kind === 'skill')?.skillId ?? null;
@@ -66,7 +68,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   // The autonomy path: review everything at the end, then only exceptions, then on its own.
   const stop = w.id === 'nda' && s.autoRun ? 2 : 0;
   const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
-  const suggestedRule = w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
+  const suggestedRule = d.own && w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
 
   // Lantern for this workflow: what's stuck (from runs and suggestions, no model), what to do, and where to learn more.
   // What needs her now comes first: an open problem, then runs waiting for her. A run that needed a fix and was learned from needs nothing.
@@ -148,7 +150,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
       <div className="wfdgrid">
         <div className="wfdmain">
           <section className="panel flowpanel" aria-label="How it works">
-            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2>{!editing && <Link className="btn ghost sm" href={wfPath(w.id, '?edit=1')}>Edit steps</Link>}</div>
+            <div className="qh" style={{ margin: 0 }}><h2>How it works</h2>{readOnlyFor ? <span className="desc">{readOnlyFor}’s workflow</span> : !editing && <Link className="btn ghost sm" href={wfPath(w.id, '?edit=1')}>Edit steps</Link>}</div>
             <p className="sub">What happens on every run, in order.</p>
             <div className="flegend"><span><span className="fnode xs tend"><Icon name="spark" /></span>Tend, automatically</span><span><span className="fnode xs skill"><Icon name="leaf" /></span>A skill</span><span><span className="fnode xs you"><Icon name="users" /></span>You</span><span><span className="gatechip">Waits</span>Pauses for you</span></div>
             {editing ? <FlowEditor workflowId={w.id} skills={Object.values(skills).map((k) => ({ id: k.id, name: k.name }))} initial={steps.map((x) => ({ name: x.name, kind: x.kind, skillId: x.skillId, description: x.description ?? '', whenText: x.whenText ?? '', produces: x.produces ?? '', gate: x.gate }))} /> : (
@@ -226,8 +228,9 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
             ) },
             { key: 'settings', label: 'Settings', node: (
               <>
-                <PrepareAhead workflowId={w.id} on={w.prepareAhead} />
-                <InputRules workflowId={w.id} rules={w.inputRules} suggested={suggestedRule} />
+                {readOnlyFor && <div className="callout" role="note"><b>{readOnlyFor}’s workflow</b><span>Only {readOnlyFor}, who owns it, can change its steps and settings. You can still run it, and add your own preferences under Improve.</span></div>}
+                <PrepareAhead workflowId={w.id} on={w.prepareAhead} readOnlyFor={readOnlyFor} />
+                <InputRules workflowId={w.id} rules={w.inputRules} suggested={suggestedRule} readOnlyFor={readOnlyFor} />
                 {rules.length > 0 && (
                   <section className="panel" aria-label="Rules"><h2>Limits</h2><p className="sub">Every run follows these</p>
                     {rules.map((r) => <div className="rulerow" key={r}><Icon name="shield" /> <span>{r}</span></div>)}
