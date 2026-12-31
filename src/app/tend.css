@@ -328,6 +328,8 @@ td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .trustask{border-color:var(--moss);background:var(--moss-soft)}
 @media(max-width:1000px){.homelay{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.qrow{grid-template-columns:34px minmax(0,1fr)}.qrow>.btn,.qrow>.taskbtn{grid-column:2;justify-self:start}.qrow>.taskbtn{align-items:flex-start!important}.qrow>.taskbtn .desc{text-align:left!important}}
+/* On a phone a long label wraps inside its button instead of running off it (the chat's fork button); buttons in a row keep their own width. */
+@media(max-width:600px){.btn{white-space:normal;max-width:100%;flex-shrink:0;text-align:left}}
 /* onboarding */
 /* workflow map */
 .wl{display:grid;gap:2px}.wl small{color:var(--muted);font-size:12.5px}
@@ -811,7 +813,7 @@ h2{letter-spacing:-.02em}
 .chathead .stages+.lanbtn{margin-left:10px}
 @media (prefers-reduced-motion:reduce){.landot{animation:none}}
 .wflantern{position:fixed;right:20px;top:76px;width:360px;max-height:calc(100dvh - 96px);overflow:auto;z-index:30;box-shadow:0 12px 40px rgba(0,0,0,.25);animation:sheetin .25s both}
-@media (max-width:700px){.wflantern{left:12px;right:12px;width:auto;top:64px}}
+
 .sugcards{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
 .sugrow{display:grid;grid-template-columns:36px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border:1px solid color-mix(in srgb,var(--moss) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--moss) 5%,var(--card))}
 .sugic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--moss) 16%,transparent);color:var(--moss)}
@@ -822,7 +824,8 @@ h2{letter-spacing:-.02em}
 @media (max-width:640px){.sugrow{grid-template-columns:32px 1fr}.sugact{grid-column:2}}
 .msgs .lantern{scroll-margin-top:12px}
 @media (min-width:1280px){.msgs:has(.lantern){margin-right:max(380px,calc((100% - 780px)/2))}}
-.wflantern{top:150px}
+.wflantern{top:150px;max-height:calc(100dvh - 170px)}
+@media (max-width:700px){.wflantern{left:12px;right:12px;width:auto;top:64px;max-height:calc(100dvh - 76px)}}
 .readyhint{margin:12px 2px 0;font-size:13.5px;color:var(--muted)}
 .readyhint b{color:var(--ink)}
 .ecrow.hl{border-left:3px solid var(--moss);background:color-mix(in srgb,var(--moss) 6%,var(--card))}
@@ -1059,7 +1062,8 @@ h2{letter-spacing:-.02em}
 @media (prefers-reduced-motion:reduce){.obstage,.obsrc,.obcard,.obshare i{animation:none}.obgdot,.obgl{opacity:1;animation:none}.obseg.on .obbar i{animation:none}}
 /* ---------- Motion across the app ---------- */
 /* Pages settle in; controls answer the press; tabs slide their line; toasts rise. All off with reduced motion. */
-.wrap{animation:pagein .35s cubic-bezier(.2,.7,.2,1) both}
+/* backwards, not both: a transform kept after the animation would make .wrap the box that position:fixed children (the workflow page's Lantern, Today's sheet) are placed in, so they scrolled away with the page. */
+.wrap{animation:pagein .35s cubic-bezier(.2,.7,.2,1) backwards}
 @keyframes pagein{from{transform:translateY(6px)}to{transform:none}}
 .btn,.chip,.suggbtn,.qrowact .btn{transition:transform .12s ease,background-color .15s,border-color .15s,color .15s}
 .btn:active:not(:disabled),.chip:active:not(:disabled){transform:scale(.97)}

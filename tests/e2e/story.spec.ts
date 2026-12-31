@@ -369,6 +369,11 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(noticeLan.getByRole('button', { name: 'Fork a corporate action skill' })).toBeVisible();
   await licLan.click();
   await expect(noticeLan).toHaveCount(0);
+  // On a phone the fork's long label wraps inside its button instead of running off the edge.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fork = btn(page, 'Fork Match and explain cash breaks into a corporate action skill');
+  await expect.poll(() => fork.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await btn(page, 'Fork Match and explain cash breaks into a corporate action skill').click();
   await expect(page.getByText('Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.')).toBeVisible();
   // Forked but not matched yet: Home keeps the split on Today with Continue back to this chat.
