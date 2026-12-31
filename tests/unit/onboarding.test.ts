@@ -7,7 +7,7 @@ import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { statementToTry, tasksFor } from '@/lib/queries';
-import { newWork, saveSetup } from '@/lib/setup';
+import { newWork, saveSetup, spottedWork } from '@/lib/setup';
 import D from '@/db/seed-data.json';
 
 let db: Db;
@@ -112,11 +112,27 @@ describe('setup: the work she adds', () => {
     await seed(fresh);
     const names = async () => (await fresh.query.workflows.findMany({ where: (w, { eq }) => eq(w.ownerId, 'sarah') })).map((w) => w.name).sort();
     const before = await names();
-    await saveSetup(fresh, 'sarah', { notMine: [], added: ['Settlement instruction changes', 'Position breaks'] });
-    expect(await names()).toEqual([...before, 'Settlement instruction changes'].sort());
+    await saveSetup(fresh, 'sarah', { notMine: [], added: ['Cash forecast for Treasury', 'Position breaks'] });
+    expect(await names()).toEqual([...before, 'Cash forecast for Treasury'].sort());
     // Back to setup after finishing it (the browser's Back button), the same work typed again.
-    await saveSetup(fresh, 'sarah', { notMine: [], added: ['settlement instruction changes'] });
-    expect((await names()).filter((n) => n === 'Settlement instruction changes')).toHaveLength(1);
+    await saveSetup(fresh, 'sarah', { notMine: [], added: ['cash forecast for treasury'] });
+    expect((await names()).filter((n) => n === 'Cash forecast for Treasury')).toHaveLength(1);
     expect((await fresh.query.twins.findFirst({ where: (t, { eq }) => eq(t.personaId, 'sarah') }))?.onboarded).toBe(true);
+  });
+
+  it('doesn\u2019t add work Tend already spotted as a second, empty workflow', async () => {
+    const pdb = drizzle(new PGlite(), { schema });
+    await migrate(pdb, { migrationsFolder: 'drizzle' });
+    const fresh = pdb as unknown as Db;
+    await seed(fresh);
+    // Monday: Settlement instruction changes is spotted; Broker commission checks isn't spotted until Wednesday.
+    expect((await spottedWork(fresh, 'sarah', 0)).map((w) => w.name)).toEqual(['Settlement instruction changes']);
+    await saveSetup(fresh, 'sarah', { notMine: [], added: ['settlement instruction changes', 'Broker commission checks'] });
+    const mine = (await fresh.query.workflows.findMany({ where: (w, { eq }) => eq(w.ownerId, 'sarah') })).map((w) => w.name);
+    expect(mine).not.toContain('settlement instruction changes');
+    expect(mine.filter((n) => n.toLowerCase() === 'settlement instruction changes')).toHaveLength(0);
+    expect(mine).toContain('Broker commission checks');
+    // The spotted suggestion is still there to set up.
+    expect((await spottedWork(fresh, 'sarah', 0)).map((w) => w.id)).toEqual(['vsetup']);
   });
 });

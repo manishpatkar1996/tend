@@ -28,7 +28,7 @@ export function WfRow({ w }: { w: WfCardData }) {
       <div className="wfr-skill">
         {skills.length ? skills.map((k) => <span className="mini" key={k}><Icon name="leaf" /> {k}</span>) : null}
         {gaps > 0 && <span className="mini gapmini">{gaps === 1 ? '1 step has no skill' : `${gaps} steps have no skill`}</span>}
-        <span className="desc wfr-steps">{w.steps.length} steps</span>
+        <span className="desc wfr-steps">{w.steps.length === 1 ? '1 step' : `${w.steps.length} steps`}</span>
       </div>
       <div className="wfr-cov" title="Done with Tend"><Ring done={w.done} total={w.total} size={18} /><span>{w.coverage}</span></div>
       <span className={'health ' + w.health.cls}>{w.health.label}</span>
