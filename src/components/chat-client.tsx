@@ -103,6 +103,30 @@ function useFocusKeeper(scroller: React.RefObject<HTMLDivElement | null>, msgs: 
 export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData; wfNames: Record<string, string> }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
+  // The source document opens on request (a quoted line in the review, a line link in a reply), so it works like Lantern:
+  // focus goes to the cited line, and Close or Escape gives focus back to whatever opened it.
+  const docOpener = useRef<HTMLElement | null>(null);
+  const docRef = useRef<HTMLElement>(null);
+  const openDoc = (id: string, line: number | null) => {
+    const from = document.activeElement as HTMLElement | null;
+    if (from && from !== document.body && !from.closest('.docpanel')) docOpener.current = from;
+    setDoc({ id, line });
+  };
+  const closeDoc = () => {
+    setDoc(null);
+    const back = docOpener.current;
+    docOpener.current = null;
+    (back?.isConnected ? back : [...document.querySelectorAll<HTMLElement>('#composer-input')].find(shown))?.focus({ preventScroll: true });
+  };
+  // Scroll to the cited line and focus it once per opening, not on every update of the chat (a reply streaming in
+  // used to pull the document back to that line while she was reading further down).
+  useEffect(() => {
+    const panel = docRef.current;
+    if (!doc || !panel) return;
+    const line = doc.line == null ? null : panel.querySelector<HTMLElement>(`#cl-${doc.line}`);
+    line?.scrollIntoView({ block: 'center' });
+    (line ?? panel.querySelector<HTMLElement>('.docbody'))?.focus({ preventScroll: true });
+  }, [doc]);
   const [toast, setToast] = useState<string | null>(null);
   const [sentRaw, setSent] = useState<{ text: string; after: number } | null>(null);
   const [atEnd, setAtEnd] = useState(true);
@@ -135,7 +159,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const lineStatus = rp ? rp.findings.map((f) => rp.edits[f.check] ?? f.status) : [];
   const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
   // A workflow picked with @ or a Run button shows by name, never its id.
-  const ctx: Ctx = { wfNames: props.wfNames, drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc: (id, line) => setDoc({ id, line }), note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
+  const ctx: Ctx = { wfNames: props.wfNames, drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc, note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;
   return (
@@ -148,16 +172,17 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
       <div className="scrollarea" ref={scroller} onScroll={onScroll}><div className="msgs">
         {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
         {sent && <div className="u pending" aria-label="Sending"><span>{sent.text}</span></div>}
-        {(live || (waitingId && !live)) && <LiveReply live={live ?? { status: 'Reading the chat', steps: [], text: '', done: false, error: null }} onStop={stop} onRetry={waitingId ? retry : undefined} onCheck={() => router.refresh()} openLine={docId ? (n) => setDoc({ id: docId, line: n }) : undefined} />}
+        {(live || (waitingId && !live)) && <LiveReply live={live ?? { status: 'Reading the chat', steps: [], text: '', done: false, error: null }} onStop={stop} onRetry={waitingId ? retry : undefined} onCheck={() => router.refresh()} openLine={docId ? (n) => openDoc(docId, n) : undefined} />}
         {!live && sent && !waitingId && <div className="a live"><div className="livesteps"><span className="livestep now"><span className="pulse" aria-hidden="true" /> <span className="shimmer">Sending</span></span></div></div>}
         <div ref={end} />
       </div></div>
       <div className="composerdock">{!atEnd && <button className="jumpend" onClick={() => { setAtEnd(true); toEnd(true); }}><Icon name="down" /> Latest</button>}<Composer data={props.composer} placeholder="Reply, correct anything above, or type @ for a workflow or skill" onSend={send} busy={answering} /></div>
       {d && (
-        <aside className="docpanel float" aria-label="Document">
-          <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={() => setDoc(null)}><Icon name="x" /></button></div>
-          <div className="docbody"><h2>{d.title}</h2>
-            {d.lines.map(([n, h, text]) => <div key={n} id={`cl-${n}`} className={'clause' + (doc?.line === n ? ' hl' : '')} ref={doc?.line === n ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}><b>{n}. {h}</b>{text}</div>)}
+        <aside className="docpanel float" aria-label="Document" ref={docRef} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDoc(); } }}>
+          <div className="dochead"><Icon name="file" /> <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.fileName}</span><button className="iconbtn" aria-label="Close document" onClick={closeDoc}><Icon name="x" /></button></div>
+          {/* Focusable so the statement scrolls from the keyboard too; the cited line takes focus when it opens. */}
+          <div className="docbody" tabIndex={0} role="region" aria-label={d.title}><h2>{d.title}</h2>
+            {d.lines.map(([n, h, text]) => <div key={n} id={`cl-${n}`} className={'clause' + (doc?.line === n ? ' hl' : '')} {...(doc?.line === n ? { tabIndex: -1, 'aria-current': true } : {})}><b>{n}. {h}</b>{text}</div>)}
           </div>
         </aside>
       )}
