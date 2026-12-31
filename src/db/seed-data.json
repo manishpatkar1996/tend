@@ -2109,6 +2109,42 @@
   {
    "persona": "sarah",
    "day": 3,
+   "id": "in-sab",
+   "g": "needs",
+   "type": "nda",
+   "title": "Halden Prime: Fund A cash statement",
+   "meta": "07:05. 12 lines to match",
+   "src": [
+    "outlook",
+    "Custodian statements"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaClean",
+   "act": "Run workflow",
+   "cond": "not_auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
+   "id": "in-kes-thu",
+   "g": "needs",
+   "type": "nda",
+   "title": "Northbridge Custody: Fund A cash statement",
+   "meta": "07:12. 12 lines to match",
+   "src": [
+    "outlook",
+    "Custodian statements"
+   ],
+   "wf": "nda",
+   "skill": "nda",
+   "canned": "ndaSable",
+   "act": "Run workflow",
+   "cond": "not_auto_run"
+  },
+  {
+   "persona": "sarah",
+   "day": 3,
    "id": "w-nw",
    "g": "waiting",
    "type": "followup",
@@ -2125,7 +2161,7 @@
   {
    "persona": "sarah",
    "day": 3,
-   "id": "rd-kes",
+   "id": "rd-kes-thu",
    "g": "ready",
    "type": "ready",
    "title": "Northbridge Custody: Fund A cash statement",

@@ -310,6 +310,13 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   const progressTiles = page.getByRole('region', { name: 'Your progress' }).filter({ visible: true });
   await expect(progressTiles).toContainText('fix you taught Tend');
   await expect(progressTiles).toContainText('Now part of the skill for everyone');
+  // With On its own off, Thursday's statements still arrive on Today to match by hand.
+  const today = page.getByRole('region', { name: 'Today' }).filter({ visible: true });
+  await expect(today.locator('[data-task="in-sab"]')).toContainText('Halden Prime: Fund A cash statement');
+  const thuStatement = today.locator('[data-task="in-kes-thu"]');
+  await expect(thuStatement).toContainText('12 lines to match');
+  await thuStatement.locator('.qrowact button').click();
+  await expect(page.getByText('The EUR/USD settlement is $95 short.', { exact: false })).toBeVisible();
   await reset(page);
 });
 

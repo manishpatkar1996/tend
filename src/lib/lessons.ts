@@ -48,7 +48,11 @@ const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   // already), then the Halden chat, then a new chat to run one.
   4: (s) => (s.day >= 1 ? {
     label: 'Open the Halden statement', ...(s.day === 1 ? { taskId: 'in-corv' } : {}),
-    also: [{ taskId: 'rd-sab', label: 'Review the Halden match' }, { taskId: 'rd-kes', label: 'Review the Northbridge match' }, { taskId: 'in-kes', label: 'Open the Northbridge statement' }],
+    // Thursday's matches Tend made on its own, Wednesday's, then the day's statements when On its own is off.
+    also: [
+      { taskId: 'rd-sab', label: 'Review the Halden match' }, { taskId: 'rd-kes-thu', label: 'Review the Northbridge match' }, { taskId: 'rd-kes', label: 'Review the Northbridge match' },
+      { taskId: 'in-kes-thu', label: 'Open the Northbridge statement' }, { taskId: 'in-sab', label: 'Open the Halden statement' }, { taskId: 'in-kes', label: 'Open the Northbridge statement' },
+    ],
     chat: { documentId: 'corvane', label: 'Open the Halden chat' },
     fallback: { label: 'Try it on a statement', href: '/chat' },
   } : null),
