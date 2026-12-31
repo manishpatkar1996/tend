@@ -63,7 +63,9 @@ describe('adoption engine', () => {
     // Thursday with Tend matching on its own: the Halden match waiting for review.
     const thu = later(3);
     expect(thu.n).toBe(4);
-    expect(lessonButton(thu.action, (id) => id === 'rd-sab' || id === 'rd-kes', none)).toEqual({ label: 'Review the Halden match', taskId: 'rd-sab' });
+    expect(lessonButton(thu.action, (id) => id === 'rd-sab' || id === 'rd-kes-thu', none)).toEqual({ label: 'Review the Halden match', taskId: 'rd-sab' });
+    // Thursday by hand (On its own off): that day's Northbridge statement, which has a break to look at.
+    expect(lessonButton(thu.action, (id) => id === 'in-sab' || id === 'in-kes-thu', none)).toEqual({ label: 'Open the Northbridge statement', taskId: 'in-kes-thu' });
     // Wednesday by hand: the Northbridge statement on Home, before Tuesday's Halden chat (its review may be accepted).
     expect(lessonButton(later(2).action, (id) => id === 'in-kes', (d) => (d === 'corvane' ? 'c2' : null))).toEqual({ label: 'Open the Northbridge statement', taskId: 'in-kes' });
     // Thursday with nothing to review and no Halden chat: a new chat to run a statement in.
