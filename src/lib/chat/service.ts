@@ -6,7 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { advanceUntilStopped, resume, startRun, type Finding, type FindingStatus, type RunState } from '@/lib/runner';
 import { runnerDeps } from '@/lib/skills/executor';
-import { CANNED, LICENSE_BODY } from '@/lib/skills/fixtures';
+import { CANNED, DRAFT_SKILLS, LICENSE_BODY } from '@/lib/skills/fixtures';
 import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
 import { memory, safely } from '@/lib/ai/memory';
 import { wfPath, skillPath } from '@/lib/slugs';
@@ -389,6 +389,7 @@ export async function acceptCanned(db: Db, personaId: string, chatId: string, ms
   if (p.ok || p.wrong) return;
   await setPayload(db, m.id, { ...p, ok: true });
   await db.insert(t.signals).values({ personaId, type: 'accept', payload: { skillId: p.skillId, chatId } });
+  await refreshAnswerLantern(db, chatId);
 }
 
 /** Not right on a single skill's answer: saved, so tonight's run reads it and Today stops waiting on the item. */
@@ -399,6 +400,7 @@ export async function rejectCanned(db: Db, personaId: string, chatId: string, ms
   if (p.ok || p.wrong) return;
   await setPayload(db, m.id, { ...p, wrong: true });
   await db.insert(t.signals).values({ personaId, type: 'not_right', payload: { skillId: p.skillId, chatId } });
+  await refreshAnswerLantern(db, chatId);
 }
 
 export async function cannedNext(db: Db, personaId: string, chatId: string, key: string) {
@@ -406,6 +408,7 @@ export async function cannedNext(db: Db, personaId: string, chatId: string, key:
   const c = CANNED[key];
   await add(db, chatId, personaId, 'user', { text: '', skillId: c?.skill ?? key });
   await canned(db, personaId, chatId, key);
+  await refreshAnswerLantern(db, chatId);
 }
 
 /** "Update the skill" on a skill-gap item: draft the rule, replay keepers, apply or hold. The result shows as an offer card. */
@@ -667,6 +670,61 @@ async function refreshNoticeLantern(db: Db, chatId: string) {
   }
 }
 
+/**
+ * Lantern beside a single skill's answer (a match Tend made on its own, a position file, Priya's question, a draft): most of
+ * Today is answered this way, with no run. Says what the answer is, whether it waits for her, and what Accept and Not right do.
+ */
+export function answerHelp(card: { key?: string; ok?: boolean; wrong?: boolean }, skillName: string) {
+  const c = card.key ? CANNED[card.key] : undefined;
+  if (!c) return null;
+  const draft = DRAFT_SKILLS.has(c.skill);
+  const lc = (x: string) => x[0].toLowerCase() + x.slice(1);
+  const happened = card.wrong
+    ? (draft ? `You marked \u201c${c.title}\u201d not right, so don\u2019t send it as it is. Tonight\u2019s run reads it with the day\u2019s other corrections.`
+      : `You marked \u201c${c.title}\u201d not right. Tend won\u2019t treat it as correct, and tonight\u2019s run reads it with the day\u2019s other corrections. Check the figures against the source before you clear anything.`)
+    : card.ok
+      ? (draft ? `You accepted \u201c${c.title}\u201d. Tend doesn\u2019t send it: send it from your email.` : `You accepted \u201c${c.title}\u201d. Nothing here is waiting for you.${c.next ? ` Next, Tend can ${lc(c.next[0])} from it.` : ''}`)
+      : draft
+        ? `\u201c${c.title}\u201d is a draft from ${skillName}. Nothing has been sent. Accept it if it reads right, then send it from your email, or press Not right if it doesn\u2019t.`
+        : `\u201c${c.title}\u201d is an answer from ${skillName}, a single skill, not a workflow run. It\u2019s waiting for your review: Accept it if it\u2019s right, or Not right if it isn\u2019t.`;
+  const waiting = !card.ok && !card.wrong;
+  return {
+    topic: 'answer',
+    happened,
+    todo: [
+      ...(waiting ? [{ label: draft ? 'Go to the draft' : 'Go to the answer', action: 'answer' as const }] : []),
+      { label: 'Ask Tend about this answer', action: 'ask' as const },
+      { label: card.wrong ? `See what ${skillName} has learned` : `See what ${skillName} is good at`, href: skillPath(c.skill) },
+    ],
+    why: waiting
+      ? 'A single skill does one step and stops for your OK. Accept saves it as a good answer; Not right is saved, and tonight\u2019s run reads it.'
+      : 'Every Accept and Not right is saved with the skill that gave the answer. Tonight\u2019s run reads them, and any change to a skill is tested on saved answers before anyone gets it.',
+    learn: skillPath(c.skill), learnLabel: `What ${skillName} is good at, and not for`,
+  };
+}
+
+/** The latest single skill's answer in a chat, in Lantern's words; null when the chat has none. */
+async function chatAnswerHelp(db: Db, chatId: string) {
+  const [card] = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'canned'))).orderBy(desc(t.chatMessages.id)).limit(1);
+  if (!card) return null;
+  const p = card.payload as { key?: string; ok?: boolean; wrong?: boolean };
+  const key = p.key ? CANNED[p.key]?.skill : undefined;
+  if (!key) return null;
+  const [s] = await db.select({ name: t.skills.name }).from(t.skills).where(eq(t.skills.id, key));
+  return answerHelp(p, s?.name ?? key);
+}
+
+/** An open Lantern about an answer follows it: after Accept, Not right, or the next step's new answer. */
+async function refreshAnswerLantern(db: Db, chatId: string) {
+  const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
+  for (const l of lans) {
+    const lp = l.payload as { topic?: string; dismissed?: boolean };
+    if (lp.topic !== 'answer' || lp.dismissed) continue;
+    const h = await chatAnswerHelp(db, chatId);
+    if (h) await setPayload(db, l.id, { ...l.payload, ...h });
+  }
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
   const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
@@ -678,9 +736,10 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
     const rp = reopen.payload as { topic?: string; runId?: number | null };
     if (rp.topic === 'notice') await refreshNoticeLantern(db, chatId);
+    const answer = rp.topic === 'answer' ? await chatAnswerHelp(db, chatId) : null;
     const [now] = rp.topic === 'run_state' && rp.runId ? await db.select().from(t.runs).where(eq(t.runs.id, rp.runId)) : [];
     const fresh = rp.topic === 'notice' ? (await msgById(db, chatId, reopen.id)).payload : reopen.payload;
-    await setPayload(db, reopen.id, { ...fresh, ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
+    await setPayload(db, reopen.id, { ...fresh, ...(answer ?? {}), ...(now ? { happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
     await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
     return;
   }
@@ -692,7 +751,8 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
   const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
   const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
-  const h = answer ?? notice ?? (run ? {
+  const single = answer || notice || run ? null : await chatAnswerHelp(db, chatId);
+  const h = answer ?? notice ?? single ?? (run ? {
     topic: 'run_state',
     happened: runStateLine(run.status, (run.state ?? {}) as RunState),
     todo: runStateTodo(run),
@@ -789,6 +849,7 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
   if (action === 'ask') {
     const st = (run?.state ?? {}) as RunState;
     const held = st.needs?.kind === 'inputs' && st.needs.rule ? ` Your input rule \u201c${st.needs.rule}\u201d is holding it.` : '';
+    if (!run && p.topic === 'answer') return void (await add(db, chatId, personaId, 'assistant', { text: 'Ask me anything about this answer in the message box below: why a figure is what it is, what to check against the source, or what to do next. I\u2019ll answer from this chat.' }));
     if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything.${held} Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
     const n = (s: string) => st.findings!.filter((f) => f.status === s).length;
     const miss = (p.missing ?? []).join(' and ');

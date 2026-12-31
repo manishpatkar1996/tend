@@ -5,7 +5,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
-import { CANNED, PAYMENTS } from '@/lib/skills/fixtures';
+import { CANNED, DRAFT_SKILLS, PAYMENTS } from '@/lib/skills/fixtures';
 import { anthropic } from '@ai-sdk/anthropic';
 import { memory, scrubForMemory } from '@/lib/ai/memory';
 import { summariseRun } from '@/lib/run-summary';
@@ -39,9 +39,6 @@ function recency(r: { day: number | null; when: string | null; at: Date }) {
   if (/last month/i.test(r.when ?? '')) return 500;
   return 0;
 }
-
-/** Skills whose answer is a draft for her to send, not a result to check. */
-const DRAFT_SKILLS = new Set(['reply', 'email']);
 
 export type RecentWork = { title: string; status: string; outcome: string | null; when: string | null; result: string | null; skill?: string };
 
