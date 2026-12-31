@@ -456,3 +456,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: setup's "Something missing?" box suggested typing "settlement instruction changes", the work Tend had already spotted; doing so added a second, empty workflow of that name beside the spotted one, on her map and in Workflows. Typing spotted work now says Tend spotted it too and where to set it up, and adds nothing (`spottedWork` in `src/lib/setup.ts`, used by the screen and `saveSetup`). The placeholder suggests something Tend hasn't found. Workflows says "1 step", not "1 steps".
 - Tested: typecheck, lint, 194 unit (one new, failing without the fix), 73 e2e (a new story test types the spotted name).
 - Open (Ideas in the audit log): showing spotted work as a tile in setup's reveal; Monday's "From setting up your workflows" shown before setup is done.
+
+## 2027-01-01: Autopilot run 65 (Lantern explains a single skill's answer)
+- Friction: Lantern opened beside a single skill's answer (a match Tend made on its own, a position file, Priya's question, a draft: most of Today) showed the general "Lantern explains what Tend is doing" panel with Go to Home. It now says what the answer is, which skill gave it and that it waits for her review (or that a draft wasn't sent), with Go to the answer, Ask and the skill's page, and follows Accept, the next step's draft and Not right (`answerHelp` in `src/lib/chat/service.ts`). Scenario 23 in `docs/LANTERN-AUDIT.md`.
+- Tested: typecheck, lint, 197 unit (`lantern-answer.test.ts`, failing before the fix), 74 e2e (a new Mike chat test).
+- Open (Ideas in the audit log): Lantern on a statement's form before Match the statement still shows the general panel.

@@ -228,3 +228,31 @@ test('after a skill answers on its own, follow-ups ask about that answer and the
   await expect(runs).toContainText('Read your recent runs', { timeout: 15000 });
   await expect(runs).toContainText('Northbridge positions, Fund A (Monday, Match position breaks): You marked this answer not right');
 });
+
+test('Lantern beside a single skill\u2019s answer says it waits for her, goes to its Accept, and follows Accept and Not right', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Run a workflow or pick a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /^Match position breaks Compare/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await expect(page.getByText('The file lists 86 positions')).toBeVisible();
+  await page.locator('.chathead .lanbtn').filter({ visible: true }).click();
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  // Not the general panel ("Lantern explains what Tend is doing"): what this answer is and what it waits for.
+  await expect(lan).toContainText('\u201cNorthbridge positions, Fund A\u201d is an answer from Match position breaks');
+  await expect(lan).not.toContainText('Lantern explains what Tend is doing');
+  await lan.getByRole('button', { name: 'Go to the answer' }).click();
+  const answer = page.locator('[data-answer]').last();
+  await expect(answer.getByRole('button', { name: 'Accept' })).toBeFocused();
+  // Left open, it follows Accept, then the next step's draft, then Not right on the draft.
+  await answer.getByRole('button', { name: 'Accept' }).click();
+  await expect(lan).toContainText('You accepted \u201cNorthbridge positions, Fund A\u201d. Nothing here is waiting for you. Next, Tend can draft a custodian query from it.');
+  await expect(lan.getByRole('button', { name: 'Go to the answer' })).toHaveCount(0);
+  await answer.getByRole('button', { name: 'Next: Draft a custodian query' }).click();
+  await expect(lan).toContainText('\u201cDraft query to Northbridge\u201d is a draft from Draft a custodian query. Nothing has been sent.');
+  await page.locator('[data-answer]').last().getByRole('button', { name: 'Not right' }).click();
+  await expect(lan).toContainText('You marked \u201cDraft query to Northbridge\u201d not right, so don\u2019t send it as it is.');
+  await lan.getByRole('button', { name: 'Ask Tend about this answer' }).click();
+  await expect(page.locator('.a').last()).toContainText('Ask me anything about this answer in the message box below');
+});

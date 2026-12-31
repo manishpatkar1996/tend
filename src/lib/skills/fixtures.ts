@@ -37,6 +37,9 @@ export function draftFixture(doc: { id: string; who: string }, short: boolean): 
 }
 
 /** Single-skill answers for chats that don't run a statement through a workflow. */
+/** Single skills whose answer is a draft to send (from her own email), not an answer to check. */
+export const DRAFT_SKILLS = new Set(['reply', 'email']);
+
 export const CANNED: Record<string, { skill: string; title: string; body: string; next: [string, string] | null }> = {
   markup: { skill: 'markup', title: 'Northbridge positions, Fund A', body: 'The file lists 86 positions. 84 match the books. Two don\u2019t:\n\u2022 Larch Mining (LRCH): Northbridge shows 24,802 shares, we hold 12,401. The 2-for-1 split isn\u2019t booked yet.\n\u2022 Corvid Bank bonds: Northbridge shows $2,000,000, we show $1,500,000. Ask for the trade that added $500,000.', next: ['Draft a custodian query', 'reply'] },
   reply: { skill: 'reply', title: 'Draft query to Northbridge', body: 'Hi Ravi,\n\nTwo differences on Fund A\u2019s positions today:\n1. Corvid Bank bonds: you show $2,000,000 and we show $1,500,000. Could you send the trade behind the extra $500,000?\n2. Larch Mining: the split is in hand on our side.\n\nThanks, Sarah', next: null },

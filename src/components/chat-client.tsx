@@ -262,7 +262,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <p className="guide" style={{ marginTop: 10 }}><Icon name="check" /> Statement matched for {p.who}. Edit the draft, then send it from your email. Clear the breaks in the ledger.</p></div>;
     case 'canned': {
       const k = CANNED[p.key as string] ?? CANNED.summarize;
-      return <div className="a">
+      return <div className="a" data-answer={m.id}>
         <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}><b style={{ fontFamily: 'var(--sans)', fontSize: 14 }}>{k.title}</b>{'\n'}{k.body}</div>
         <div className="racts" style={{ fontFamily: 'var(--sans)', marginTop: 10 }}>
           {p.ok ? <span className="pill"><Icon name="check" /> Accepted</span> : p.wrong ? <span className="pill">Noted as not right</span> : <><button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptCannedAction(ctx.chatId, m.id))}>Accept</button><button className="btn" disabled={pending} onClick={() => run(async () => { await act.rejectCannedAction(ctx.chatId, m.id); ctx.note('Noted as not right. Tonight\u2019s run will look at it.'); })}>Not right</button></>}
@@ -436,7 +436,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
 }
 
 /** Lantern: the side panel that opens when a run gets stuck. What happened, what to do, why, and where to learn more. */
-type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'review'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
+type LanPayload = { happened: string; todo: { label: string; action?: 'query' | 'rule' | 'ask' | 'draft' | 'fork' | 'match' | 'review' | 'answer'; href?: string }[]; why: string; learn: string; learnLabel?: string; head?: string; trigger?: string; dismissed?: boolean; done?: string[]; helpful?: boolean };
 function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const p = m.payload as LanPayload;
   const { pending, run } = useAct();
@@ -451,7 +451,8 @@ function Lantern({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       <div className="lantodo">{p.todo.map((t) => t.href
         ? <Link key={t.label} className="btn sm" href={t.href}>{t.label}</Link>
         : t.action === 'review' ? <button key={t.label} className="btn sm" onClick={goToReview}>{t.label}</button>
-        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action as Exclude<typeof t.action, 'review' | undefined>))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
+        : t.action === 'answer' ? <button key={t.label} className="btn sm" onClick={goToAnswer}>{t.label}</button>
+        : <button key={t.label} className="btn sm" disabled={pending || p.done?.includes(t.action!)} onClick={() => run(() => act.lanternAction(ctx.chatId, m.id, t.action as Exclude<typeof t.action, 'review' | 'answer' | undefined>))}>{p.done?.includes(t.action!) ? <Icon name="check" /> : null} {t.label}</button>)}</div>
       <h3>Why</h3><p>{p.why}</p>
       <h3>Learn more</h3><p><Link href={p.learn}>{p.learnLabel ?? 'Rules on the inputs, in this workflow\u2019s settings'}</Link></p>
       <div className="lanhelp">{p.helpful === undefined
@@ -481,6 +482,13 @@ function goToReview() {
   if (!r) return;
   r.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   r.querySelector<HTMLElement>('.st.red:not(:disabled), .st.amber:not(:disabled), .rfoot .btn.pri')?.focus({ preventScroll: true });
+}
+/** Lantern's Go to the answer: the latest single skill's answer, with focus on its Accept. */
+function goToAnswer() {
+  const a = [...document.querySelectorAll<HTMLElement>('.msgs [data-answer]')].at(-1);
+  if (!a) return;
+  a.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  a.querySelector<HTMLElement>('.racts .btn.pri:not(:disabled)')?.focus({ preventScroll: true });
 }
 function focusLanternButton() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>('.chathead .lanbtn')?.focus());
