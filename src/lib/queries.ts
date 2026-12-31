@@ -4,7 +4,7 @@ import * as t from '@/db/schema';
 import type { Week } from './stats';
 import { DAYS } from './session';
 
-/** A run started from Home that still needs the person: where to pick it up and what it's waiting for. */
+/** Work started from Home that still needs the person (a run, or a single skill's answer): where to pick it up and what it's waiting for. */
 export type TaskProgress = { chatId: string; note: string };
 
 /** Today's items for a person. Opened items leave the list, except (with `inProgress`) a run that still needs them, which stays with a way back to its chat. */
@@ -48,6 +48,13 @@ export function progressNote(status: string, state: unknown): string {
   return 'Started. Open the chat to see where it is.';
 }
 
+/** What a single skill's answer, opened from Home and not answered yet, is waiting for. */
+export function answerNote(skillId: string | undefined): string {
+  if (skillId === 'nda' || skillId === 'markup') return 'Matched. Waiting for your review.';
+  if (skillId === 'reply' || skillId === 'email') return 'Drafted. Waiting for your OK.';
+  return 'Answered. Waiting for your OK.';
+}
+
 /** The latest run for each started task, when it hasn't finished, with the chat it lives in. */
 export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[]) {
   const out = new Map<string, TaskProgress>();
@@ -66,6 +73,17 @@ export async function unfinishedRuns(db: Db, personaId: string, taskIds: string[
   // still needs the person: find its chat by the task's document.
   const rest = taskIds.filter((id) => !seen.has(id));
   if (!rest.length) return out;
+  // A task a single skill answered (a match Tend made on its own, a position file, a draft) has no run: it still needs the
+  // person until they accept the answer or say it's not right.
+  const answers = await db.select({ chatId: t.chatMessages.chatId, payload: t.chatMessages.payload }).from(t.chatMessages).innerJoin(t.chats, eq(t.chats.id, t.chatMessages.chatId))
+    .where(and(eq(t.chats.personaId, personaId), eq(t.chatMessages.kind, 'canned'))).orderBy(desc(t.chatMessages.id));
+  const answered = new Set<string>();
+  for (const a of answers) {
+    const p = a.payload as { taskId?: string; skillId?: string; ok?: boolean; wrong?: boolean };
+    if (!p.taskId || !rest.includes(p.taskId) || answered.has(p.taskId)) continue;
+    answered.add(p.taskId);
+    if (!p.ok && !p.wrong) out.set(p.taskId, { chatId: a.chatId, note: answerNote(p.skillId) });
+  }
   const taskRows = (await db.select({ id: t.tasks.id, documentId: t.tasks.documentId }).from(t.tasks).where(and(eq(t.tasks.personaId, personaId), inArray(t.tasks.id, rest)))).filter((r) => !!r.documentId);
   if (!taskRows.length) return out;
   const docChats = await db.select({ id: t.chats.id, documentId: t.chats.documentId, runId: t.chats.runId }).from(t.chats).where(and(eq(t.chats.personaId, personaId), inArray(t.chats.documentId, taskRows.map((r) => r.documentId!)))).orderBy(desc(t.chats.createdAt));

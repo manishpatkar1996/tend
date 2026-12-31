@@ -62,12 +62,16 @@ const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   8: () => null,
 };
 
-/** The button to show for a lesson's action: the task while it's on Home (or another that serves, from `also`), else the chat already open for its statement, else a link. Null when there's nowhere to go. */
-export function lessonButton(a: LessonAction | null, onHome: (taskId: string) => boolean, chatFor: (documentId: string) => string | null): LessonButton | null {
+/** The button to show for a lesson's action: the task while it's on Home (or another that serves, from `also`), else the chat one from `also` is waiting in, else the chat already open for its statement, else a link. Null when there's nowhere to go. */
+export function lessonButton(a: LessonAction | null, onHome: (taskId: string) => boolean, chatFor: (documentId: string) => string | null, openChat: (taskId: string) => string | null = () => null): LessonButton | null {
   if (!a) return null;
   if (a.taskId && onHome(a.taskId)) return { label: a.label, taskId: a.taskId };
   const other = a.also?.find((x) => onHome(x.taskId));
   if (other) return { label: other.label, taskId: other.taskId };
+  // One that serves, opened from Today and not answered yet: the same item, in the chat it's waiting in. (The main task's own
+  // chat is found by its statement below.)
+  const open = a.also?.find((x) => openChat(x.taskId));
+  if (open) return { label: open.label, href: `/chat/${openChat(open.taskId)}` };
   const chat = a.chat ? chatFor(a.chat.documentId) : null;
   if (chat) return { label: a.chat!.label, href: `/chat/${chat}` };
   if (a.href) return { label: a.label, href: a.href };

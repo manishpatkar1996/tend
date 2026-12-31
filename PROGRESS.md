@@ -425,3 +425,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Friction: a chat where a skill answered on its own (the position file, Priya's question, a draft) now offers "Summarise where this stands", which sums up that answer and its next step, instead of "What can Tend do for cash breaks?". In mock mode the summary no longer says nothing ran.
 - Copy: a corporate action notice's follow-up says notice, not statement; in mock mode its summary after Accept says to book it in the ledger, not to draft a custodian query, and a review accepted with nothing open says there's nothing to query.
 - Tested: typecheck, lint, 178 unit, 67 e2e (two unit tests failing before the fix; a chat page test as Mike).
+
+## 2026-12-31: Autopilot run 56 (an opened item stays on Today until she answers it)
+- Bug: Today items answered by a single skill (matches Tend made on its own, statements by hand on Wednesday and Thursday, position files, Priya's question, drafts, all of Mike's) left Today as soon as they were opened. They now stay as Started with what they wait for and Continue back to the chat, until Accept or Not right.
+- Copy: Not right on those answers is saved (a `not_right` signal for the night) instead of only showing "Tonight’s run will look at it".
+- Tested: typecheck, lint, 182 unit, 70 e2e (a unit test failing before the fix; the story's Thursday extended).

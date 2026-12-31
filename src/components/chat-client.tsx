@@ -265,7 +265,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       return <div className="a">
         <div className="formcard" style={{ fontFamily: 'var(--serif)', fontSize: 16, whiteSpace: 'pre-line' }}><b style={{ fontFamily: 'var(--sans)', fontSize: 14 }}>{k.title}</b>{'\n'}{k.body}</div>
         <div className="racts" style={{ fontFamily: 'var(--sans)', marginTop: 10 }}>
-          {p.ok ? <span className="pill"><Icon name="check" /> Accepted</span> : <><button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptCannedAction(ctx.chatId, m.id))}>Accept</button><button className="btn" onClick={() => ctx.note('Noted as not right. Tonight\u2019s run will look at it.')}>Not right</button></>}
+          {p.ok ? <span className="pill"><Icon name="check" /> Accepted</span> : p.wrong ? <span className="pill">Noted as not right</span> : <><button className="btn pri" disabled={pending} onClick={() => run(() => act.acceptCannedAction(ctx.chatId, m.id))}>Accept</button><button className="btn" disabled={pending} onClick={() => run(async () => { await act.rejectCannedAction(ctx.chatId, m.id); ctx.note('Noted as not right. Tonight\u2019s run will look at it.'); })}>Not right</button></>}
           {k.next && <button className="btn" disabled={pending} onClick={() => run(() => act.cannedNextAction(ctx.chatId, k.next![1]))}>Next: {k.next[0]}</button>}
         </div>
         <p className="note" style={{ marginTop: 6 }}>Sample answer: only the Northbridge and Halden statements and the corporate action run end to end.</p></div>;

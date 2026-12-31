@@ -27,6 +27,7 @@ const describe = (s: Sig) => {
   if (s.type === 'edit') return `Changed ${p.check} from ${p.from} to ${p.to}${p.reason ? ` because ${p.reason}` : ''}`;
   if (s.type === 'flag') return `Flagged ${p.check} as "${p.reason}"`;
   if (s.type === 'draft_edit') return 'Edited a custodian query draft';
+  if (s.type === 'not_right') return `Said an answer from ${p.skillId} was not right`;
   return s.type === 'pin' ? 'Pinned a saved answer' : 'Accepted with no changes';
 };
 

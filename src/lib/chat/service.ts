@@ -101,12 +101,13 @@ async function beginDocument(db: Db, personaId: string, day: number, chatId: str
   await add(db, chatId, personaId, 'form', { docId: documentId, known: facts.some((f) => /statements are for/i.test(f.text)), entity: ENTITY, po: d.po, vendorKind: d.vendorKind, coupa: coupa && poFound, done: false });
 }
 
-async function canned(db: Db, personaId: string, chatId: string, key: string) {
+/** A single skill's answer, with Accept and Not right. Opened from Home, it carries the task, so Today keeps the item until she answers it. */
+async function canned(db: Db, personaId: string, chatId: string, key: string, taskId?: string) {
   const c = CANNED[key] ?? CANNED[key.replace(/^nda$/, 'ndaClean')];
   // No sample for this skill: say so under its own name, rather than show another skill's answer as if it ran.
   if (!c) return void (await add(db, chatId, personaId, 'assistant', { text: `Nothing ran: this demo has no sample answer for ${await skillLabel(db, key)}. The Northbridge and Halden statements and the corporate action run end to end, and you can ask me about this skill.` }));
   await add(db, chatId, personaId, 'steps', { items: [`Using ${await skillLabel(db, c.skill)}`] });
-  await add(db, chatId, personaId, 'canned', { key: CANNED[key] ? key : 'ndaClean', skillId: c.skill, ok: false });
+  await add(db, chatId, personaId, 'canned', { key: CANNED[key] ? key : 'ndaClean', skillId: c.skill, ok: false, ...(taskId ? { taskId } : {}) });
 }
 
 /** Run workflow (its page, Lantern's Ask, @): say what Tend can do with it now. A step with no skill stops a run, so say so
@@ -207,7 +208,7 @@ export async function openTask(db: Db, personaId: string, day: number, taskId: s
   }
   const id = await createChat(db, personaId, day, { title: task.title.replace(/[\u201c\u201d]/g, ''), skillId: task.skillId });
   await add(db, id, personaId, 'user', { text: task.title, skillId: task.skillId });
-  await canned(db, personaId, id, task.canned || task.skillId!);
+  await canned(db, personaId, id, task.canned || task.skillId!, taskId);
   return id;
 }
 
@@ -384,10 +385,20 @@ export async function wrapChoice(db: Db, personaId: string, chatId: string, msgI
 export async function acceptCanned(db: Db, personaId: string, chatId: string, msgId: number) {
   await getChat(db, chatId, personaId);
   const m = await msgById(db, chatId, msgId);
-  const p = m.payload as { skillId: string; ok: boolean };
-  if (p.ok) return;
+  const p = m.payload as { skillId: string; ok: boolean; wrong?: boolean };
+  if (p.ok || p.wrong) return;
   await setPayload(db, m.id, { ...p, ok: true });
   await db.insert(t.signals).values({ personaId, type: 'accept', payload: { skillId: p.skillId, chatId } });
+}
+
+/** Not right on a single skill's answer: saved, so tonight's run reads it and Today stops waiting on the item. */
+export async function rejectCanned(db: Db, personaId: string, chatId: string, msgId: number) {
+  await getChat(db, chatId, personaId);
+  const m = await msgById(db, chatId, msgId);
+  const p = m.payload as { skillId: string; ok: boolean; wrong?: boolean };
+  if (p.ok || p.wrong) return;
+  await setPayload(db, m.id, { ...p, wrong: true });
+  await db.insert(t.signals).values({ personaId, type: 'not_right', payload: { skillId: p.skillId, chatId } });
 }
 
 export async function cannedNext(db: Db, personaId: string, chatId: string, key: string) {

@@ -99,6 +99,37 @@ describe('chat', () => {
     expect((await last(id, 'canned')).payload).toMatchObject({ key: 'reply' });
   });
 
+  it('a single skill’s answer opened from Home stays on Today until it is accepted or marked not right', async () => {
+    const { tasksFor } = await import('@/lib/queries');
+    const { lessonButton, nextLesson } = await import('@/lib/lessons');
+    const today = () => tasksFor(db, 'sarah', 3, true, { inProgress: true });
+    // Thursday's match Tend made on its own, opened and left: still on Today, back to the same chat.
+    const id = (await chat.openTask(db, 'sarah', 3, 'rd-sab'))!;
+    expect((await today()).find((r) => r.id === 'rd-sab')?.progress).toEqual({ chatId: id, note: 'Matched. Waiting for your review.' });
+    expect(await chat.openTask(db, 'sarah', 3, 'rd-sab')).toBe(id);
+    // The lesson that points at it goes to that chat.
+    const rows = await today();
+    const thu = nextLesson({ day: 3, ranToday: true, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: true });
+    const btn = lessonButton(thu.action, (x) => rows.some((r) => r.id === x && !r.progress), () => null, (x) => rows.find((r) => r.id === x)?.progress?.chatId ?? null);
+    expect(btn).toEqual({ label: 'Review the Northbridge match', taskId: 'rd-kes-thu' });
+    expect(lessonButton(thu.action, () => false, () => null, (x) => rows.find((r) => r.id === x)?.progress?.chatId ?? null)).toEqual({ label: 'Review the Halden match', href: `/chat/${id}` });
+    // Accept settles it.
+    await chat.acceptCanned(db, 'sarah', id, (await last(id, 'canned')).id);
+    expect((await today()).some((r) => r.id === 'rd-sab')).toBe(false);
+    // A draft says it waits for her OK; Not right settles it too, and is saved for tonight's run.
+    const draft = (await chat.openTask(db, 'sarah', 3, 'w-nw'))!;
+    expect((await today()).find((r) => r.id === 'w-nw')?.progress?.note).toBe('Drafted. Waiting for your OK.');
+    const card = await last(draft, 'canned');
+    await chat.rejectCanned(db, 'sarah', draft, card.id);
+    expect((await last(draft, 'canned')).payload).toMatchObject({ wrong: true, ok: false });
+    expect((await today()).some((r) => r.id === 'w-nw')).toBe(false);
+    const saved = await db.select().from(schema.signals).where(eq(schema.signals.type, 'not_right'));
+    expect(saved.map((x) => x.payload)).toEqual([{ skillId: 'email', chatId: draft }]);
+    // Answered once, Accept does nothing more.
+    await chat.acceptCanned(db, 'sarah', draft, card.id);
+    expect((await last(draft, 'canned')).payload).toMatchObject({ ok: false });
+  });
+
   it('the credit note says it is the wrong skill', async () => {
     const id = await chat.startChat(db, 'sarah', 2, { documentId: 'license' });
     expect((await msgs(id)).map((m) => m.kind)).toEqual(['user', 'steps', 'wrongskill']);
