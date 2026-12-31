@@ -456,6 +456,19 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true })).toContainText('Correct a result and say why');
   // No correction all week and Halden never opened: the lesson points at a match she can still correct.
   await expect(page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true }).getByRole('button', { name: 'Review the Halden match' })).toBeVisible();
+  // The matches name the skill version that is live (no fix was accepted this week), as the chat they open does.
+  await expect(page.locator('[data-task="rd-kes-thu"]').filter({ visible: true })).toContainText('Matched at 07:13 with Match and explain cash breaks v1.3');
+  // The workflow page knows they're waiting, though they aren't runs: Lantern and "need you" point at Today.
+  await page.goto('/workflows/nda');
+  await expect(page.locator('.wfdhead .landot')).toBeVisible();
+  await expect(page.locator('.hbwait')).toHaveText('2need you');
+  await expect(page.locator('.hbwait')).toHaveAttribute('href', '/');
+  await page.locator('.wfdhead .lanbtn').click();
+  const wfLantern = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(wfLantern).toContainText('2 matches are waiting for you');
+  await expect(wfLantern).toContainText('Northbridge Custody: Fund A cash statement. Tend matched it on its own at 07:13: 11 matched, 1 explained. 1 more on Today.');
+  await expect(wfLantern.getByRole('link', { name: 'Review it on Today' })).toHaveAttribute('href', '/');
+  await page.keyboard.press('Escape');
 
   // Edit the cash breaks workflow's steps.
   await page.goto('/workflows/nda');

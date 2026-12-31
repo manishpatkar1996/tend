@@ -430,3 +430,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: Today items answered by a single skill (matches Tend made on its own, statements by hand on Wednesday and Thursday, position files, Priya's question, drafts, all of Mike's) left Today as soon as they were opened. They now stay as Started with what they wait for and Continue back to the chat, until Accept or Not right.
 - Copy: Not right on those answers is saved (a `not_right` signal for the night) instead of only showing "Tonight’s run will look at it".
 - Tested: typecheck, lint, 182 unit, 70 e2e (a unit test failing before the fix; the story's Thursday extended).
+
+## 2026-12-31: Autopilot run 57 (the workflow page sees the matches waiting on Today; Today names the live skill version)
+- Friction: on Thursday with On its own on, Daily cash breaks showed nothing of the two matches Tend made on its own (they aren't runs): Lantern said "Nothing is stuck". Lantern now says the matches are waiting, with Review it on Today or Open the chat, and the band shows "2 need you" linking to Today (`matchesWaiting` in `src/lib/queries.ts`).
+- Copy: Today's "Matched at 07:13 with Match and explain cash breaks v1.5" was seed text; it now names the live version (`liveMeta`), as the chat does.
+- Tested: typecheck, lint, 185 unit (`wf-matches.test.ts`), 70 e2e (the story's Thursday checks Home's version and the workflow page's Lantern and band).
+
