@@ -91,6 +91,20 @@ describe('chat harness', () => {
     expect(await retryReply(db, 'mike', id, m!.id)).toBe(false); // not his chat
   });
 
+  it('a failure while gathering the chat still leaves an answer to Ask again from, not a question with nothing under it', async () => {
+    const id = await chat.startChat(db, 'sarah', 0, { text: 'hi' });
+    await chat.sendInChat(db, 'sarah', 0, id, { text: 'what is open?' });
+    // The question is claimed, then the next read fails (a database hiccup, say).
+    const flaky = new Proxy(db, { get: (target, prop, recv) => (prop === 'select' ? () => { throw new Error('connection lost'); } : Reflect.get(target, prop, recv)) }) as Db;
+    const events: ReplyEvent[] = [];
+    const m = await streamReply(flaky, 'sarah', id, { onEvent: (e) => events.push(e) });
+    expect(m!.payload).toMatchObject({ error: true, text: 'I couldn\u2019t answer that just now.', detail: 'connection lost' });
+    expect(await retryReply(db, 'sarah', id, m!.id)).toBe(true);
+    expect((await rows(id)).at(-1)!.payload).toMatchObject({ awaitingReply: true });
+    const again = await replyToChat(db, 'sarah', id);
+    expect(again!.payload).not.toHaveProperty('error');
+  });
+
   it('tool misses tell the model what it can try instead', async () => {
     const tools = readOnlyTools(db, 'sarah');
     const miss = await tools.lookupCounterparty.execute!({ name: 'Zebra Trust' }, { toolCallId: 'x', messages: [] } as never) as { knownCounterparties?: string[] };

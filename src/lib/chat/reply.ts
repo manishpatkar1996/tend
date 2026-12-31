@@ -195,6 +195,16 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
     .returning();
   const asked = claimed.pop();
   if (!asked) return null;
+  // The question is claimed now, so a failure from here on must still leave an answer (an error with Ask again), or
+  // the question sits there with nothing under it and no way to ask again.
+  try {
+    return await gatherReply(db, personaId, chatId, o, asked);
+  } catch (e) {
+    return { failed: e instanceof Error ? e.message : String(e), asked };
+  }
+}
+
+async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOpts, asked: Row) {
   const [chat] = await db.select().from(t.chats).where(eq(t.chats.id, chatId));
   const [persona] = await db.select().from(t.personas).where(eq(t.personas.id, personaId));
   const [twin] = await db.select().from(t.twins).where(eq(t.twins.personaId, personaId));
@@ -245,25 +255,27 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
 }
-type Prepared = NonNullable<Awaited<ReturnType<typeof prepareReply>>>;
+type Prepared = Awaited<ReturnType<typeof gatherReply>>;
 type Outcome = { text: string; usage?: { inputTokens?: number; outputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }; toolsUsed: string[]; sources: { url: string; title: string }[]; error?: string; stopped?: boolean };
+
+/** A reply that failed: logged, and saved as an error the person can Ask again from. */
+async function saveFailure(db: Db, personaId: string, chatId: string, askedId: number, error: string) {
+  await db.insert(t.events).values({ type: 'chat_error', data: { chatId, personaId, msg: error } });
+  const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload: { text: 'I couldn\u2019t answer that just now.', error: true, detail: error.slice(0, 200), askedId } }).returning();
+  return m;
+}
 
 /** Save the reply, log what it cost, and hand the turn to memory. */
 async function finishReply(db: Db, personaId: string, chatId: string, p: Prepared, r: Outcome, o: ReplyOpts) {
-  if (!r.error) {
-    const searches = r.toolsUsed.filter((n) => n === 'webSearch').length;
-    const cost = (costOf('skill', r.usage) ?? 0) + searches * WEB_SEARCH_COST;
-    await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: r.usage?.inputTokens ?? null, outputTokens: r.usage?.outputTokens ?? null, cacheRead: r.usage?.inputTokenDetails?.cacheReadTokens ?? null, cacheWrite: r.usage?.inputTokenDetails?.cacheWriteTokens ?? null, cost, tools: r.toolsUsed, searches, sources: r.sources.length, stopped: !!r.stopped } });
-    for (const c of p.changes) await db.insert(t.events).values({ type: c.kind === 'saved' ? 'memory_remember' : 'memory_forget', data: { personaId, chatId, store: memory().kind, text: c.text } });
-  } else {
-    await db.insert(t.events).values({ type: 'chat_error', data: { chatId, personaId, msg: r.error } });
-  }
-  const payload = r.error
-    ? { text: 'I couldn\u2019t answer that just now.', error: true, detail: r.error.slice(0, 200), askedId: p.asked.id }
-    : { text: r.text || 'I don\u2019t have an answer for that.', remembered: p.remembered.map((x) => x.text), ...(r.stopped ? { stopped: true } : {}), ...(r.sources.length ? { sources: r.sources } : {}), ...(p.changes.length ? { memory: p.changes } : {}), ...(r.toolsUsed.some((n) => TOOL_DONE[n]) ? { tools: [...new Set(r.toolsUsed)].flatMap((n) => (TOOL_DONE[n] ? [TOOL_DONE[n]] : [])) } : {}) };
+  if (r.error) return saveFailure(db, personaId, chatId, p.asked.id, r.error);
+  const searches = r.toolsUsed.filter((n) => n === 'webSearch').length;
+  const cost = (costOf('skill', r.usage) ?? 0) + searches * WEB_SEARCH_COST;
+  await db.insert(t.events).values({ type: 'chat_reply', data: { chatId, personaId, inputTokens: r.usage?.inputTokens ?? null, outputTokens: r.usage?.outputTokens ?? null, cacheRead: r.usage?.inputTokenDetails?.cacheReadTokens ?? null, cacheWrite: r.usage?.inputTokenDetails?.cacheWriteTokens ?? null, cost, tools: r.toolsUsed, searches, sources: r.sources.length, stopped: !!r.stopped } });
+  for (const c of p.changes) await db.insert(t.events).values({ type: c.kind === 'saved' ? 'memory_remember' : 'memory_forget', data: { personaId, chatId, store: memory().kind, text: c.text } });
+  const payload = { text: r.text || 'I don\u2019t have an answer for that.', remembered: p.remembered.map((x) => x.text), ...(r.stopped ? { stopped: true } : {}), ...(r.sources.length ? { sources: r.sources } : {}), ...(p.changes.length ? { memory: p.changes } : {}), ...(r.toolsUsed.some((n) => TOOL_DONE[n]) ? { tools: [...new Set(r.toolsUsed)].flatMap((n) => (TOOL_DONE[n] ? [TOOL_DONE[n]] : [])) } : {}) };
   const [m] = await db.insert(t.chatMessages).values({ chatId, personaId, kind: 'assistant', payload }).returning();
   // A turn that saved or deleted memories on purpose isn't also sent for extraction: "forget X" must not bring X back.
-  if (r.error || r.stopped || r.toolsUsed.some((n) => n === 'remember' || n === 'forget' || n === 'recall')) return m;
+  if (r.stopped || r.toolsUsed.some((n) => n === 'remember' || n === 'forget' || n === 'recall')) return m;
   const save = async () => {
     await safely('add', () => memory().add(personaId, [{ role: 'user', content: p.text }, { role: 'assistant', content: r.text }], { chatId, kind: 'chat' }), undefined, p.logErr);
     await db.insert(t.events).values({ type: 'memory_add', data: { personaId, chatId, store: memory().kind, kind: 'chat' } });
@@ -282,6 +294,7 @@ const call = (p: Prepared) => ({ model: p.model, telemetry: { isEnabled: true, f
 export async function replyToChat(db: Db, personaId: string, chatId: string, o: ReplyOpts = {}) {
   const p = await prepareReply(db, personaId, chatId, o);
   if (!p) return null;
+  if ('failed' in p) return saveFailure(db, personaId, chatId, p.asked.id, p.failed);
   let r: Outcome;
   try {
     const res = await generateText(call(p));
@@ -297,6 +310,7 @@ export async function streamReply(db: Db, personaId: string, chatId: string, o: 
   o.onEvent({ t: 'status', text: 'Reading the chat' });
   const p = await prepareReply(db, personaId, chatId, o);
   if (!p) return null;
+  if ('failed' in p) return saveFailure(db, personaId, chatId, p.asked.id, p.failed);
   if (p.remembered.length) o.onEvent({ t: 'status', text: `Using ${p.remembered.length} thing${p.remembered.length === 1 ? '' : 's'} Tend remembers` });
   let text = '';
   const toolsUsed: string[] = [];

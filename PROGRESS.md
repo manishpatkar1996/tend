@@ -397,3 +397,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug: the workflow page's Lantern scrolled away with the page (wide screens) and opened over the steps and moved with them (phone), because the page's entry animation left a transform that made every fixed panel sit inside the page. Today's side sheet had the same fault (its scrim covered only the page column). The animation no longer keeps its transform, and the workflow page's Lantern fits the screen on a phone.
 - Polish: on a phone, Wednesday's "Fork Match and explain cash breaks into a corporate action skill" ran off its button. Button labels now wrap inside the button below 600 px.
 - Tested: typecheck, lint, 159 unit, 62 e2e (a page test for Lantern staying in place at 1440 and 390 px; the story checks the fork's label fits at 390 px).
+
+## 2026-12-31: Autopilot run 46 (Ask again works without a reload; a dropped answer says so)
+- Bug: Ask again after a failed reply left the chat on "Reading the chat" with Send disabled until a reload (the stream hook ignored the same question id coming back). It now streams the retry.
+- Bug: a stream that ends without the server's `done` (dropped connection, stopped server) now says so, with Ask again when Tend never got the question or Check again when it may still be writing, instead of spinning.
+- Bug: a failure while preparing a reply (after the question is claimed) is saved as the usual error with Ask again, instead of leaving the question unanswered.
+- Tested: typecheck, lint, 163 unit, 63 e2e (two new chat tests force a model error and a dropped connection; `x-mock-reply: fail` works in mock mode only).

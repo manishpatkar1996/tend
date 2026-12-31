@@ -33,7 +33,8 @@ user                   the newest message + <turn_context> (today, memories with
 
 - One reply per message: the waiting flag is claimed with an atomic update, so a second request answers nothing.
 - Leaving the page doesn't stop the answer; it's saved and shows when you come back. **Stop** writes a `chat_stop` event that the stream checks every 400 ms, so it works whichever server holds the stream. A stopped answer keeps what was written and isn't sent to memory.
-- A failed reply says so plainly and offers **Ask again**, which removes the error and puts the question back.
+- A failed reply says so plainly and offers **Ask again**, which removes the error and puts the question back; the page streams the answer again without a reload. A failure after the question is claimed but before the model is called (reading the chat, memory, the document) is saved as the same error, so a question is never left with nothing under it.
+- A stream that ends without `done` (a dropped connection, a server that stopped) says so instead of spinning: **Ask again** when the question is still waiting (Tend never got it), **Check again** when Tend had claimed it and may still be writing. In mock mode, the request header `x-mock-reply: fail` makes an answer fail like an overloaded model, for e2e.
 
 ## Tools
 

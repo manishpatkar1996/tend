@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Icon } from './icon';
 import { Composer, type ComposerData, type ComposerInput } from './composer';
 import * as act from '@/app/chat-actions';
@@ -110,7 +111,8 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const sent = sentRaw && msgs.length <= sentRaw.after ? sentRaw : null;
   const last = msgs[msgs.length - 1];
   const waitingId = last?.kind === 'user' && last.payload.awaitingReply === true ? last.id : null;
-  const { live, stop, clear } = useReplyStream(chat.id, waitingId);
+  const { live, stop, clear, retry } = useReplyStream(chat.id, waitingId);
+  const router = useRouter();
   // The streamed answer gives way to the saved one once the page has it.
   useEffect(() => { if (live?.done && last?.kind !== 'user') clear(); }, [live?.done, last?.kind, last?.id, clear]);
   // The message you sent shows at once; the saved copy replaces it when it arrives.
@@ -146,7 +148,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
       <div className="scrollarea" ref={scroller} onScroll={onScroll}><div className="msgs">
         {msgs.map((m) => <Msg key={m.id} m={m} ctx={ctx} />)}
         {sent && <div className="u pending" aria-label="Sending"><span>{sent.text}</span></div>}
-        {(live || (waitingId && !live)) && <LiveReply live={live ?? { status: 'Reading the chat', steps: [], text: '', done: false, error: null }} onStop={stop} openLine={docId ? (n) => setDoc({ id: docId, line: n }) : undefined} />}
+        {(live || (waitingId && !live)) && <LiveReply live={live ?? { status: 'Reading the chat', steps: [], text: '', done: false, error: null }} onStop={stop} onRetry={waitingId ? retry : undefined} onCheck={() => router.refresh()} openLine={docId ? (n) => setDoc({ id: docId, line: n }) : undefined} />}
         {!live && sent && !waitingId && <div className="a live"><div className="livesteps"><span className="livestep now"><span className="pulse" aria-hidden="true" /> <span className="shimmer">Sending</span></span></div></div>}
         <div ref={end} />
       </div></div>

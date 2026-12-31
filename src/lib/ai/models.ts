@@ -49,6 +49,12 @@ export function mockModel(text: string): LanguageModel {
   }) as unknown as LanguageModel;
 }
 
+/** A mock model that fails the way an overloaded live model does, so tests can see a failed reply and Ask again. */
+export function mockFailingModel(message = 'Overloaded'): LanguageModel {
+  const fail = async () => { throw new Error(message); };
+  return new MockLanguageModelV4({ doGenerate: fail, doStream: fail }) as unknown as LanguageModel;
+}
+
 /** A mock model that first calls tools, then answers with this text (mock mode's remember and forget). */
 export function mockToolModel(calls: { toolName: string; input: unknown }[], text: string): LanguageModel {
   const u = usage(200, 40);
