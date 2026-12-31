@@ -200,6 +200,7 @@
 - Optional, so the loop can confirm production after each merge: allow `tend-eta-six.vercel.app` in the session's network settings on claude.ai (Settings > Capabilities).
 - Who may change a workflow someone else runs (autopilot run 55): every workflow is Sarah's, and Mike runs Daily cash breaks every day for Fund C. The Settings tab and step editing are now owner-only (the server already ignored non-owners' settings; the page now says "Only Sarah, who owns it, can change its steps and settings"). But Lantern's "Add a rule: wait until 07:30" in a chat still adds the rule to the workflow for whoever presses it, Mike included. Pick one: colleagues who run a workflow can change its rules (then Settings opens up for them too), or only the owner (then Lantern in a colleague's chat offers to ask the owner instead of adding it).
 - Tracing still returns 403 (refused credentials). Open `/api/trace-check` on production and share what it says (it shows masked hints, never the key). Usual causes: the Space ID copied from the wrong place (use the ID from Space Settings, not the space name), a key from another space, or an EU account (set `ARIZE_OTLP_ENDPOINT`).
+- Work left half done carries over? (autopilot run 63): Today shows one day's items, so a statement left waiting for review on Monday (or a position file's answer not accepted) is gone from Home on Tuesday. It isn't lost: the workflow page counts it under "need you" and links to its runs, and the chat is in Recent chats. Carrying it over ("From yesterday: Northbridge statement, waiting for your review", only when something was left open) would add lines to Home on later days, so it's your call, like "Since yesterday".
 
 ## 2026-12-27: M8 design refresh (Vercel and Mem0 cues)
 - Tokens are now monochrome (black and white, neutral greys) with one violet accent kept for what Tend did; primary buttons are ink on paper.
@@ -445,3 +446,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-01: Autopilot run 61 (the chat's "my last runs" lists the answers a single skill gave)
 - Friction: "What did my last runs find?", offered right under a single skill's answer, listed only workflow runs, so it ignored the position file or draft she had just got; the live model's `recentRuns` tool read the same. It now lists this week's single-skill answers too, with the skill and whether she accepted or rejected them (`answerAsWork` in `src/lib/ai/tools.ts`).
 - Tested: typecheck, lint, 191 unit (`recent-work.test.ts`, failing before the fix), 71 e2e (the Mike chat test asks after Not right).
+
+## 2027-01-01: Autopilot run 63 (the night says when a run was left half done)
+- Untrue copy: the Next day overlay's "Read today's runs" said "1 run, accepted with no corrections" for a statement left waiting for review, and for one stopped for an answer. A run now counts as reviewed only when it was accepted, changed or flagged; the rest read "waiting for review" or "stopped before a result" (`readRunsLine` in `src/lib/night/index.ts`). The story's nights read as before.
+- Tested: typecheck, lint, 193 unit (`night-runs.test.ts`, failing without the fix), 72 e2e (the half-done story test checks the overlay).
+- Open (Needs Manish): whether work left half done carries over to the next day's Today.

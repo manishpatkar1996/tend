@@ -636,6 +636,15 @@ test('A statement opened and left half done stays on Today with Continue; Next l
   await row.getByRole('link', { name: 'Continue' }).click();
   await expect(page).toHaveURL(chatUrl);
   await expect(page.locator('.side .recent', { hasText: 'Halden' })).toHaveCount(1);
+  // The night tells the truth about a run left half done: it stopped for an answer, it wasn't accepted.
+  await btn(page, 'Next day').click();
+  await expect(night.getByRole('heading', { name: 'Tuesday night' })).toBeVisible({ timeout: 15000 });
+  await expect(night).toContainText('1 run, stopped before a result');
+  await expect(night).not.toContainText('accepted with no corrections');
+  await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
+  await expect(page.locator('.top')).toContainText('Sarah, Wednesday');
+  await page.goto('/');
+  await reset(page);
 });
 
 test('Setup on Tuesday: Enter adds missing work once, the cards count what is still ticked, and the last screen opens Tuesday\u2019s statement', async ({ page }) => {
