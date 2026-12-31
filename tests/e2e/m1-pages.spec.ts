@@ -320,12 +320,13 @@ test.describe('Setup', () => {
     await expect(page.getByText('Position breaks was already on your list, so it\u2019s ticked again.')).toBeVisible();
     await expect(page.getByLabel('Position breaks')).toBeChecked();
     await expect(page.locator('.obtile', { hasText: 'Position breaks' })).toHaveCount(1);
-    await box.fill('Settlement instruction changes');
+    await box.fill('Cash forecast for Treasury');
     await add.click();
-    await box.fill('settlement instruction changes');
+    await box.fill('cash forecast for treasury');
     await add.click();
-    await expect(page.getByText('Settlement instruction changes is already added.')).toBeVisible();
-    await expect(page.locator('.obtile', { hasText: 'Settlement instruction changes' })).toHaveCount(1);
+    await expect(page.getByText('Cash forecast for Treasury is already added.')).toBeVisible();
+    await expect(page.locator('.obtile', { hasText: 'Cash forecast for Treasury' })).toHaveCount(1);
+    // Typing work Tend already spotted is in the story spec: another page test dismisses the spotted suggestion.
     // Unticking Daily cash breaks drops this morning's statement from the last step.
     await page.getByRole('button', { name: 'That\u2019s my work' }).click();
     await page.getByRole('button', { name: 'See how it gets better' }).click();

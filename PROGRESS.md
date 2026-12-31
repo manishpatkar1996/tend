@@ -451,3 +451,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Untrue copy: the Next day overlay's "Read today's runs" said "1 run, accepted with no corrections" for a statement left waiting for review, and for one stopped for an answer. A run now counts as reviewed only when it was accepted, changed or flagged; the rest read "waiting for review" or "stopped before a result" (`readRunsLine` in `src/lib/night/index.ts`). The story's nights read as before.
 - Tested: typecheck, lint, 193 unit (`night-runs.test.ts`, failing without the fix), 72 e2e (the half-done story test checks the overlay).
 - Open (Needs Manish): whether work left half done carries over to the next day's Today.
+
+## 2027-01-01: Autopilot run 64 (setup doesn't add spotted work a second time)
+- Bug: setup's "Something missing?" box suggested typing "settlement instruction changes", the work Tend had already spotted; doing so added a second, empty workflow of that name beside the spotted one, on her map and in Workflows. Typing spotted work now says Tend spotted it too and where to set it up, and adds nothing (`spottedWork` in `src/lib/setup.ts`, used by the screen and `saveSetup`). The placeholder suggests something Tend hasn't found. Workflows says "1 step", not "1 steps".
+- Tested: typecheck, lint, 194 unit (one new, failing without the fix), 73 e2e (a new story test types the spotted name).
+- Open (Ideas in the audit log): showing spotted work as a tile in setup's reveal; Monday's "From setting up your workflows" shown before setup is done.

@@ -69,7 +69,7 @@ function LoopRing({ at }: { at: number }) {
 }
 
 /** First run as a story in five beats: your work has a pattern, connect, see your work, what Tend can do, it gets better. */
-export function Onboarding({ first, workflows, tryIt }: { first: string; workflows: Wf[]; tryIt: { label: string; workflowId: string } | null }) {
+export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: string; workflows: Wf[]; tryIt: { label: string; workflowId: string } | null; spotted?: { id: string; name: string }[] }) {
   const [step, setStep] = useState(0);
   const [scan, setScan] = useState(-1);
   const [keep, setKeep] = useState<Record<string, boolean>>({});
@@ -104,6 +104,7 @@ export function Onboarding({ first, workflows, tryIt }: { first: string; workflo
   // Skipping leaves setup unfinished, so Home keeps the card to pick it up later.
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
   // Work typed in twice is added once, and work Tend already found isn't added again: it's ticked, and the line says so.
+  // Work Tend spotted but she hasn't set up (Settlement instruction changes) isn't added as a second, empty workflow either.
   const full = added.length >= MAX_ADDED;
   const addExtra = () => {
     const v = extra.trim().replace(/\s+/g, ' ');
@@ -115,6 +116,8 @@ export function Onboarding({ first, workflows, tryIt }: { first: string; workflo
       setKeep({ ...keep, [same.id]: true });
       return;
     }
+    const seen = spotted.find((w) => w.name.toLowerCase() === v.toLowerCase());
+    if (seen) { setAddNote(`Tend spotted ${seen.name} too. It\u2019s on your map as spotted work, and Workflows has a draft of its steps for you to set up.`); return; }
     if (added.some((a) => a.toLowerCase() === v.toLowerCase())) { setAddNote(`${v} is already added.`); return; }
     if (!full) { setAdded([...added, v]); setAddNote(''); }
   };
@@ -178,7 +181,7 @@ export function Onboarding({ first, workflows, tryIt }: { first: string; workflo
             ))}</div>
             {full
               ? <p className="desc" role="status">That&rsquo;s {MAX_ADDED} added. Add more later from Workflows with Create a workflow.</p>
-              : <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. settlement instruction changes" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>}
+              : <form className="agentedit" onSubmit={(e) => { e.preventDefault(); addExtra(); }}><input placeholder="Something missing? e.g. the daily cash forecast for Treasury" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Add work Tend missed" /><button className="btn" type="submit">Add</button></form>}
             <p className={addNote ? 'desc' : 'sronly'} role="status">{addNote}</p>
             <div className="obacts"><button className="btn pri" onClick={() => go(3)}>That&rsquo;s my work</button>{skip}</div>
           </>}

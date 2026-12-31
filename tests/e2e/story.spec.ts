@@ -752,3 +752,22 @@ test('Phone: Start Tuesday closes the menu, so the new morning is in view', asyn
   await expect(page.locator('.top')).toContainText('Sarah, Monday', { timeout: 15000 });
   await expect(sideLink).not.toBeInViewport();
 });
+
+// Setup's own example used to be the work Tend had spotted, and typing it added a second, empty workflow beside the spotted one.
+// Here because a page test dismisses the spotted suggestion; it never finishes setup, so nothing changes.
+test('Setup: typing work Tend already spotted says where it is instead of adding it again', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  await page.goto('/onboarding');
+  await page.getByRole('button', { name: 'Show me my work' }).click();
+  await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
+  await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  const box = page.getByLabel('Add work Tend missed');
+  await expect(box).toHaveAttribute('placeholder', 'Something missing? e.g. the daily cash forecast for Treasury');
+  await box.fill('settlement instruction changes');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('Tend spotted Settlement instruction changes too. It\u2019s on your map as spotted work, and Workflows has a draft of its steps for you to set up.')).toBeVisible();
+  await expect(page.locator('.obtile', { hasText: 'Settlement instruction changes' })).toHaveCount(0);
+  await expect(page.getByLabel('Add work Tend missed')).toHaveValue('');
+});
+
