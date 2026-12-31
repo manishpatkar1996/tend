@@ -64,16 +64,16 @@ function SkillRow({ s, mine }: { s: SkillRowData; mine: boolean }) {
   const trendCls = /up/.test(s.trend) ? 'up' : /down/.test(s.trend) ? 'down' : 'desc';
   return (
     <div className="srow" role="row" data-skill={s.id}>
-      <Link className="sname" href={skillPath(s.id)}>
+      <span className="sname" role="cell"><Link href={skillPath(s.id)} style={{ display: 'block' }}>
         <b>{s.name}</b>{s.isNew && <span className="pill" style={{ marginLeft: 6 }}>New</span>}
         {s.approval && <span title="Changes need approval" style={{ color: 'var(--muted)', marginLeft: 6, display: 'inline-flex', width: 13, verticalAlign: -1 }}><Icon name="lock" /></span>}
         <span className="desc">{s.description}</span>
-      </Link>
-      <span className="cell"><span className="lbl">Team</span>{s.team}</span>
-      <span className="cell"><span className="lbl">Cleared for</span><span className="desc">{s.clearedFor}</span></span>
-      <span className="cell"><span className="lbl">{mine ? 'Your runs' : 'Uses'}</span>{mine ? s.myRuns : s.uses} this week</span>
-      <span className="cell"><span className="lbl">Accepted</span>{s.accept ? <>{s.accept}% <small className={trendCls}>{s.trend}</small></> : <span className="desc">Not used yet</span>}{s.learned > 0 && <small className="learned" style={{ display: 'block' }}>Learned {s.learned} this week</small>}</span>
-      <span className="cell act"><Link className="btn" href={`/chat?skill=${s.id}`} aria-label={`Try ${s.name}`}>Try</Link></span>
+      </Link></span>
+      <span className="cell" role="cell"><span className="lbl">Team</span>{s.team}</span>
+      <span className="cell" role="cell"><span className="lbl">Cleared for</span><span className="desc">{s.clearedFor}</span></span>
+      <span className="cell" role="cell"><span className="lbl">{mine ? 'Your runs' : 'Uses'}</span>{mine ? s.myRuns : s.uses} this week</span>
+      <span className="cell" role="cell"><span className="lbl">Accepted</span>{s.accept ? <>{s.accept}% <small className={trendCls}>{s.trend}</small></> : <span className="desc">Not used yet</span>}{s.learned > 0 && <small className="learned" style={{ display: 'block' }}>Learned {s.learned} this week</small>}</span>
+      <span className="cell act" role="cell"><Link className="btn" href={`/chat?skill=${s.id}`} aria-label={`Try ${s.name}`}>Try</Link></span>
     </div>
   );
 }
@@ -94,9 +94,9 @@ function SkillTable({ skills, mine }: { skills: SkillRowData[]; mine: boolean })
         {!mine && <Link className="btn" href="/skills/new"><Icon name="plus" /> Create a skill</Link>}
         <select className="search" id="skill-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort" style={{ minWidth: 170 }}><option value="used">Most used</option><option value="improved">Recently improved</option><option value="accept">Best accepted</option></select>
       </div>
-      <div className="stable" role="table">
-        <div className="srow shead" role="row"><span>Skill</span><span>Team</span><span>Cleared for</span><span>{mine ? 'Your runs' : 'Uses'}</span><span>Accepted</span><span></span></div>
-        {list.length ? list.map((s) => <SkillRow key={s.id} s={s} mine={mine} />) : <p className="desc" style={{ padding: 16 }}>No skills match.</p>}
+      <div className="stable" role="table" aria-label={mine ? 'My skills' : 'Skills library'}>
+        <div className="srow shead" role="row"><span role="columnheader">Skill</span><span role="columnheader">Team</span><span role="columnheader">Cleared for</span><span role="columnheader">{mine ? 'Your runs' : 'Uses'}</span><span role="columnheader">Accepted</span><span role="columnheader"><span className="sronly">Try it</span></span></div>
+        {list.length ? list.map((s) => <SkillRow key={s.id} s={s} mine={mine} />) : <div role="row"><p role="cell" className="desc" style={{ padding: 16 }}>No skills match.</p></div>}
       </div>
     </>
   );

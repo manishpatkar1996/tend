@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
 
 // Read-only accessibility check on the main pages: no serious or critical axe violations.
-const PAGES = ['/', '/workflows', '/workflows/nda', '/workflows/nda?tab=runs', '/workflows/nda?tab=settings', '/access', '/access?tab=permissions', '/chat', '/workflows/new', '/skills/nda'];
+const PAGES = ['/', '/workflows', '/workflows?tab=all', '/workflows/nda', '/workflows/nda?tab=runs', '/workflows/nda?tab=settings', '/access', '/access?tab=permissions', '/chat', '/workflows/new', '/skills/nda'];
 
 test('main pages have no serious accessibility problems', async ({ page }) => {
   test.setTimeout(120000);
@@ -52,6 +52,36 @@ test('Adoption has no serious accessibility problems', async ({ page }) => {
   await page.goto('/adoption');
   await expect(page.getByRole('img', { name: /^Daily cash breaks, 3 Nov: \d+%$/ })).toBeVisible();
   expect(found, found.join('\n')).toEqual([]);
+});
+
+// The skills tables and Home's week are tables to a screen reader: column headers, a link that is still a link, and words where the screen shows dots.
+test('the skills tables and Home\u2019s week read as tables', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // Home's Week view: each workflow's name heads its row and stays a link; a dot reads as what it means.
+  await page.getByRole('tab', { name: 'Week' }).filter({ visible: true }).click();
+  const week = page.getByRole('table', { name: 'Your work across the week' });
+  await expect(week.getByRole('columnheader', { name: 'Mon' })).toBeVisible();
+  const row = week.getByRole('row', { name: /^Daily cash breaks/ });
+  await expect(row.getByRole('rowheader').getByRole('link', { name: 'Daily cash breaks' })).toBeVisible();
+  await expect(row.getByRole('cell').first()).toHaveText('Done with Tend');
+  await expect(week.getByRole('row', { name: /^Corporate action breaks/ }).getByRole('cell', { name: 'No skill yet' })).toHaveCount(1);
+  let r = await new AxeBuilder({ page }).include('.cloud').withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
+  expect(r.violations.map((v) => `week ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  // Mike opens on My skills: a table with named columns and a cell per value, also when the search finds nothing.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/workflows');
+  const mine = page.getByRole('table', { name: 'My skills' });
+  await expect(mine.getByRole('columnheader', { name: 'Your runs' })).toBeVisible();
+  await expect(mine.getByRole('columnheader', { name: 'Try it' })).toHaveCount(1);
+  await expect(mine.getByRole('row', { name: /^Match and explain cash breaks/ }).getByRole('cell').getByRole('link', { name: 'Try Match and explain cash breaks' })).toBeVisible();
+  await page.locator('#skill-search').filter({ visible: true }).fill('nothing like this');
+  await expect(mine.getByRole('cell', { name: 'No skills match.' })).toBeVisible();
+  r = await new AxeBuilder({ page }).include('.stable').withTags(['wcag2a', 'wcag2aa', 'best-practice']).analyze();
+  expect(r.violations.map((v) => `skills ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
 });
 
 // Home and the new-chat page: headings in order, landmarks named apart, the Quality table's last column named.
