@@ -197,3 +197,20 @@ test('an action on a chat that\u2019s gone (reset or switched away elsewhere) sh
   await expect(page.getByRole('heading', { name: 'That page isn\u2019t here' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Home' })).toBeVisible();
 });
+
+test('after a skill answers on its own, follow-ups ask about that answer and the summary names its next step', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Run a workflow or pick a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /^Match position breaks Compare/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await expect(page.getByText('The file lists 86 positions')).toBeVisible();
+  await page.locator('#composer-input').filter({ visible: true }).fill('What\u2019s left?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('Next: Draft a custodian query.', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  // Not "What can Tend do for cash breaks?": the chat already has an answer to ask about.
+  await expect(reply.getByRole('group', { name: 'Suggested questions' }).getByRole('button')).toHaveText(['Summarise where this stands', 'What did my last runs find?']);
+});

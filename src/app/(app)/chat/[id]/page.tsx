@@ -35,7 +35,7 @@ async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const msgs: ChatMsg[] = rows.map((m) => ({ id: m.id, kind: m.kind, payload: m.payload, fresh: isFresh(m.createdAt) }));
   const skillMap: Record<string, SkillInfo> = Object.fromEntries(skills.map((k) => [k.id, { name: k.name, version: k.liveVersion, cleared: k.clearedFor }]));
-  const docMap: Record<string, DocInfo> = Object.fromEntries(docs.map((d) => [d.id, { id: d.id, fileName: d.fileName, who: d.who, title: d.title, lines: d.lines, couldnt: d.couldnt }]));
+  const docMap: Record<string, DocInfo> = Object.fromEntries(docs.map((d) => [d.id, { id: d.id, fileName: d.fileName, who: d.who, title: d.title, kind: d.kind, lines: d.lines, couldnt: d.couldnt }]));
   const used = new Set(chats.map((c) => c.documentId));
   const pickable = ['larkspur', 'corvane'].filter((k) => !used.has(k) && (k === 'larkspur' || s.day >= 1));
   const wf = chat.workflowId ? wfs.find((w) => w.id === chat.workflowId) : null;

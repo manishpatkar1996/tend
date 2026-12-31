@@ -104,13 +104,17 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
 
 /** A deterministic reply for mock mode, built from the same context the model would get. */
 export type MockDoc = { title: string; who: string; kind: string; lines: [number, string, string][] };
-export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[] }) {
+/** A single skill's answer in the chat (Priya's question, the position file, a draft nudge): its card, with the next step it offers. */
+export type MockAnswer = { title: string; body: string; next: string | null; draft: boolean; ok: boolean };
+export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer }) {
   const r = ctx.review;
   const status = (f: Finding) => r!.edits[f.check] ?? f.status;
+  // A corporate action is a notice, and nothing on it is queried: the next step is booking it.
+  const notice = r?.skillId === 'license' || ctx.doc?.kind === 'corporate_action';
   const cite = (f: Finding) => `${f.name ?? f.check}${f.line ? ` (line ${f.line})` : ''}: ${f.note.replace(/\.?$/, '.')}`;
   if (r && /explained/i.test(text)) {
     const ex = r.findings.filter((f) => ['amber', 'couldnt'].includes(status(f)));
-    return ex.length ? `${ex.length === 1 ? 'One line is' : `${ex.length} lines are`} explained: ${ex.length === 1 ? 'it differs' : 'they differ'} from the ledger, and Tend found the reason on the statement:\n${ex.map((f) => `- ${cite(f)}`).join('\n')}\n\nIf a reason looks wrong, tap the status to change it.` : 'Nothing is explained. Every line is matched or open.';
+    return ex.length ? `${ex.length === 1 ? 'One line is' : `${ex.length} lines are`} explained: ${ex.length === 1 ? 'it differs' : 'they differ'} from the ledger, and Tend found the reason on the ${notice ? 'notice' : 'statement'}:\n${ex.map((f) => `- ${cite(f)}`).join('\n')}\n\nIf a reason looks wrong, tap the status to change it.` : 'Nothing is explained. Every line is matched or open.';
   }
   if (/after (sending|i send|you send)|sent the query/i.test(text)) {
     return `Send it from your email: Tend drafts, it never sends. When ${ctx.who ?? 'the custodian'} replies, clear the break in the ledger. Until then it stays open, and a break still open after a few days comes up in the Weekly aged-breaks review.`;
@@ -147,7 +151,19 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
     if (ctx.review) {
       const f = ctx.review.findings.map((x) => ctx.review!.edits[x.check] ?? x.status);
       const n = (s: string) => f.filter((x) => x === s).length;
-      return `${ctx.title}: ${n('fine')} lines matched, ${n('amber')} explained, ${n('red')} open. ${ctx.review.accepted ? 'You accepted the review.' : 'The review is waiting for you to accept it.'}${ctx.hasDraft ? ' The custodian query is drafted; send it from your email, then clear the breaks in the ledger.' : ctx.review.accepted ? ' Next: Draft a custodian query, then clear the breaks in the ledger.' : ''}`;
+      const next = !ctx.review.accepted ? ''
+        : notice ? ' Next: book the corporate action in the ledger; Tend never books it.'
+        : ctx.hasDraft ? ' The custodian query is drafted; send it from your email, then clear the breaks in the ledger.'
+        : n('red') ? ' Next: Draft a custodian query, then clear the breaks in the ledger.'
+        : ' Nothing is open, so there\u2019s nothing to query.';
+      return `${ctx.title}: ${n('fine')} lines matched, ${n('amber')} explained, ${n('red')} open. ${ctx.review.accepted ? 'You accepted the review.' : 'The review is waiting for you to accept it.'}${next}`;
+    }
+    if (ctx.answer) {
+      const a = ctx.answer;
+      if (a.draft) return `${a.title} is ready${a.ok ? ' and accepted' : ''}. Send it from your email: Tend drafts, it never sends.`;
+      const [head, ...rest] = a.body.split('\n').filter((l) => l.trim());
+      const list = head.endsWith(':') ? `\n${rest.map((l) => `- ${l.replace(/^\s*[\u2022-]\s*/, '')}`).join('\n')}` : '';
+      return `${a.title}: ${head}${list}${a.ok ? '\n\nYou accepted it.' : ''}${a.next ? `${a.ok ? ' ' : '\n\n'}Next: ${a.next}.` : ''}`;
     }
     if (ctx.workflowStarted) return 'You started Daily cash breaks, but there are no new statements in the custodian inbox to run it on. Attach a statement with + and I\u2019ll gather the inputs, match it and draft a custodian query for anything still open.';
     return 'Nothing has run in this chat yet. Attach a document with +, or type @ to run a workflow or use a skill.';
@@ -244,13 +260,16 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
     else messages.push(i === history.length - 2 ? { ...m, providerOptions: CACHE } as ModelMessage : m);
   });
 
-  const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId));
+  const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
+  const ans = rows.filter((r) => r.kind === 'canned').pop()?.payload as { key?: string; ok?: boolean } | undefined;
+  const k = ans?.key ? CANNED[ans.key] : undefined;
+  const answer: MockAnswer | undefined = k && { title: k.title, body: k.body, next: k.next?.[0] ?? null, draft: k.skill === 'reply' || k.skill === 'email', ok: !!ans?.ok };
   const who = review && !live && !o.model ? (await db.select({ who: t.documents.who }).from(t.documents).where(eq(t.documents.id, review.docId)))[0]?.who : undefined;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
-      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name) }))));
+      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
