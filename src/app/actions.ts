@@ -168,9 +168,11 @@ export async function undoSuggestion(id: string) {
   refresh();
 }
 
-/** Replace a workflow's steps with the edited list (in order). */
+/** Replace a workflow's steps with the edited list (in order). Only the owner's workflows change, as with its settings. */
 export async function saveWorkflowSteps(workflowId: string, steps: { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean }[]) {
-  const db = await getDb();
+  const o = await ownWorkflow(workflowId);
+  if (!o) return;
+  const { db } = o;
   const { workflowSteps: ws } = await import('@/db/schema');
   const clean = steps.filter((s) => s.name.trim()).map((s, position) => ({ workflowId, position, name: s.name.trim().slice(0, 120), kind: ['tend', 'skill', 'you', 'gap'].includes(s.kind) ? s.kind : 'you', skillId: s.kind === 'skill' ? s.skillId : null, description: s.description || null, whenText: s.whenText || null, produces: s.produces || null, gate: s.kind === 'you' ? true : !!s.gate }));
   await db.delete(ws).where(eq(ws.workflowId, workflowId));
