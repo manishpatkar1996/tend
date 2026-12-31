@@ -375,7 +375,7 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect.poll(() => fork.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 720 });
   await btn(page, 'Fork Match and explain cash breaks into a corporate action skill').click();
-  await expect(page.getByText('Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.')).toBeVisible();
+  await expect(page.getByText('Match corporate action breaks v1.1 now does step 2, Match the corporate action, in your Corporate action breaks workflow.')).toBeVisible();
   // Forked but not matched yet: Home keeps the split on Today with Continue back to this chat.
   const licChat = new URL(page.url()).pathname;
   await page.getByRole('link', { name: 'Home' }).click();

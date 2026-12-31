@@ -408,6 +408,11 @@ test('setup: every step is clean for axe, and Enter carries focus to the next st
   await scan('Your work');
   await press('That’s my work', 'Tend can do part of it');
   await scan('What Tend can do');
+  // Each card's times sit on one line at its foot, so the three line up side by side.
+  const times = page.locator('.obtime');
+  await expect(times).toHaveCount(3);
+  const boxes = await times.evaluateAll((els) => els.map((e) => [Math.round(e.getBoundingClientRect().bottom), Math.round(e.querySelector('b')!.getBoundingClientRect().top)]));
+  expect(new Set(boxes.map((b) => b.join(','))).size, JSON.stringify(boxes)).toBe(1);
   await press('See how it gets better', 'It gets better');
   await page.waitForTimeout(3800); // the loop lights up step by step
   await scan('It gets better');

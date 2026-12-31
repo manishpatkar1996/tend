@@ -256,7 +256,7 @@ function Msg({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
       {!p.done && !ctx.hasRun && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{ctx.skills.license
         ? <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>
         : <button className="btn pri" disabled={pending} onClick={() => run(() => act.forkAction(ctx.chatId, m.id))}>{pending ? 'Forking\u2026' : 'Fork Match and explain cash breaks into a corporate action skill'}</button>}</div>}</div>;
-    case 'forked': return <div className="offer"><div><b>Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow.</b> It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
+    case 'forked': return <div className="offer"><div><b>Match corporate action breaks v1.1 now does step 2, Match the corporate action, in your Corporate action breaks workflow.</b> It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. It&rsquo;s marked &ldquo;not yet checked&rdquo; until it has 3 accepted answers.</div>
       <div className="acts">{!ctx.hasRun && <button className="btn pri" disabled={pending} onClick={() => run(() => act.checkCreditNoteAction(ctx.chatId))}>{pending ? 'Matching\u2026' : 'Match the corporate action with it'}</button>}<Link className="btn" href={skillPath('license')}>Open the skill</Link></div></div>;
     default: return null;
   }

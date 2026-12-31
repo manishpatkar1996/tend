@@ -1039,12 +1039,13 @@ h2{letter-spacing:-.02em}
 .obscan i{display:block;height:100%;background:var(--moss);transition:width .55s ease-out}
 .obc{transition:opacity .5s,transform .5s}.obc:not(.on){transform:translateY(4px)}
 /* split */
-.obcard{animation:obin .45s both}
+.obcard{animation:obin .45s both;display:flex;flex-direction:column}
 .obshare{display:flex;gap:2px;height:26px;margin:4px 0 12px}
 .obshare i{display:flex;align-items:center;padding:0 8px;font:600 11px var(--sans);font-style:normal;transform-origin:left;animation:grow .8s .2s cubic-bezier(.2,.7,.2,1) both}
 .obshare i.t{background:var(--moss);color:var(--moss-ink);border-radius:4px 0 0 4px}
 .obshare i.y{background:var(--side);border:1px solid var(--line);color:var(--muted);border-radius:0 4px 4px 0;justify-content:flex-end}
-.obtime{margin:12px 0 0;font-size:13.5px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+/* Times sit at the foot of each card, with where they come from on its own line, so the three cards line up. */
+.obtime{margin:auto 0 0;padding-top:12px;font-size:13.5px;display:flex;gap:4px 8px;align-items:baseline;flex-wrap:wrap}.obtime .desc{flex-basis:100%}
 .obtime s{color:var(--muted);font-family:var(--mono)}.obtime b{font-family:var(--mono);color:var(--moss)}
 /* loop */
 .obloop2{list-style:none;margin:20px 0 14px;padding:0;display:grid;gap:10px;counter-reset:lp}

@@ -53,7 +53,7 @@ describe('what the chat model reads', () => {
     await chat.forkCreditNote(db, 'sarah', 2, id, (await last(id, 'wrongskill')).id);
     await chat.checkCreditNote(db, 'sarah', 2, id);
     const text = await seen(id);
-    expect(text).toContain('[Forked Match and explain cash breaks into Match corporate action breaks v1.1, now step 1 of the Corporate action breaks workflow.');
+    expect(text).toContain('[Forked Match and explain cash breaks into Match corporate action breaks v1.1, which now does step 2, Match the corporate action, in the Corporate action breaks workflow.');
     expect(text).toMatch(/\[Review: Match corporate action breaks v1\.1 on [^\]]*notice\./);
     expect(text).not.toMatch(/Review: Match and explain cash breaks/);
 

@@ -444,7 +444,7 @@ export async function rerunWithLiveSkill(db: Db, personaId: string, documentId: 
   return c.id;
 }
 
-/** Fork Match and explain cash breaks into Match corporate action breaks: a new skill, step 1 of the Corporate action breaks workflow, not yet checked. */
+/** Fork Match and explain cash breaks into Match corporate action breaks: a new skill for step 2 (Match the corporate action) of the Corporate action breaks workflow, not yet checked. */
 export async function forkCreditNote(db: Db, personaId: string, day: number, chatId: string, msgId: number) {
   await getChat(db, chatId, personaId);
   const m = await msgById(db, chatId, msgId);
@@ -476,7 +476,7 @@ export async function checkCreditNote(db: Db, personaId: string, day: number, ch
   await refreshNoticeLantern(db, chatId);
 }
 
-/** Create Match corporate action breaks (forked from Match and explain cash breaks) if it doesn't exist, and make it step 1 of Corporate action breaks. */
+/** Create Match corporate action breaks (forked from Match and explain cash breaks) if it doesn't exist, and make it the skill for Corporate action breaks' Match the corporate action step. */
 export async function ensureCreditNoteSkill(db: Db, personaId: string, day: number) {
   const [persona] = await db.select().from(t.personas).where(eq(t.personas.id, personaId));
   const [exists] = await db.select().from(t.skills).where(eq(t.skills.id, 'license'));
