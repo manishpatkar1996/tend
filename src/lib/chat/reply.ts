@@ -46,7 +46,7 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
     }
     case 'wrap': return `[What Tend took from the chat] ${(p.items as WrapItem[]).map((i) => `${i.k}: ${i.t}${i.res ? ` (${i.res})` : ''}`).join(' | ')}`;
     case 'draft': return `[Draft email to ${p.who}, not sent]\n${p.body}`;
-    case 'canned': { const k = CANNED[p.key as string]; return k ? `[${k.title}${p.ok ? ', accepted' : ''}]\n${k.body}` : null; }
+    case 'canned': { const k = CANNED[p.key as string]; return k ? `[${k.title}${p.ok ? ', accepted' : p.wrong ? ', marked not right by the person: don\u2019t treat it as correct; tonight\u2019s run looks at it' : ''}]\n${k.body}` : null; }
     case 'how': return '[Listed skills for cash breaks: Match and explain cash breaks, Draft a custodian query, Match position breaks]';
     case 'wrongskill': return `[Said this is a corporate action, not a cash statement; Match and explain cash breaks is the wrong skill. Some of its checks still apply. No corporate action skill yet${names.sk.has('license') ? ' at the time; Match corporate action breaks has been forked since' : ''}.]`;
     case 'note': return `[Note] ${p.text}`;
@@ -105,7 +105,7 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
 /** A deterministic reply for mock mode, built from the same context the model would get. */
 export type MockDoc = { title: string; who: string; kind: string; lines: [number, string, string][] };
 /** A single skill's answer in the chat (Priya's question, the position file, a draft nudge): its card, with the next step it offers. */
-export type MockAnswer = { title: string; body: string; next: string | null; draft: boolean; ok: boolean };
+export type MockAnswer = { title: string; body: string; next: string | null; draft: boolean; ok: boolean; wrong?: boolean };
 export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer }) {
   const r = ctx.review;
   const status = (f: Finding) => r!.edits[f.check] ?? f.status;
@@ -160,6 +160,10 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
     }
     if (ctx.answer) {
       const a = ctx.answer;
+      // Marked not right: no next step that builds on it, and a draft isn't ready to send.
+      if (a.wrong) return a.draft
+        ? `You marked this draft as not right, so don\u2019t send it as it is: edit it in your email first. Tonight\u2019s run looks at what was wrong.`
+        : `You marked this answer as not right, so check it against the source yourself before you clear anything. Tonight\u2019s run looks at what was wrong.`;
       if (a.draft) return `${a.title} is ready${a.ok ? ' and accepted' : ''}. Send it from your email: Tend drafts, it never sends.`;
       const [head, ...rest] = a.body.split('\n').filter((l) => l.trim());
       const list = head.endsWith(':') ? `\n${rest.map((l) => `- ${l.replace(/^\s*[\u2022-]\s*/, '')}`).join('\n')}` : '';
@@ -262,9 +266,9 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
 
   const rows = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id));
   const review = rows.filter((r) => r.kind === 'review').pop()?.payload as unknown as ReviewPayload | undefined;
-  const ans = rows.filter((r) => r.kind === 'canned').pop()?.payload as { key?: string; ok?: boolean } | undefined;
+  const ans = rows.filter((r) => r.kind === 'canned').pop()?.payload as { key?: string; ok?: boolean; wrong?: boolean } | undefined;
   const k = ans?.key ? CANNED[ans.key] : undefined;
-  const answer: MockAnswer | undefined = k && { title: k.title, body: k.body, next: k.next?.[0] ?? null, draft: k.skill === 'reply' || k.skill === 'email', ok: !!ans?.ok };
+  const answer: MockAnswer | undefined = k && { title: k.title, body: k.body, next: k.next?.[0] ?? null, draft: k.skill === 'reply' || k.skill === 'email', ok: !!ans?.ok, wrong: !!ans?.wrong };
   const who = review && !live && !o.model ? (await db.select({ who: t.documents.who }).from(t.documents).where(eq(t.documents.id, review.docId)))[0]?.who : undefined;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)

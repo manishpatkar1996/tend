@@ -65,6 +65,16 @@ describe('what the chat model reads', () => {
     expect(await seen(skill)).toContain('(chose the skill Draft a custodian query)');
   });
 
+  it('a single skill\u2019s answer reaches the model with what the person said about it', async () => {
+    const id = (await chat.openTask(db, 'sarah', 3, 'in-sab'))!;
+    expect(await seen(id)).toMatch(/\[Halden Prime: Fund A cash statement\]/);
+    await chat.rejectCanned(db, 'sarah', id, (await last(id, 'canned')).id);
+    expect(await seen(id)).toContain('[Halden Prime: Fund A cash statement, marked not right by the person: don\u2019t treat it as correct; tonight\u2019s run looks at it]');
+    const ok = (await chat.openTask(db, 'sarah', 3, 'in-kes-thu'))!;
+    await chat.acceptCanned(db, 'sarah', ok, (await last(ok, 'canned')).id);
+    expect(await seen(ok)).toContain('[Northbridge Custody: Fund A cash statement, accepted]');
+  });
+
   it('a wire routed to Treasury reaches the model', async () => {
     const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
     await db.insert(schema.chatMessages).values({ chatId: id, personaId: 'mike', kind: 'esc', payload: {} });

@@ -213,4 +213,11 @@ test('after a skill answers on its own, follow-ups ask about that answer and the
   await expect(page.locator('.a.live')).toHaveCount(0);
   // Not "What can Tend do for cash breaks?": the chat already has an answer to ask about.
   await expect(reply.getByRole('group', { name: 'Suggested questions' }).getByRole('button')).toHaveText(['Summarise where this stands', 'What did my last runs find?']);
+  // Marked not right, the answer is no longer summed up as correct with a next step built on it.
+  await page.getByRole('button', { name: 'Not right' }).filter({ visible: true }).click();
+  await expect(page.locator('.pill', { hasText: 'Noted as not right' }).filter({ visible: true })).toBeVisible();
+  await reply.getByRole('button', { name: 'Summarise where this stands' }).click();
+  const after = page.locator('.a.reply').last();
+  await expect(after).toContainText('You marked this answer as not right, so check it against the source yourself', { timeout: 15000 });
+  await expect(after).not.toContainText('Next:');
 });
