@@ -258,3 +258,14 @@ Each names its user problem. The ones being built next are ordered in `docs/ROAD
 - Learned: a screenshot diff with the new CSS injected and removed at runtime (`addStyleTag`, then remove) checks a global style change across many pages in one pass, no second build. Compare `getBoundingClientRect()` of a fixed panel before and after scrolling: a "fixed" panel that moves has a transformed ancestor (walk up and print `getComputedStyle(a).transform`).
 - Next: H (copy and accessibility): run 39's "step 1" (the forked card) against "Step 2" (Run workflow's message) for the same step, and run 41's setup card that wraps at 1440 px. Then I (code health).
 
+
+### Run 43, 31 Dec 2026, 06:05 IST (scheduled hourly run)
+- Start: main green (CI and Vercel on #86's merge), no open PRs.
+- Focus: H (copy and accessibility): run 39's "step 1" against "Step 2" for the same step, run 41's setup card that wrapped at 1440 px, then axe (`wcag2a`, `wcag2aa`, `best-practice`, every impact) and a scan of every visible button, tab and menu label for exclamation marks and Title Case, as Sarah on 12 pages and Alex on Home and every Adoption tab.
+- Fixed (PR in this branch):
+  - Untrue copy: after the fork, the chat said "Match corporate action breaks v1.1 is now step 1 of your Corporate action breaks workflow", while the workflow page shows that step as "Step 2" (a gather step comes first) and Run workflow says "Step 2, Match the corporate action". The card now says "now does step 2, Match the corporate action, in your Corporate action breaks workflow"; the model's line for the card and the code comments say the same. Hurts Sarah (two numbers for one step, on the day she makes her first skill) and adoption (Tend explaining itself has to match what the page shows).
+  - Polish: on "Tend can do part of it", the middle card's "each time, from your last 30 days" wrapped under its times while the other two fit on one line, and the times sat at different heights. The times now sit at each card's foot with the source on its own line, so the three cards line up (same at 1280, 1024 and 390 px).
+  - Tests: the story checks the new fork copy; the setup accessibility test checks the three cards' times line up.
+- Not a problem: axe reported nothing at any impact (best-practice included) on any page audited, in either persona; no button, tab or menu label broke the writing rules.
+- Learned: an audit spec that waits for `h1` after signing in scans the login page (its `h1` matches first) and reports the same `region` findings on every "page"; wait for Home's heading, as the a11y tests do. When findings repeat identically across pages, suspect the script before the app.
+- Next: I (code health). Then A again with the last week's changes (Thursday after a full story, and a day where nothing was done).

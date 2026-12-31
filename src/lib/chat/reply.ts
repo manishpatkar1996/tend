@@ -58,7 +58,7 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
       return `[Skill updated from the person's correction: ${skill(o.skillId)} ${vs(o.version)}, rule added: "${o.rule}". ${o.total ? `Checked against ${o.total} saved answers: ${o.pass} still right.` : 'No saved answers to check against yet.'} Applied; everyone using the skill gets it from now on. The person can undo it.]`;
     }
     case 'esc': return '[Routed to Treasury: Halden\u2019s wire used settlement instructions that aren\u2019t on the approved list. Treasury confirms them by call-back, using the number already on file, before anything settles. Nothing was paid or sent.]';
-    case 'forked': return `[Forked Match and explain cash breaks into ${skill('license')} v1.1, now step 1 of the Corporate action breaks workflow. It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. Marked not yet checked until it has 3 accepted answers.]`;
+    case 'forked': return `[Forked Match and explain cash breaks into ${skill('license')} v1.1, which now does step 2, Match the corporate action, in the Corporate action breaks workflow. It keeps the cash checks that apply and adds the event, the position before and after, and cash in lieu. Marked not yet checked until it has 3 accepted answers.]`;
     case 'feedback': return p.done ? `[Feedback on this run: ${p.answer}${(p.reasons as string[] | undefined)?.length ? `, ${(p.reasons as string[]).join(', ')}` : ''}]` : null;
     default: return null;
   }
