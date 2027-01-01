@@ -134,6 +134,28 @@ export function skillAnswers(payloads: Record<string, unknown>[]) {
   return { accepted, notRight, decided: accepted + notRight, waiting: payloads.length - accepted - notRight };
 }
 
+/** The question the feedback bar under a finished run asks (the chat's `Feedback`), quoted by Adoption. */
+export const RUN_FEEDBACK_QUESTION = 'Did this run do what you needed?';
+
+/** The reason each Partly or No answer was given (`runFeedback.cause`), in the words of the bar's reason buttons. */
+const FEEDBACK_CAUSE: Record<string, string> = { wrong_answer: 'wrong answer', missing_input: 'missing input', slow: 'too slow', wrong_skill: 'wrong skill', other: 'other' };
+
+/**
+ * What the answers that weren't Yes said, for Adoption's live feedback figure: "1 said Partly. Why: wrong answer (1)".
+ * Empty when every answer was Yes. The reasons add up to the Partly and No answers (one cause each, most first).
+ */
+export function feedbackNotYesLine(rows: { answer: string; cause: string | null }[]) {
+  const notYes = rows.filter((r) => r.answer !== 'yes');
+  if (!notYes.length) return '';
+  const partly = notYes.filter((r) => r.answer === 'partly').length;
+  const no = notYes.length - partly;
+  const said = [partly ? `${partly} said Partly` : '', no ? `${no} said No` : ''].filter(Boolean).join(', ');
+  const causes: Record<string, number> = {};
+  for (const r of notYes) { const k = FEEDBACK_CAUSE[r.cause ?? 'other'] ?? 'other'; causes[k] = (causes[k] ?? 0) + 1; }
+  const why = Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join(', ');
+  return `${said}. Why: ${why}`;
+}
+
 /** "1 run", "2 runs". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

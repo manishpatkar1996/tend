@@ -170,6 +170,12 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   await expect(offer).toContainText('Undone. Match and explain cash breaks is back to v1.3.');
   await page.getByRole('button', { name: 'Draft a custodian query' }).click();
   await expect(page.locator('.formcard', { hasText: 'Hi Tom' })).toBeVisible();
+  // Adoption quotes the question the bar asked, and says what the answer that wasn't Yes said and why.
+  await page.goto('/adoption');
+  const live = page.getByRole('region', { name: 'Live from this demo' });
+  await expect(live).toContainText('said Yes to \u201cDid this run do what you needed?\u201d');
+  await expect(live).toContainText('1 said Partly. Why: wrong answer (1)');
+  await expect(live).not.toContainText('Was this right');
 });
 
 test('@ runs a workflow and a single skill answers with a next step', async ({ page }) => {
