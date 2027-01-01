@@ -355,8 +355,11 @@ test('keyboard focus stays near a chat button that disappears or disables when p
   await expect(page.locator('.review .rrow .st').first()).toBeFocused();
   // A Lantern step, once done, stays disabled: focus moves to the next step.
   const lan = page.getByRole('complementary', { name: 'Lantern' });
+  // Daily cash breaks is Sarah's, so Mike isn't offered her 07:30 rule: Lantern says whose rules they are.
+  await expect(lan.getByRole('button', { name: /Add a rule/ })).toHaveCount(0);
+  await expect(lan).toContainText('Daily cash breaks is Sarah\u2019s workflow, so its input rules are Sarah\u2019s to change.');
   await press(/Draft a query/, lan);
-  await expect(lan.getByRole('button', { name: /Add a rule/ })).toBeFocused();
+  await expect(lan.getByRole('button', { name: 'Ask Tend about this run' })).toBeFocused();
   // Keep this right becomes Pinned: focus goes to Accept beside it.
   await press('Keep this right', page.locator('.review'));
   await expect(page.locator('.review').getByRole('button', { name: 'Accept', exact: true })).toBeFocused();

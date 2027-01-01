@@ -17,7 +17,7 @@ const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
 export const vs = (n: number) => `v1.${n}`;
 export type ChatInput = { text?: string; documentId?: string | null; skillId?: string | null; workflowId?: string | null };
-export type WrapItem = { k: 'gap' | 'context' | 'tonight' | 'keeper'; state: 'ask' | 'done'; t: string; d?: string; res?: string; rule?: string };
+export type WrapItem = { k: 'gap' | 'context' | 'tonight' | 'keeper'; state: 'ask' | 'done'; t: string; d?: string; res?: string; rule?: string; notOwner?: boolean };
 export type ReviewPayload = { runId: number; docId: string; skillId?: string; version: number; findings: Finding[]; edits: Record<string, FindingStatus>; flags: Record<string, string>; accepted: boolean; pinned: boolean; rerun?: boolean; tokens?: number; cost?: number };
 
 const ENTITY = 'Fund A';
@@ -258,7 +258,8 @@ export async function submitForm(db: Db, personaId: string, chatId: string, msgI
   const [after] = await db.select().from(t.runs).where(eq(t.runs.id, run.id));
   const st = after.state as RunState;
   if (after.status === 'needs_input' && st.needs?.kind === 'inputs') await openLantern(db, personaId, chatId, run.id, 'stopped_input', d.who);
-  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: st.needs.rule ? `Waiting, as your input rule asks. ${st.needs.why ?? ''} Run it again when it arrives, or turn the rule off in the workflow\u2019s settings.` : `Daily cash breaks needs the ${st.needs.missing.join(' and ')} before it matches this statement. Ask the custodian for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
+  const held = after.status === 'needs_input' && st.needs?.kind === 'inputs' && st.needs.rule ? await ruleOwner(db, after.workflowId ?? 'nda', personaId) : null;
+  if (after.status === 'needs_input' && st.needs?.kind === 'inputs') return void (await add(db, chatId, personaId, 'assistant', { text: st.needs.rule ? (held?.own === false ? `Waiting, as ${held.first}\u2019s input rule on ${held.wfName} asks. ${st.needs.why ?? ''} Run it again when it arrives. The rule is ${held.first}\u2019s to change.` : `Waiting, as your input rule asks. ${st.needs.why ?? ''} Run it again when it arrives, or turn the rule off in the workflow\u2019s settings.`) : `Daily cash breaks needs the ${st.needs.missing.join(' and ')} before it matches this statement. Ask the custodian for it, or change the workflow\u2019s inputs if it shouldn\u2019t be required.` }));
   if (after.status === 'failed' || !st.findings) return void (await add(db, chatId, personaId, 'assistant', { text: `The check didn\u2019t finish${await failReason(db, run.id)}. Try again in a moment.` }));
   const steps = await db.select().from(t.runSteps).where(eq(t.runSteps.runId, run.id));
   const tokens = steps.reduce((n, x) => n + (x.tokensIn ?? 0) + (x.tokensOut ?? 0), 0);
@@ -351,7 +352,9 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
   const d = await doc(db, p.docId);
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, p.runId));
   const hasDraft = r.status === 'waiting' && !!(run.state as RunState).draft;
-  await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt), next: hasDraft ? 'Draft a custodian query' : null });
+  // "Make it required in Daily cash breaks" changes the workflow, so only its owner is offered it (`ruleOwner`).
+  const own = (await ruleOwner(db, 'nda', personaId)).own;
+  await add(db, chatId, personaId, 'wrap', { items: wrapItems(p, d.couldnt).map((it) => (it.k === 'context' && !own ? { ...it, notOwner: true } : it)), next: hasDraft ? 'Draft a custodian query' : null });
   if (!hasDraft && r.status === 'done') await add(db, chatId, personaId, 'note', { text: p.skillId === 'license' ? 'Matched. Book the corporate action in the ledger when you\u2019re ready; Tend never books it.' : 'Nothing to raise with the custodian. Clear the breaks in the ledger when you\u2019re ready.' });
   if (r.status === 'failed') await add(db, chatId, personaId, 'assistant', { text: `The custodian query didn\u2019t finish${await failReason(db, p.runId)}.` });
   await add(db, chatId, personaId, 'feedback', { runId: p.runId, done: false });
@@ -392,6 +395,7 @@ export async function wrapChoice(db: Db, personaId: string, chatId: string, msgI
     await db.insert(t.twinFacts).values({ personaId, section: 'skill', skillId: 'nda', text: 'Wait for the EUR statement before matching', source: 'You chose it at the end of a chat', when: 'Today', usedCount: 0 });
     it.res = 'Saved to What Tend knows: wait for the EUR statement before matching.';
   } else if (choice === 'required') {
+    if (!(await ruleOwner(db, 'nda', personaId)).own) return;
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
     await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/eur statement/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
     it.res = 'Daily cash breaks now waits for the EUR statement before it matches.';
@@ -561,7 +565,7 @@ type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string
 type LanAnswer = { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string; topic: string };
 /** What a how-to answer is about: the chat's workflow by name, the skill doing its work, and whether one of its inputs
  *  arrives late enough that the 07:30 wait rule fits. `howToContext` reads these for a chat. */
-export type HowToCtx = { waitRule?: string | null; wfName?: string | null; skill?: { id: string; name: string } | null; lateInput?: boolean };
+export type HowToCtx = { waitRule?: string | null; wfName?: string | null; skill?: { id: string; name: string } | null; lateInput?: boolean; owner?: string | null };
 const CASH_CTX: HowToCtx = { wfName: 'Daily cash breaks', skill: { id: 'nda', name: 'Match and explain cash breaks' }, lateInput: true };
 export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | null {
   const x = q.toLowerCase();
@@ -570,13 +574,15 @@ export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | n
   // "How do I stop it waiting…" asks to turn a rule off, not to add one.
   const off = /\b(stop|turn off|switch off|remove|delete|disable|without)\b/.test(x);
   // A 07:30 rule that's already on isn't offered again: say it's on instead.
-  const on = c.waitRule ? ` Your rule \u201c${c.waitRule}\u201d is on.` : '';
+  const on = c.waitRule ? ` ${c.owner ? `${c.owner}\u2019s` : 'Your'} rule \u201c${c.waitRule}\u201d is on.` : '';
+  // A colleague's workflow (Mike runs Sarah's Daily cash breaks) can be read but not changed: say whose it is, offer no rule.
+  const theirs = c.owner ? ` ${c.wfName ?? 'This workflow'} is ${c.owner}\u2019s: you can read its rules, and ${c.owner} changes them.` : '';
   // The 07:30 rule waits for a statement that comes late (the EUR statement); a workflow with no such input isn't offered it.
-  const offerRule = !off && !on && !!c.lateInput;
+  const offerRule = !off && !on && !!c.lateInput && !c.owner;
   const fixes = { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') };
   const topics: [RegExp, () => LanAnswer][] = [
     // Input rules, not a skill's rule: "teach it the dividend rule" is about improving the skill.
-    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}`, todo: [{ label: settings, href: wfPath(wf, '?tab=settings') }, ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : [])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
+    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off && !c.owner ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}${theirs}`, todo: [{ label: settings, href: wfPath(wf, '?tab=settings') }, ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : [])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
     [/\bundo\b|\brevert\b|\broll ?back\b|go back|\bfixes\b|fix history/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
     // Sharing a skill with someone is about sharing, not improving it.
     [/^(?!.*\b(share|colleagues?)\b).*(\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake)/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: c.skill ? [{ label: `See what ${c.skill.name} has learned`, href: skillPath(c.skill.id) }, fixes] : [fixes], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: c.skill ? skillPath(c.skill.id) : fixes.href, learnLabel: c.skill ? `What ${c.skill.name} is good at, and not for` : 'Fixes and their history' })],
@@ -603,19 +609,29 @@ async function waitRuleOn(db: Db, wf: string) {
   return w?.inputRules.find((r) => r.on && /07:30/.test(r.text))?.text ?? null;
 }
 
+/** Whether this person may change the workflow's input rules: only its owner does (`ownWorkflow` in actions.ts). A colleague
+ *  who runs it (Mike runs Sarah's Daily cash breaks) is told whose rule it is and isn't offered one. */
+export async function ruleOwner(db: Db, wf: string, personaId: string) {
+  const [w] = await db.select({ ownerId: t.workflows.ownerId, name: t.workflows.name }).from(t.workflows).where(eq(t.workflows.id, wf));
+  const own = !w?.ownerId || w.ownerId === personaId;
+  const [o] = own || !w?.ownerId ? [] : await db.select({ first: t.personas.first }).from(t.personas).where(eq(t.personas.id, w.ownerId));
+  return { own, first: o?.first ?? 'its owner', wfName: w?.name ?? 'this workflow' };
+}
+
 /** What a how-to answer in this chat is about: its workflow (Daily cash breaks when it has none), that workflow's name,
  *  the skill doing the work (the chat's own, else the workflow's first skill that exists), whether an input arrives
  *  late (the EUR statement, "usually by 07:30"), and the 07:30 rule when it's on. */
 export async function howToContext(db: Db, chatId: string): Promise<{ wf: string; ctx: HowToCtx }> {
   const wf = await chatWorkflow(db, chatId);
-  const [c] = await db.select({ skillId: t.chats.skillId }).from(t.chats).where(eq(t.chats.id, chatId));
+  const [c] = await db.select({ skillId: t.chats.skillId, personaId: t.chats.personaId }).from(t.chats).where(eq(t.chats.id, chatId));
   const [w] = await db.select({ name: t.workflows.name, inputs: t.workflows.inputs }).from(t.workflows).where(eq(t.workflows.id, wf));
+  const who = c ? await ruleOwner(db, wf, c.personaId) : null;
   const steps = await db.select({ kind: t.workflowSteps.kind, skillId: t.workflowSteps.skillId }).from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, wf)).orderBy(asc(t.workflowSteps.position));
   const names = new Map((await db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills)).map((s) => [s.id, s.name]));
   const skillId = [c?.skillId, ...steps.filter((s) => s.kind === 'skill').map((s) => s.skillId)].find((id): id is string => !!id && names.has(id));
   return {
     wf,
-    ctx: { wfName: w?.name ?? null, skill: skillId ? { id: skillId, name: names.get(skillId)! } : null, lateInput: !!w?.inputs.some((i) => /07:30/.test(i.from)), waitRule: await waitRuleOn(db, wf) },
+    ctx: { wfName: w?.name ?? null, skill: skillId ? { id: skillId, name: names.get(skillId)! } : null, lateInput: !!w?.inputs.some((i) => /07:30/.test(i.from)), waitRule: await waitRuleOn(db, wf), owner: who && !who.own ? who.first : null },
   };
 }
 
@@ -856,7 +872,7 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
 
 /** Lantern: when a run gets stuck, a side panel explains what happened, what to do and why (spec section 9).
  *  Triggers are in code; the diagnosis is read from the run itself (which input, which rule, which workflow). */
-export async function openLantern(db: Db, personaId: string, chatId: string, runId: number, trigger: 'missing_input' | 'stopped_input', who: string) {
+export async function openLantern(db: Db, personaId: string, chatId: string, runId: number, trigger: 'missing_input' | 'stopped_input', custodian: string) {
   const prior = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
   if (prior.some((m) => ['missing_input', 'stopped_input'].includes((m.payload as { trigger?: string }).trigger ?? ''))) return;
   for (const m of prior) if (!(m.payload as { dismissed?: boolean }).dismissed) await setPayload(db, m.id, { ...m.payload, dismissed: true });
@@ -870,12 +886,16 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
   const ledger = /ledger/i.test(what);
   const needs = st.needs?.kind === 'inputs' ? st.needs : null;
   const rule = needs?.rule;
-  // Offer the 07:30 rule only for a late statement, and only when the workflow doesn't already have it switched on.
+  // Offer the 07:30 rule only for a late statement, only when the workflow doesn't already have it switched on,
+  // and only to the workflow's owner: a colleague's press would change someone else's workflow.
   const hasWaitRule = !!w?.inputRules.some((r) => r.on && /07:30/.test(r.text));
-  const offerRule = statement && !rule && !hasWaitRule;
+  const who = await ruleOwner(db, wf, personaId);
+  const offerRule = statement && !rule && !hasWaitRule && who.own;
+  const whose = who.own ? 'your' : `${who.first}\u2019s`;
+  const theirs = who.own ? '' : ` ${who.wfName} is ${who.first}\u2019s workflow, so its input rules are ${who.first}\u2019s to change.`;
   const until = rule?.match(/until (\d{1,2}:\d{2})/)?.[1];
   const happened = rule
-    ? `Tend is waiting, as your input rule asks: \u201c${rule}\u201d. The ${what} hasn\u2019t arrived, so nothing has been matched yet.`
+    ? `Tend is waiting, as ${whose} input rule asks: \u201c${rule}\u201d. The ${what} hasn\u2019t arrived, so nothing has been matched yet.`
     : trigger === 'missing_input'
       ? `The ${what} hadn\u2019t arrived when the run started at 07:05, so Tend couldn\u2019t match the lines that need it. Everything else was matched.`
       : `${w?.name ?? 'The workflow'} stopped before the match: the ${what} ${missing.length > 1 ? 'are' : 'is'} required and wasn\u2019t there.`;
@@ -884,16 +904,16 @@ export async function openLantern(db: Db, personaId: string, chatId: string, run
     : [
       ...(statement ? [{ label: `Draft a query asking for the ${what}`, action: 'query' as const }] : []),
       ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : []),
-      ...(rule ? [{ label: 'Change or turn off the rule', href: wfPath(wf, '?tab=settings') }] : []),
+      ...(rule ? [{ label: who.own ? 'Change or turn off the rule' : 'See the workflow\u2019s rules', href: wfPath(wf, '?tab=settings') }] : []),
       { label: 'Ask Tend about this run', action: 'ask' },
     ];
   const why = ledger
     ? 'Without ledger access Tend has to ask which account each time. Connected, the match starts on its own. It stays read-only.'
     : rule
-      ? `The rule stops the run so no line is matched without the ${what}${until ? `. Waiting until ${until} means one complete match instead of a second pass` : ''}. Once it\u2019s in, run the workflow again.`
+      ? `The rule stops the run so no line is matched without the ${what}${until ? `. Waiting until ${until} means one complete match instead of a second pass` : ''}. Once it\u2019s in, run the workflow again.${theirs}`
       : statement && offerRule
-        ? `${who} statements arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.`
-        : `Tend doesn\u2019t match on partial inputs. Once the ${what} ${missing.length > 1 ? 'are' : 'is'} there, run the workflow again.`;
+        ? `${custodian} statements arrived after 07:00 on 3 of the last 10 business days. Waiting until 07:30 would have caught all three.`
+        : `Tend doesn\u2019t match on partial inputs. Once the ${what} ${missing.length > 1 ? 'are' : 'is'} there, run the workflow again.${statement && !hasWaitRule ? theirs : ''}`;
   await add(db, chatId, personaId, 'lantern', {
     runId, trigger, missing,
     happened, todo, why,
@@ -917,6 +937,9 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
     return;
   }
   if (done.has(action)) return;
+  // Only the workflow's owner adds its rules; a colleague's Lantern never offers it, and a stale press changes nothing.
+  const ruleWf = action === 'rule' ? ((p.runId ? (await db.select({ w: t.runs.workflowId }).from(t.runs).where(eq(t.runs.id, p.runId)))[0]?.w : null) ?? (await chatWorkflow(db, chatId))) : null;
+  if (ruleWf && !(await ruleOwner(db, ruleWf, personaId)).own) return;
   done.add(action);
   await setPayload(db, m.id, { ...m.payload, done: [...done] });
   await db.insert(t.events).values({ runId: p.runId ?? null, type: 'lantern_action', data: { action, trigger: p.trigger, chatId } });
@@ -939,12 +962,14 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
   }
   if (action === 'ask') {
     const st = (run?.state ?? {}) as RunState;
-    const held = st.needs?.kind === 'inputs' && st.needs.rule ? ` Your input rule \u201c${st.needs.rule}\u201d is holding it.` : '';
+    const who = run ? await ruleOwner(db, run.workflowId ?? 'nda', personaId) : null;
+    const held = st.needs?.kind === 'inputs' && st.needs.rule ? ` ${who && !who.own ? `${who.first}\u2019s` : 'Your'} input rule \u201c${st.needs.rule}\u201d is holding it.` : '';
     if (!run && p.topic === 'answer') return void (await add(db, chatId, personaId, 'assistant', { text: 'Ask me anything about this answer in the message box below: why a figure is what it is, what to check against the source, or what to do next. I\u2019ll answer from this chat.' }));
     if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything.${held} Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
     const n = (s: string) => st.findings!.filter((f) => f.status === s).length;
     const miss = (p.missing ?? []).join(' and ');
-    const ruleOn = done.has('rule') || !!(await waitRuleOn(db, run.workflowId ?? 'nda'));
+    // The rule tip goes only to the owner, and only while the rule isn't on.
+    const ruleOn = done.has('rule') || !!(await waitRuleOn(db, run.workflowId ?? 'nda')) || !who?.own;
     await add(db, chatId, personaId, 'assistant', { text: `The run checked ${st.findings.length} things: ${n('fine')} matched, ${n('amber')} explained, ${n('red')} open${n('couldnt') ? `, and ${n('couldnt')} not checked${miss ? ` because the ${miss} wasn\u2019t in yet` : ''}` : ''}. ${miss ? `Once the ${miss} arrives, run the workflow again${ruleOn ? '' : ', or add the 07:30 rule so it waits next time'}.` : 'Open a line\u2019s sources in the review to see why it was called that way.'}` });
   }
 }

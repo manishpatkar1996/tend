@@ -79,13 +79,13 @@ describe('read-only tools in chat', () => {
 });
 
 describe('missing context to the workflow', () => {
-  it('makes the EUR statement a required input of Daily cash breaks', async () => {
-    const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
-    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
-    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+  it('makes the EUR statement a required input of Daily cash breaks (Sarah owns it)', async () => {
+    const id = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
+    await chat.acceptReview(db, 'sarah', id, (await last(id, 'review')).id);
     const w = await last(id, 'wrap');
     const idx = (w.payload as { items: { k: string }[] }).items.findIndex((i) => i.k === 'context');
-    await chat.wrapChoice(db, 'mike', id, w.id, idx, 'required');
+    await chat.wrapChoice(db, 'sarah', id, w.id, idx, 'required');
     const [wf] = await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'nda'));
     expect(wf.inputs.find((i) => /EUR statement/.test(i.name))?.required).toBe('Required');
     // The next Halden run stops and asks for it.

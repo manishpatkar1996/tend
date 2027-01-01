@@ -114,36 +114,36 @@ describe('creating a workflow from a procedure', () => {
 });
 
 describe('feedback and Lantern', () => {
-  it('a run with a missing EUR statement opens Lantern; its actions add a rule and draft a query', async () => {
-    const id = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
-    await chat.submitForm(db, 'mike', id, (await last(id, 'form')).id);
+  it('a run with a missing EUR statement opens Lantern; its actions add a rule (Sarah owns the workflow) and draft a query', async () => {
+    const id = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
     const lan = await last(id, 'lantern');
     expect(lan.payload).toMatchObject({ trigger: 'missing_input' });
-    await chat.lanternAct(db, 'mike', id, lan.id, 'rule');
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'rule');
     const [w] = await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'nda'));
     expect(w.inputRules.some((r) => /07:30/.test(r.text))).toBe(true);
-    await chat.lanternAct(db, 'mike', id, lan.id, 'query');
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'query');
     expect((await last(id, 'canned')).payload).toMatchObject({ key: 'lanternQuery' });
-    await chat.lanternAct(db, 'mike', id, lan.id, 'ask');
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'ask');
     expect(String((await last(id, 'assistant')).payload.text)).toMatch(/^The run checked \d+ things: \d+ matched/); // from the run, not a script
-    await chat.lanternAct(db, 'mike', id, lan.id, 'helpful');
-    await chat.lanternAct(db, 'mike', id, lan.id, 'not_helpful'); // only the first answer counts
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'helpful');
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'not_helpful'); // only the first answer counts
     const fb = (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_feedback'))).filter((e) => e.data.chatId === id);
     expect(fb).toEqual([expect.objectContaining({ data: expect.objectContaining({ helpful: true, trigger: 'missing_input' }) })]);
-    await chat.lanternAct(db, 'mike', id, lan.id, 'close');
+    await chat.lanternAct(db, 'sarah', id, lan.id, 'close');
     expect((await last(id, 'lantern')).payload).toMatchObject({ dismissed: true });
-    await chat.acceptReview(db, 'mike', id, (await last(id, 'review')).id);
+    await chat.acceptReview(db, 'sarah', id, (await last(id, 'review')).id);
     const res = (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_resolved'))).filter((e) => e.data.chatId === id);
     expect(res).toHaveLength(1);
     // The next Halden run is held by the rule: Lantern says so, doesn't offer the same rule again, and links to where it can be turned off.
-    const id2 = await chat.startChat(db, 'mike', 1, { documentId: 'corvane' });
-    await chat.submitForm(db, 'mike', id2, (await last(id2, 'form')).id);
+    const id2 = await chat.startChat(db, 'sarah', 1, { documentId: 'corvane' });
+    await chat.submitForm(db, 'sarah', id2, (await last(id2, 'form')).id);
     const held = (await last(id2, 'lantern')).payload as { trigger: string; happened: string; why: string; todo: { label: string; action?: string; href?: string }[] };
     expect(held.trigger).toBe('stopped_input');
     expect(held.happened).toMatch(/^Tend is waiting, as your input rule asks: \u201cWait until 07:30/);
     expect(held.todo.map((x) => x.action ?? x.href)).toEqual(['query', '/workflows/daily-cash-breaks?tab=settings', 'ask']);
     expect(held.why).not.toMatch(/would have caught/);
-    await chat.lanternAct(db, 'mike', id2, (await last(id2, 'lantern')).id, 'ask');
+    await chat.lanternAct(db, 'sarah', id2, (await last(id2, 'lantern')).id, 'ask');
     expect(String((await last(id2, 'assistant')).payload.text)).toMatch(/Your input rule \u201cWait until 07:30.*\u201d is holding it\./);
     // Put the workflow back for the other tests.
     await db.update(schema.workflows).set({ inputRules: w.inputRules.filter((r) => !/07:30/.test(r.text)) }).where(eq(schema.workflows.id, 'nda'));
