@@ -269,6 +269,37 @@ test.describe('Workflow page', () => {
     await expect(page.getByRole('link', { name: 'Edit steps' })).toBeVisible();
   });
 
+  test('editing a step that has no skill keeps it without one, and the form keeps a keyboard user’s place', async ({ page }) => {
+    await login(page);
+    // The corporate action step names a skill not made yet: the editor says "No skill yet", never the skill's id.
+    await page.goto('/workflows/lic?edit=1');
+    const lic = page.locator('.flowpanel [data-step="2"]');
+    await expect(lic).toContainText('No skill yet');
+    await expect(lic).not.toContainText('license');
+    await lic.getByRole('button', { name: 'Edit step 2' }).click();
+    await expect(page.getByLabel('Step name')).toBeFocused();
+    await expect(page.getByLabel('Which skill').locator('option:checked')).toHaveText('No skill yet: create one later');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+    await expect(lic.getByRole('button', { name: 'Edit step 2' })).toBeFocused();
+    // A drafted step with no skill used to get the first skill in the list (Match and explain cash breaks) when its words were edited.
+    await page.goto('/workflows/new');
+    await page.getByRole('button', { name: 'Use the sample SSI procedure' }).click();
+    const step2 = page.locator('.flowpanel [data-step="2"]');
+    await expect(step2).toContainText('No skill yet');
+    await step2.getByRole('button', { name: 'Edit step 2' }).click();
+    await page.getByLabel('Step name').fill('Check the letter is signed and on letterhead');
+    await page.getByRole('button', { name: 'Save step' }).click();
+    await expect(step2).toContainText('Check the letter is signed and on letterhead');
+    await expect(step2).toContainText('No skill yet');
+    await expect(step2).not.toContainText('Match and explain cash breaks');
+    await expect(step2.getByRole('button', { name: 'Edit step 2' })).toBeFocused();
+    // Adding a step focuses its name; Cancel goes back to the Add button.
+    await page.getByRole('button', { name: 'Add a step here' }).first().click();
+    await expect(page.getByLabel('Step name')).toBeFocused();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+    await expect(page.getByRole('button', { name: 'Add a step here' }).first()).toBeFocused();
+  });
+
   test('adds and deletes a preference', async ({ page }) => {
     await login(page);
     await page.goto('/workflows/payq');
