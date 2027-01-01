@@ -636,9 +636,19 @@ test('A statement opened and left half done stays on Today with Continue; Next l
   await expect(page).toHaveURL(/\/chat\/[^/]+$/);
   await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
   await expect(page.locator('[data-task="in-bw"] .state').filter({ visible: true })).toHaveText('Started');
+  // The aged dividend break (it carries over every day) set aside for later today.
+  const aged = page.locator('[data-task="w-nw"]').filter({ visible: true });
+  await aged.locator('.qopen').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Later today' }).click();
+  await expect(aged.locator('.state')).toHaveText('Later');
+  await expect(page.locator('.setaside').filter({ visible: true })).toContainText('to Later today');
   await btn(page, 'Next day').click();
   await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible({ timeout: 15000 });
   await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  // Tuesday morning it's back on Today, and Monday's "Moved ... Undo" note is gone. It used to stay under Later today every day after.
+  await expect(aged.locator('.state')).toHaveText('Waiting');
+  await expect(page.getByText('Later today', { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator('.setaside').filter({ visible: true })).toHaveCount(0);
   // Tuesday's position file keeps its tip but no longer says she hasn't tried the skill.
   const posTue = page.locator('[data-task="in-bw-tue"]').filter({ visible: true });
   await expect(posTue).toContainText('Position files took you about 40 minutes each last week.');
