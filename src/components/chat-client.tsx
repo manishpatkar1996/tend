@@ -9,6 +9,7 @@ import type { Finding, FindingStatus } from '@/lib/runner/types';
 import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
 import { announceAdded, reviewCounts } from '@/lib/chat/announce';
+import { draftShown } from '@/lib/chat/draft-shown';
 import { money } from '@/lib/format';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { useReplyStream, LiveReply, RichText, Suggestions, suggestionsFor, CopyButton } from './chat-stream';
@@ -18,7 +19,7 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 export type ChatMsg = { id: number; kind: string; payload: Record<string, unknown>; fresh: boolean };
 export type DocInfo = { id: string; fileName: string; who: string; title: string; kind: string; lines: [number, string, string][]; couldnt: string[] };
 export type SkillInfo = { name: string; version: number; cleared: string };
-type Ctx = { wfNames: Record<string, string>; drafted: boolean; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
+type Ctx = { wfNames: Record<string, string>; drafted: boolean; latestReview: number; hasRun: boolean; chatId: string; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; openDoc: (docId: string, line: number | null) => void; note: (t: string) => void; docId: string | null; lastAssistant: number | null; send: (text: string) => void; busy: boolean; suggestions: string[] };
 
 const vs = (n: number) => `v1.${n}`;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -187,9 +188,9 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
   const rp = reviewMsg?.payload as ReviewPayload | undefined;
   const lineStatus = rp ? rp.findings.map((f) => rp.edits[f.check] ?? f.status) : [];
-  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: msgs.some((x) => x.kind === 'draft'), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), running: msgs.some((x) => x.kind === 'inputs'), asking: msgs.some((x) => x.kind === 'form' && !x.payload.done), lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
+  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: draftShown(msgs), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), running: msgs.some((x) => x.kind === 'inputs'), asking: msgs.some((x) => x.kind === 'form' && !x.payload.done), lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
   // A workflow picked with @ or a Run button shows by name, never its id.
-  const ctx: Ctx = { wfNames: props.wfNames, drafted: msgs.some((x) => x.kind === 'draft'), hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc, note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
+  const ctx: Ctx = { wfNames: props.wfNames, drafted: draftShown(msgs), latestReview: reviewMsg?.id ?? 0, hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc, note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;
   const d = doc ? props.docs[doc.id] : null;
   return (
@@ -600,7 +601,8 @@ function Wrap({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
           </div>
         </div>
       ))}
-      {p.next && !ctx.drafted && <div className="wnext"><span className="desc">Next in Daily cash breaks</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
+      {/* Only the latest run's wrap-up offers the next step: after a re-run, the earlier run's wrap-up is history. */}
+      {p.next && !ctx.drafted && m.id > ctx.latestReview && <div className="wnext"><span className="desc">Next in Daily cash breaks</span><button className="btn" disabled={pending} onClick={() => run(() => act.emailVendorAction(ctx.chatId))}><Icon name="leaf" /> {p.next}</button></div>}
     </div>
   );
 }

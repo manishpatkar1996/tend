@@ -11,6 +11,7 @@ import { draftRule, undoVersion, updateSkill } from '@/lib/skills/update';
 import { memory, safely } from '@/lib/ai/memory';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { unfinishedRuns } from '@/lib/queries';
+import { draftShown } from './draft-shown';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -154,7 +155,7 @@ export const DRAFT_ASK = /email the vendor|custodian query|^(?:(?:can|could|woul
 export async function draftReady(db: Db, chatId: string) {
   const [c] = await db.select({ runId: t.chats.runId }).from(t.chats).where(eq(t.chats.id, chatId));
   if (!c?.runId) return false;
-  if ((await db.select({ id: t.chatMessages.id }).from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'draft')))).length) return false;
+  if (draftShown(await db.select({ kind: t.chatMessages.kind }).from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id)))) return false;
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
   const st = (run?.state ?? {}) as RunState;
   return run?.status === 'waiting' && st.waitingFor?.kind === 'ok' && !!st.draft;
@@ -365,8 +366,8 @@ export async function acceptReview(db: Db, personaId: string, chatId: string, ms
 export async function emailVendor(db: Db, personaId: string, chatId: string) {
   const c = await getChat(db, chatId, personaId);
   if (!c.runId) return;
-  const existing = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'draft')));
-  if (existing.length) return;
+  // Drafted once per run: a re-run in the same chat (after an accepted fix) drafts its own query.
+  if (draftShown(await db.select({ kind: t.chatMessages.kind }).from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(asc(t.chatMessages.id)))) return;
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
   const st = run.state as RunState;
   if (run.status !== 'waiting' || st.waitingFor?.kind !== 'ok' || !st.draft) return;
