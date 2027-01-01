@@ -277,6 +277,7 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await page.locator('[data-task="in-corv"] .qrowact button').filter({ visible: true }).click();
   await btn(page, 'Match the statement').click();
   await expect(page.getByRole('heading', { name: 'Halden Prime statement', level: 2 })).toBeVisible();
+  const haldenChat = new URL(page.url()).pathname;
   const review = page.locator('.review').filter({ visible: true });
   await review.locator('[data-check="fx"] .st').click();
   await page.locator('.menu').filter({ visible: true }).getByRole('menuitemradio', { name: 'Open' }).click();
@@ -321,6 +322,10 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(page.locator('.pagehead .skillchip')).toHaveText('v1.3');
   await expect(page.locator('.tli', { hasText: 'v1.5' })).toContainText('Suggested, not live');
   await expect(page.locator('.tli', { hasText: 'v1.3' })).not.toContainText('Suggested');
+  // She sends Tuesday's Halden query before accepting the fix.
+  await page.goto(haldenChat);
+  await page.locator('.wnext').filter({ visible: true }).getByRole('button', { name: 'Draft a custodian query' }).click();
+  await expect(page.getByText('Draft query to Halden Prime', { exact: false }).filter({ visible: true })).toHaveCount(1);
   await page.goto('/');
   const fix = page.locator('.ritem', { hasText: 'Two fixes for Match and explain cash breaks' });
   await expect(fix).toContainText('Updates skill: Match and explain cash breaks, to v1.5');
@@ -339,6 +344,17 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(reLan).toContainText('Tend has matched it. It\u2019s waiting for your review.');
   await expect(reLan).not.toContainText('EUR statement hadn\u2019t arrived');
   await expect(reLan.getByRole('button', { name: 'Go to the review' })).toBeVisible();
+  // The re-run is its own run: Tuesday's draft doesn't count for it. It reads Your review, and once she accepts it only
+  // its own wrap-up offers the custodian query (until run 80 none did, and the re-run waited for a draft forever),
+  // which drafts it and finishes the run.
+  await expect(stage(page)).toHaveText('Your review');
+  await page.locator('.review').filter({ visible: true }).last().getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(stage(page)).toHaveText('Custodian query');
+  const nextQuery = page.locator('.wnext').filter({ visible: true }).getByRole('button', { name: 'Draft a custodian query' });
+  await expect(nextQuery).toHaveCount(1);
+  await nextQuery.click();
+  await expect(page.getByText('Draft query to Halden Prime', { exact: false }).filter({ visible: true })).toHaveCount(2);
+  await expect(stage(page)).toHaveText('Done');
   // The accepted fix shows in the flow, marked new.
   await page.goto('/workflows/nda?tab=improve');
   await expect(page.locator('.newmark', { hasText: 'New in v1.5: checks for an FX fee' })).toBeVisible();

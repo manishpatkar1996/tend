@@ -15,6 +15,7 @@ import { CANNED } from '@/lib/skills/fixtures';
 import type { Finding } from '@/lib/runner/types';
 import { chatFormHelp, runStateLine, type ReviewPayload, type WrapItem } from './service';
 import type { RunState } from '@/lib/runner/types';
+import { draftShown } from './draft-shown';
 
 type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -321,7 +322,7 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
-      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine }))));
+      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };

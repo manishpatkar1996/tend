@@ -5,6 +5,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { getSession } from '@/lib/session';
 import { docMeta, composerData } from '@/lib/queries';
 import * as t from '@/db/schema';
+import { draftShown, sinceLatestReview } from '@/lib/chat/draft-shown';
 import { ChatView, type ChatMsg, type DocInfo, type SkillInfo } from '@/components/chat-client';
 
 /** Messages from the last few seconds animate in. */
@@ -12,9 +13,10 @@ const isFresh = (d: Date) => Date.now() - d.getTime() < 6000;
 
 /** Where a workflow run on a statement is: Inputs, Match, Your review, Custodian query, Done. */
 function stageOf(msgs: { kind: string; payload: Record<string, unknown> }[]) {
-  if (msgs.some((m) => m.kind === 'draft')) return 4;
+  // A re-run in the same chat starts again from its own review: only what came after the latest review counts.
+  if (draftShown(msgs)) return 4;
   const r = msgs.filter((m) => m.kind === 'review').pop();
-  if (r?.payload.accepted) return msgs.some((m) => m.kind === 'note') ? 4 : 3;
+  if (r?.payload.accepted) return sinceLatestReview(msgs).some((m) => m.kind === 'note') ? 4 : 3;
   if (r) return 2;
   if (msgs.some((m) => m.kind === 'form' && m.payload.done)) return 1;
   return 0;
