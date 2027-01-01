@@ -480,3 +480,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Code health: the workflow page's Lantern choices moved out of the page into `workflowLantern` (`src/lib/wf-lantern.ts`), with a unit test per branch.
 - Friction: with nothing stuck and an open suggestion (Position breaks on Monday), Lantern said "Nothing is stuck" with See what it learned and no word of the suggestion Needs attention showed beside it. It now says "1 suggestion waits for your review." and offers Review 1 suggestion; the step-with-no-skill branch does too. Scenario 25 in `docs/LANTERN-AUDIT.md`.
 - Tested: typecheck, lint, 218 unit (`wf-lantern.test.ts`, the open-suggestion case failing before the fix), 76 e2e (the story's Position breaks test checks Lantern before and after the suggestion is settled).
+
+## 2027-01-01: Autopilot run 72 (the workflow page's Lantern counts on Adoption)
+- Friction: Lantern opened on a workflow page saved no event, so Adoption's Lantern numbers counted only chat Lanterns. Each open by hand (button or ?) now saves a `lantern_open` with topic `workflow` and no run (`src/lib/lantern-log.ts`), and Opened by hand's note says "on a workflow page".
+- Tested: typecheck, lint, 219 unit (`lantern-by-hand.test.ts`), 76 e2e (the story's Thursday checks Adoption's note after the workflow page's Lantern is opened).

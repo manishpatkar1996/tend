@@ -119,7 +119,7 @@ export const MEASURES: Measure[] = [
   },
   {
     name: 'Lantern',
-    definition: 'Opens by trigger (opened by hand: what was on screen, such as the statement\u2019s questions or a single skill\u2019s answer), \u201cDid this help?\u201d, actions taken, and stuck runs that were accepted afterwards.',
+    definition: 'Opens by trigger (opened by hand: what was on screen, such as the statement\u2019s questions, a single skill\u2019s answer or a workflow page), \u201cDid this help?\u201d, actions taken, and stuck runs that were accepted afterwards.',
     source: 'lantern_open, lantern_feedback, lantern_action and lantern_resolved events.',
     pitfalls: [
       'Few people answer \u201cDid this help?\u201d.',

@@ -546,6 +546,8 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await page.getByRole('tab', { name: 'Lantern' }).click();
   const topics = page.getByRole('region', { name: 'How-to topics' });
   await expect(topics.locator('.barlabel')).toHaveText(['Correcting a resultHelped 1 of 1']);
+  // The workflow page's Lantern counts too: Sarah opened it twice there, beside the notice's Lantern in the chat.
+  await expect(page.locator('.barrow', { hasText: 'Opened by hand' })).toContainText('2 on a workflow page, 1 on a corporate action notice');
   await reset(page);
 });
 

@@ -317,3 +317,9 @@ export async function setTaskState(taskId: string, state: 'later' | 'not_mine' |
   await db.insert(events).values({ type: 'task_set_aside', data: { taskId, personaId, state, title: task.title, workflowId: task.workflowId } });
   refresh();
 }
+
+/** The workflow page's Lantern was opened by hand: counted on Adoption's Lantern tab. Nothing on screen changes. */
+export async function workflowLanternOpened(workflowId: string) {
+  const { logWorkflowLanternOpen } = await import('@/lib/lantern-log');
+  await logWorkflowLanternOpen(await getDb(), String(workflowId));
+}
