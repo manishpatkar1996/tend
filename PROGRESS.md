@@ -475,3 +475,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Untrue copy: a fix the night suggested (v1.4 and v1.5 of Match and explain cash breaks) read as learned before she accepted it, and after Not now: the workflow page's History showed the raw word "proposed", the skill page's What it learned listed it unmarked, Adoption gave it before/after accept rates, and the Skills library said "Learned 2 this week". They now say "Suggested, not live" (Adoption: "Not live yet"), and "Learned this week" counts only versions that went live (`src/lib/version-status.ts`). History on a workflow with no skill yet says so instead of showing nothing.
 - Tested: typecheck, lint, 206 unit (`version-status.test.ts`, the count failing before the fix), 76 e2e (the story's Wednesday checks before and after Accept).
 
+
+## 2027-01-01: Autopilot run 71 (the workflow page's Lantern points at an open suggestion)
+- Code health: the workflow page's Lantern choices moved out of the page into `workflowLantern` (`src/lib/wf-lantern.ts`), with a unit test per branch.
+- Friction: with nothing stuck and an open suggestion (Position breaks on Monday), Lantern said "Nothing is stuck" with See what it learned and no word of the suggestion Needs attention showed beside it. It now says "1 suggestion waits for your review." and offers Review 1 suggestion; the step-with-no-skill branch does too. Scenario 25 in `docs/LANTERN-AUDIT.md`.
+- Tested: typecheck, lint, 218 unit (`wf-lantern.test.ts`, the open-suggestion case failing before the fix), 76 e2e (the story's Position breaks test checks Lantern before and after the suggestion is settled).
