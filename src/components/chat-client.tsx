@@ -507,7 +507,9 @@ function LanternButton({ chatId, msgs }: { chatId: string; msgs: ChatMsg[] }) {
   const lans = msgs.filter((x) => x.kind === 'lantern');
   const lan = lans.findLast((x) => !(x.payload as LanPayload).dismissed) ?? lans.at(-1);
   const open = !!lan && !(lan.payload as LanPayload).dismissed;
-  const dot = !open && lans.some((x) => ['missing_input', 'stopped_input'].includes((x.payload as LanPayload).trigger ?? 'missing_input'));
+  // The dot is for a stuck run that's still the chat's latest: after a re-run, Monday's stuck Lantern has nothing to say.
+  const latestRun = msgs.map((x) => (x.payload as { runId?: unknown }).runId).findLast((r): r is number => typeof r === 'number');
+  const dot = !open && lans.some((x) => ['missing_input', 'stopped_input'].includes((x.payload as LanPayload).trigger ?? 'missing_input') && ((x.payload as { runId?: unknown }).runId ?? latestRun) === latestRun);
   const { pending, run } = useAct();
   // Below 1280 px Lantern sits in the chat, not beside it, so it can be scrolled out of sight. Then the button
   // brings it into view instead of closing a panel she can't see, and a Lantern it opens is scrolled to.
