@@ -17,6 +17,7 @@ import { inArray, desc, and, eq } from 'drizzle-orm';
 import { summariseRun } from '@/lib/run-summary';
 import { wfPath, skillPath, wfId } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
+import { versionLabel } from '@/lib/version-status';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
@@ -229,7 +230,8 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                 <PrefsPanel workflowId={w.id} own={d.prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, when: p.whenLabel }))} skillPrefs={d.facts.map((f) => ({ id: f.id, text: f.text, source: f.source, skill: skills[f.skillId!]?.name ?? f.skillId!, learned: f.status === 'learned', conflict: f.conflict }))} />
                 <section className="panel" aria-label="History">
                   <h2>History</h2><p className="sub">Every version of the skills in this workflow</p>
-                  {history.map((v) => <div className="lrow" key={v.id}><span className="t"><b>{skills[v.skillId]?.name} {vs(v.version)}</b><br /><small>{v.change.replace(/\.$/, '')}. {v.source}{v.whenLabel ? `, ${v.whenLabel}` : ''}</small></span><span className={'pill' + (v.status === 'live' ? ' on' : '')}>{v.status === 'live' ? 'Live' : v.status === 'superseded' ? 'Earlier' : v.status}</span></div>)}
+                  {history.map((v) => <div className="lrow" key={v.id}><span className="t"><b>{skills[v.skillId]?.name} {vs(v.version)}</b><br /><small>{v.change.replace(/\.$/, '')}. {v.source}{v.whenLabel ? `, ${v.whenLabel}` : ''}</small></span><span className={'pill' + (v.status === 'live' ? ' on' : '')}>{versionLabel(v.status)}</span></div>)}
+                  {history.length === 0 && <p className="desc" style={{ fontSize: 13 }}>{gapStep ? 'No skill versions yet: a step still needs a skill.' : 'No skill versions yet.'}</p>}
                 </section>
               </>
             ) },

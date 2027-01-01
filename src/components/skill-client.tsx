@@ -5,7 +5,7 @@ import { Icon } from './icon';
 import { tabKeys, useTabInView } from './tab-keys';
 
 type SkillInfo = { id: string; name: string; description: string; clearedFor: string; notFor: string | null; inputs: string | null; outcome: string | null; version: string; approval: boolean; stats: { uses: number; accept: number; pick: number; keepers: number; expert?: number; trend?: string } };
-type Version = { n: number; version: string; change: string; source: string; when: string | null; check: string | null; undone: boolean; held: boolean; canUndo: boolean };
+type Version = { n: number; version: string; change: string; source: string; when: string | null; check: string | null; undone: boolean; note: string | null; canUndo: boolean };
 type Keeper = { id: number; label: string; note: string; pinned: boolean };
 type Pref = { id: number; text: string; source: string; learned: boolean };
 
@@ -37,7 +37,7 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
               {timeline.map((t) => (
                 <div className={'tli' + (t.undone ? ' undone' : '')} key={t.version}>
                   <span className="ver">{t.version}</span>
-                  <div><b>{t.change}</b><small>{t.source}{t.when ? ', ' + t.when : ''}</small>{t.check && <small>{t.check}</small>}{t.undone && <small>Undone</small>}{t.held && <small>Held: not applied</small>}</div>
+                  <div><b>{t.change}</b><small>{t.source}{t.when ? ', ' + t.when : ''}</small>{t.check && <small>{t.check}</small>}{t.note && <small>{t.note}</small>}</div>
                   <span>{t.canUndo && <button className="btn ghost" disabled={pending} onClick={() => start(() => undoSkillVersion(s.id, t.n))}><Icon name="undo" /> Undo</button>}</span>
                 </div>
               ))}
