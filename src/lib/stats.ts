@@ -131,6 +131,7 @@ const BY_HAND: [string, string][] = [
   ['stuck', 'on a stuck run'],
   ['notice', 'on a corporate action notice'],
   ['general', 'with nothing running'],
+  ['workflow', 'on a workflow page'],
 ];
 /** "2 on the statement's questions, 1 on a single skill's answer": the parts add up to the opens by hand. */
 export function lanternByHandNote(topics: Record<string, number>) {

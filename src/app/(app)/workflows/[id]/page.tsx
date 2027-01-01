@@ -94,7 +94,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
       <div className="wfdhead">
         <span className="wfic"><Icon name="flow" /></span>
         <div style={{ flex: 1, minWidth: 0 }}><h1>{w.name}{w.isNew && <> <span className="pill">New this month</span></>}</h1><p className="sub" style={{ margin: '2px 0 0' }}>{w.description}</p></div>
-        <WfLantern data={lantern} />
+        <WfLantern data={lantern} workflowId={w.id} />
         <ShareButton />
         <Link className="btn pri" href={`/chat?workflow=${w.id}`}><Icon name="send" /> Run workflow</Link>
       </div>
