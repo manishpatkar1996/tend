@@ -180,6 +180,8 @@ test('keyboard focus stays in the Today sheet and Lantern, and comes back when t
   const lan = page.getByRole('complementary', { name: 'Lantern' });
   await expect(lan).toContainText('The EUR statement hadn\u2019t arrived');
   await expect(lan).not.toBeFocused();
+  // It doesn't take focus, so a screen reader is told it opened, with the review it came with.
+  await expect(page.getByRole('status').filter({ hasText: /Halden Prime statement is matched: .* Lantern opened beside the chat\. This run got stuck\. The EUR statement hadn\u2019t arrived/ })).toHaveCount(1);
   // The button keeps focus while it works (it used to disable itself and drop focus to the page).
   const lanBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
   await lanBtn.focus();

@@ -496,3 +496,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-01: Autopilot run 76 (setup's opening picture readable on a phone)
 - Polish: at 390 px, setup's first picture ("Most of your work has a pattern") drew its work names at about 6 px and week labels at 5 px. From 600 px down a narrow version puts each name above its row of dots (about 12 px and 10 px); wider screens are unchanged. A phone and light theme audit of every main page found nothing else clipped, off the screen or failing axe.
 - Tested: typecheck, lint, 228 unit, 77 e2e (the phone setup test checks every label in the picture renders at 9 px or more).
+
+## 2027-01-01: Autopilot run 77 (the chat reads out what a button added)
+- Accessibility: cards the chat adds after a button press (the review with its counts, the saved answer, a single skill's answer, the draft, a Lantern that opens by itself on a stuck run) were silent to a screen reader; focus moved to the next button and nothing said what appeared. A status line in the chat now reads one line for each (`announceAdded` in `src/lib/chat/announce.ts`, `useAnnouncer` in `chat-client.tsx`).
+- Tested: typecheck, lint, 232 unit (`announce.test.ts`), 77 e2e (the story's Monday and the a11y test's Halden chat check the status line).
+
