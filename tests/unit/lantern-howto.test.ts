@@ -22,16 +22,16 @@ const lantern = async (id: string) => (await db.select().from(schema.chatMessage
 const hrefs = (p: { todo: { href?: string; action?: string }[] }) => p.todo.map((x) => x.href ?? x.action);
 
 describe('Lantern how-to answers follow the chat', () => {
-  it('a Daily cash breaks chat names its skill and offers the 07:30 rule', async () => {
-    const id = await chat.startChat(db, 'mike', 0, { documentId: 'larkspur' });
+  it('a Daily cash breaks chat names its skill and offers its owner the 07:30 rule', async () => {
+    const id = await chat.startChat(db, 'sarah', 0, { documentId: 'larkspur' });
     const { wf, ctx } = await chat.howToContext(db, id);
     expect(wf).toBe('nda');
     expect(ctx).toMatchObject({ wfName: 'Daily cash breaks', skill: { id: 'nda', name: 'Match and explain cash breaks' }, lateInput: true, waitRule: null });
-    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I fix a wrong result?' });
+    await chat.sendInChat(db, 'sarah', 0, id, { text: 'How do I fix a wrong result?' });
     const improve = await lantern(id);
     expect(improve.topic).toBe('improve');
     expect(improve.todo[0]).toEqual({ label: 'See what Match and explain cash breaks has learned', href: '/skills/match-and-explain-cash-breaks' });
-    await chat.sendInChat(db, 'mike', 0, id, { text: 'How do I add a rule?' });
+    await chat.sendInChat(db, 'sarah', 0, id, { text: 'How do I add a rule?' });
     expect(hrefs(await lantern(id))).toEqual(['/workflows/daily-cash-breaks?tab=settings', 'rule']);
   });
 

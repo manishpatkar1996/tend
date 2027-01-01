@@ -505,3 +505,9 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-01: Autopilot run 78 (pages wait out a reset instead of failing)
 - Bug: a page still loading when someone pressed Reset (another tab, the `/reset` link, a sidebar prefetch) read the tables between the truncate and the reseed and failed ("This page didn't load", `persona` undefined). `getSession()` and `requestDb()` now wait until the seed's last row (`demo_state`) is back, up to 20 seconds (`src/lib/seeded.ts`). Server actions don't wait yet (in the audit log's Ideas).
 - Tested: typecheck, lint, 236 unit (`reset-race.test.ts`), 77 e2e (the story's reset-link test starts a reset while Home loads; it failed on the old build).
+
+## 2027-01-01: Autopilot run 82 (Lantern offers input rules only to the workflow's owner)
+- Bug: Mike runs Sarah's Daily cash breaks for Fund C. On his stuck Halden run, Lantern offered "Add a rule: wait until 07:30 for every account", and pressing it added the rule to Sarah's workflow, holding everyone's next run; Alex's Lantern then called it "your input rule". Lantern now offers the rule only to the workflow's owner and ignores a press from anyone else (`ruleOwner` in `src/lib/chat/service.ts`); a colleague is told whose rules they are, and a run held by the owner's rule names her.
+- Bug, same kind: the wrap-up's "Make it required in Daily cash breaks" made the EUR statement required on Sarah's workflow from Mike's chat. It's offered to the owner only now.
+- Tested: typecheck, lint, 250 unit (`lantern-owner.test.ts`; three older tests that pressed the rule or the choice as Mike now run as Sarah), 79 e2e (the a11y test's Mike Lantern has no rule button and names Sarah).
+
