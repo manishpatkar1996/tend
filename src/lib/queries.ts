@@ -18,7 +18,8 @@ export async function tasksFor(db: Db, personaId: string, day: number, autoRun: 
   const hidden = new Set(marks.filter((m) => m.state !== 'later' && !progress.has(m.taskId)).map((m) => m.taskId));
   const later = new Set(marks.filter((m) => m.state === 'later').map((m) => m.taskId));
   const rows = await db.select().from(t.tasks).where(and(eq(t.tasks.personaId, personaId), eq(t.tasks.day, day))).orderBy(t.tasks.position);
-  return rows.map((r) => ({ ...r, meta: liveMeta(r.meta, skillRows.find((k) => k.id === r.skillId)), later: later.has(r.id), progress: progress.get(r.id) ?? null })).filter((r) => {
+  const tried = await triedSkills(db, personaId);
+  return rows.map((r) => ({ ...r, meta: liveMeta(r.meta, skillRows.find((k) => k.id === r.skillId)), coach: liveCoach(r.coach, skillRows.find((k) => k.id === r.skillId), tried), later: later.has(r.id), progress: progress.get(r.id) ?? null })).filter((r) => {
     if (hidden.has(r.id)) return false;
     if (r.cond === 'auto_run') return autoRun;
     if (r.cond === 'not_auto_run') return !autoRun;
@@ -65,6 +66,32 @@ export function matchesWaiting(rows: Awaited<ReturnType<typeof tasksFor>>, workf
 export function liveMeta(meta: string | null, skill: { name: string; liveVersion: number } | undefined): string | null {
   if (!meta || !skill) return meta;
   return meta.replace(new RegExp(`(${skill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}) v1\\.\\d+`), `$1 v1.${skill.liveVersion}`);
+}
+
+/**
+ * The skills a person has had an answer from in the demo: a single skill's answer in any of her chats, or a run of the skill.
+ * Seeded history doesn't count (it has an outcome); this is what she did herself.
+ */
+export async function triedSkills(db: Db, personaId: string): Promise<Set<string>> {
+  const cards = await db.select({ payload: t.chatMessages.payload }).from(t.chatMessages).innerJoin(t.chats, eq(t.chats.id, t.chatMessages.chatId))
+    .where(and(eq(t.chats.personaId, personaId), eq(t.chatMessages.kind, 'canned')));
+  const runRows = await db.select({ skillId: t.runs.skillId, outcome: t.runs.outcome }).from(t.runs).where(eq(t.runs.personaId, personaId));
+  const out = new Set<string>();
+  for (const c of cards) { const id = (c.payload as { skillId?: string } | null)?.skillId; if (id) out.add(id); }
+  for (const r of runRows) if (r.skillId && !r.outcome) out.add(r.skillId);
+  return out;
+}
+
+/**
+ * A Today tip that says she hasn't tried the item's skill ("You haven't tried Match position breaks.") was written for the
+ * story's Monday. Once she has had an answer from that skill, drop that sentence and keep the rest of the tip, so Tend
+ * doesn't nag her about something she already did.
+ */
+export function liveCoach(coach: string | null, skill: { id: string; name: string } | undefined, tried: Set<string>): string | null {
+  if (!coach || !skill || !tried.has(skill.id)) return coach;
+  const lead = new RegExp(`^You haven[\u2019']t tried ${skill.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.\\s*`);
+  if (!lead.test(coach)) return coach;
+  return coach.replace(lead, '') || null;
 }
 
 /** What an unfinished run is waiting for, in the words Today shows under the item. */
