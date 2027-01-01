@@ -297,6 +297,16 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await fix.getByRole('link', { name: 'See it' }).click();
   await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
   await expect(page.getByText('Re-run with Match and explain cash breaks v1.5, after you accepted the fix.')).toBeVisible();
+  // Lantern follows the re-run: Tuesday's stuck panel about the EUR statement isn't left open beside it, the button has no
+  // dot for it, and opened by hand Lantern says the re-run waits for her review.
+  const reLan = page.getByRole('complementary', { name: 'Lantern' }).filter({ visible: true });
+  await expect(reLan).toHaveCount(0);
+  const reBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
+  await expect(reBtn.locator('.landot')).toHaveCount(0);
+  await reBtn.click();
+  await expect(reLan).toContainText('Tend has matched it. It\u2019s waiting for your review.');
+  await expect(reLan).not.toContainText('EUR statement hadn\u2019t arrived');
+  await expect(reLan.getByRole('button', { name: 'Go to the review' })).toBeVisible();
   // The accepted fix shows in the flow, marked new.
   await page.goto('/workflows/nda?tab=improve');
   await expect(page.locator('.newmark', { hasText: 'New in v1.5: checks for an FX fee' })).toBeVisible();

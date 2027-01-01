@@ -469,6 +469,10 @@ export async function rerunWithLiveSkill(db: Db, personaId: string, documentId: 
   const st = after.state as RunState;
   if (!st.findings) return c.id;
   await db.update(t.chats).set({ runId: run.id, fresh: true }).where(eq(t.chats.id, c.id));
+  // A Lantern left open about the earlier run would sit beside the re-run as if it were about it: close it.
+  for (const l of await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, c.id), eq(t.chatMessages.kind, 'lantern')))) {
+    if (!(l.payload as { dismissed?: boolean }).dismissed && lanternForOldRun(l.payload, run.id)) await setPayload(db, l.id, { ...l.payload, dismissed: true });
+  }
   await add(db, c.id, personaId, 'note', { text: `Re-run with Match and explain cash breaks v1.${st.findingsBy?.version}, after you accepted the fix.` });
   await add(db, c.id, personaId, 'review', { runId: run.id, docId: documentId, version: st.findingsBy?.version ?? 1, findings: st.findings, edits: {}, flags: {}, accepted: false, pinned: false, rerun: true } satisfies ReviewPayload);
   if (st.findings.some((f) => f.check === 'ssi' && f.status === 'escalate')) await add(db, c.id, personaId, 'esc', {});
@@ -796,12 +800,20 @@ async function refreshFormLantern(db: Db, chatId: string, runId: number) {
   }
 }
 
+/** A Lantern about a run the chat has moved on from: a re-run (`rerunWithLiveSkill`) puts a new run in the same chat. */
+export function lanternForOldRun(payload: unknown, currentRunId: number | null) {
+  const runId = (payload as { runId?: number | null }).runId;
+  return typeof runId === 'number' && currentRunId !== null && runId !== currentRunId;
+}
+
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
   await getChat(db, chatId, personaId);
   const lanterns = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern'))).orderBy(desc(t.chatMessages.id));
   const existing = lanterns[0];
-  // Opening by hand reopens the last Lantern about the run. A how-to answer was about a question, not what's in front of her.
-  const reopen = question ? undefined : lanterns.find((m) => (m.payload as { trigger?: string }).trigger !== 'how_to');
+  // Opening by hand reopens the last Lantern about the run. A how-to answer was about a question, not what's in front of her,
+  // and a Lantern about an earlier run in this chat (Monday's stuck Halden run, before Wednesday's re-run) is about a run that's over.
+  const current = (await db.select({ runId: t.chats.runId }).from(t.chats).where(eq(t.chats.id, chatId)))[0]?.runId ?? null;
+  const reopen = question ? undefined : lanterns.find((m) => (m.payload as { trigger?: string }).trigger !== 'how_to' && !lanternForOldRun(m.payload, current));
   if (reopen) {
     if (existing.id !== reopen.id && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
     // A "where the run is" answer is re-read on reopening: the run may have moved on since (reviewed, finished).
