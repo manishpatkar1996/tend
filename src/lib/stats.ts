@@ -179,6 +179,7 @@ export function lanternActionsLine(actions: Record<string, number>) {
 
 /** Lantern's how-to topics, named by what the person asked (the ids come from `howTo` in `src/lib/chat/service.ts`). */
 const HOW_TO_TOPIC: Record<string, string> = {
+  checks: 'How Tend decides',
   improve: 'Correcting a result',
   rules: 'Input rules',
   undo: 'Undoing a fix',

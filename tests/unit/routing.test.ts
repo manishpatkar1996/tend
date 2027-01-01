@@ -25,11 +25,23 @@ const LANTERN: [string, string | null][] = [
   ['How do I share a skill with a colleague?', 'share'],
   ['How do I create a workflow from an SOP?', 'create'],
   ['How do I run the workflow on a statement?', 'run'],
+  // How Tend decides, and whether to trust it: not how to run work or make it better (run 87).
+  ['How does Tend decide a match?', 'checks'],
+  ['How can I trust the match?', 'checks'],
+  ['How do I know the match is right?', 'checks'],
+  ['How does the skill decide what is a break?', 'checks'],
+  ['How does it know which ledger account to use?', 'access'],
+  ['How do I correct a match?', 'improve'],
+  ['How does the 07:30 rule work?', 'rules'],
+  ['How do I feature a skill for Operations?', 'share'],
   // Not about using Tend: the model answers these.
   ['Where is the Halden statement?', null],
   ['How do I calculate FX timing differences?', null],
   ['Why is the wire open?', null],
   ['What did my last runs find?', null],
+  // Clearing or booking in the ledger is her work in the ledger system, not connecting it.
+  ['How do I clear the breaks in the ledger?', null],
+  ['How do I book the corporate action in the ledger?', null],
 ];
 
 describe('question routing', () => {
