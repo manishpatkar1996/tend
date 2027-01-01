@@ -1,6 +1,7 @@
 import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
 import { requestDb, DAYS } from '@/lib/session';
+import { versionLabel, wentLive } from '@/lib/version-status';
 import { helpedBy } from '@/lib/queries';
 import { liveRuns, runStanding, skillAnswers } from '@/lib/stats';
 import { skills, skillVersions, demoState, runs, keepers, runFeedback, events, chatMessages } from '@/db/schema';
@@ -16,8 +17,8 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const log: LogRow[] = versions
     .filter((v) => DAYS.includes(v.whenLabel ?? ''))
     .sort((a, b) => b.version - a.version)
-    .map((v) => ({ skill: name[v.skillId], sid: v.skillId, v: v.version, change: v.change, source: v.source, undone: v.status === 'undone' }))
-    .concat([{ skill: 'Review aged breaks', sid: 'cashbreak', v: 5, change: 'Groups breaks by custodian', source: 'Learned from 4 people\u2019s edits', undone: false }]);
+    .map((v) => ({ skill: name[v.skillId], sid: v.skillId, v: v.version, change: v.change, source: v.source, undone: v.status === 'undone', note: wentLive(v.status) ? null : versionLabel(v.status) }))
+    .concat([{ skill: 'Review aged breaks', sid: 'cashbreak', v: 5, change: 'Groups breaks by custodian', source: 'Learned from 4 people\u2019s edits', undone: false, note: null }]);
   // Live figures from this demo's own event log (everything else on the page is sample data).
   const [runRows, keeperRows, fbRows, evRows, answerRows] = await Promise.all([
     db.select({ id: runs.id, status: runs.status, state: runs.state }).from(runs).where(gte(runs.day, 0)),

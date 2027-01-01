@@ -276,6 +276,18 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(night.getByText('Removed names and numbers')).toBeVisible({ timeout: 15000 });
   await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
   // Wednesday
+  // Until she accepts it, the fix is a suggestion: the workflow's History and the skill's What it learned say it isn't live.
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeVisible();
+  await page.goto('/workflows/daily-cash-breaks?tab=improve');
+  const before = page.getByRole('region', { name: 'History' }).filter({ visible: true });
+  await expect(before.locator('.lrow', { hasText: 'Match and explain cash breaks v1.5' }).locator('.pill')).toHaveText('Suggested, not live');
+  await expect(before.locator('.lrow', { hasText: 'Match and explain cash breaks v1.4' }).locator('.pill')).toHaveText('Suggested, not live');
+  await expect(before.locator('.lrow', { hasText: 'Match and explain cash breaks v1.3' }).locator('.pill')).toHaveText('Live');
+  await page.goto('/skills/match-and-explain-cash-breaks');
+  await expect(page.locator('.pagehead .skillchip')).toHaveText('v1.3');
+  await expect(page.locator('.tli', { hasText: 'v1.5' })).toContainText('Suggested, not live');
+  await expect(page.locator('.tli', { hasText: 'v1.3' })).not.toContainText('Suggested');
+  await page.goto('/');
   const fix = page.locator('.ritem', { hasText: 'Two fixes for Match and explain cash breaks' });
   await expect(fix).toContainText('Updates skill: Match and explain cash breaks, to v1.5');
   await fix.getByRole('button', { name: 'Accept' }).click();
@@ -294,6 +306,8 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   const history = page.getByRole('region', { name: 'History' }).filter({ visible: true });
   await expect(history.locator('.lrow b')).toHaveText(['Match and explain cash breaks v1.5', 'Match and explain cash breaks v1.4', 'Match and explain cash breaks v1.3', 'Match and explain cash breaks v1.2', 'Match and explain cash breaks v1.1', 'Draft a custodian query v1.2', 'Draft a custodian query v1.1']);
   await expect(history).not.toContainText('..');
+  await expect(history.locator('.lrow', { hasText: 'Match and explain cash breaks v1.5' }).locator('.pill')).toHaveText('Live');
+  await expect(history.locator('.lrow', { hasText: 'Match and explain cash breaks v1.4' }).locator('.pill')).toHaveText('Earlier');
   // The twin's Activity tab shows the week's real runs and nights.
   await page.goto('/access');
   await page.getByRole('tab', { name: 'Activity' }).click();

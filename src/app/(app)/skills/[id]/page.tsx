@@ -10,6 +10,7 @@ import { skills, skillVersions, keepers, twinFacts } from '@/db/schema';
 import seedData from '@/db/seed-data.json';
 import { Icon } from '@/components/icon';
 import { SkillTabs } from '@/components/skill-client';
+import { versionLabel, wentLive } from '@/lib/version-status';
 
 const GOOD: Record<string, [string, string]> = (seedData as any).good;
 const vs = (n: number) => `v1.${n}`;
@@ -49,7 +50,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <SkillTabs
         skill={{ id: k.id, name: k.name, description: k.description, clearedFor: k.clearedFor, notFor: k.notFor, inputs: k.inputs, outcome: k.outcomeMetric, version: vs(k.liveVersion), approval: k.approvalRequired, stats: k.stats }}
-        timeline={versions.filter((v) => v.status !== 'checking').map((v) => ({ n: v.version, version: vs(v.version), change: v.change, source: v.source, when: v.whenLabel, check: v.check, undone: v.status === 'undone', held: v.status === 'held', canUndo: v.status === 'live' && ['Monday', 'Tuesday', 'Wednesday', 'Thursday'].includes(v.whenLabel ?? '') }))}
+        timeline={versions.filter((v) => v.status !== 'checking').map((v) => ({ n: v.version, version: vs(v.version), change: v.change, source: v.source, when: v.whenLabel, check: v.check, undone: v.status === 'undone', note: wentLive(v.status) ? null : versionLabel(v.status), canUndo: v.status === 'live' && ['Monday', 'Tuesday', 'Wednesday', 'Thursday'].includes(v.whenLabel ?? '') }))}
         keepers={keeperRows.map((x, i) => ({ id: x.id, label: x.label, note: i === 0 ? 'Accepted by Sarah' : x.expert ? 'Agreed by the team' : 'Accepted by Mike', pinned: x.pinned }))}
         prefs={prefs.map((p) => ({ id: p.id, text: p.text, source: p.source, learned: p.status === 'learned' }))}
         body={body}

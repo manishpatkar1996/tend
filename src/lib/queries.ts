@@ -3,6 +3,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import type { Week } from './stats';
 import { DAYS } from './session';
+import { wentLive } from './version-status';
 
 /** Work started from Home that still needs the person (a run, or a single skill's answer): where to pick it up and what it's waiting for. */
 export type TaskProgress = { chatId: string; note: string };
@@ -177,8 +178,9 @@ export async function workflowsWithSteps(db: Db, ownerId?: string) {
 export async function allSkills(db: Db) {
   const rows = await db.select().from(t.skills);
   const versions = await db.select({ skillId: t.skillVersions.skillId, whenLabel: t.skillVersions.whenLabel, status: t.skillVersions.status }).from(t.skillVersions);
-  // A version learned this week carries a demo day as its label (Monday to Thursday).
-  const learned = (id: string) => versions.filter((v) => v.skillId === id && v.status !== 'undone' && DAYS.includes(v.whenLabel ?? '')).length;
+  // A version learned this week carries a demo day as its label (Monday to Thursday), and counts once it went live:
+  // a suggestion she hasn't accepted (or said Not now to) isn't learned.
+  const learned = (id: string) => versions.filter((v) => v.skillId === id && wentLive(v.status) && DAYS.includes(v.whenLabel ?? '')).length;
   return rows.map((s) => ({ ...s, learnedThisWeek: learned(s.id) }));
 }
 

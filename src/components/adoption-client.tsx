@@ -8,7 +8,7 @@ import { share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows } f
 import { skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
 
-export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean };
+export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean; note: string | null };
 export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
@@ -154,8 +154,8 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
               {log.map((l) => (
                 <tr key={l.sid + l.v} style={l.undone ? { opacity: 0.5 } : undefined}>
                   <td>{l.skill}</td><td>{vs(l.v)}</td><td>{l.change}</td><td>{l.source}</td>
-                  <td>{l.sid === 'nda' && BEFORE_AFTER[l.v] ? <>{BEFORE_AFTER[l.v][0]} / <span className="up">{BEFORE_AFTER[l.v][1]}</span></> : l.sid === 'cashbreak' ? <>77% / <span className="up">80%</span></> : 'Too early'}</td>
-                  <td>{l.undone ? 'Undone' : ''}</td>
+                  <td>{l.note && !l.undone ? 'Not live yet' : l.sid === 'nda' && BEFORE_AFTER[l.v] ? <>{BEFORE_AFTER[l.v][0]} / <span className="up">{BEFORE_AFTER[l.v][1]}</span></> : l.sid === 'cashbreak' ? <>77% / <span className="up">80%</span></> : 'Too early'}</td>
+                  <td>{l.note ?? ''}</td>
                 </tr>
               ))}
             </tbody></table></div>
