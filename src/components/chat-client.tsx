@@ -8,6 +8,7 @@ import * as act from '@/app/chat-actions';
 import type { Finding, FindingStatus } from '@/lib/runner/types';
 import type { ReviewPayload, WrapItem } from '@/lib/chat/service';
 import { CANNED } from '@/lib/skills/fixtures';
+import { announceAdded, reviewCounts } from '@/lib/chat/announce';
 import { money } from '@/lib/format';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { useReplyStream, LiveReply, RichText, Suggestions, suggestionsFor, CopyButton } from './chat-stream';
@@ -100,6 +101,34 @@ function useFocusKeeper(scroller: React.RefObject<HTMLDivElement | null>, msgs: 
   }, [msgs, scroller]);
 }
 
+/**
+ * Cards the chat adds after a button press (the review, the saved answer, a draft, a Lantern that opens by itself) are
+ * read out in one polite status line, since focus moves on to the next control and says nothing about them. Cards already
+ * on the page when it opens aren't read, and a streamed answer isn't read twice. Returns the ref for that status line.
+ */
+function useAnnouncer(msgs: ChatMsg[], waiting: boolean, docs: Record<string, DocInfo>, skills: Record<string, SkillInfo>) {
+  const out = useRef<HTMLParagraphElement>(null);
+  const seen = useRef<Set<number> | null>(null);
+  const wasWaiting = useRef(waiting);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = new Set(msgs.map((m) => m.id));
+    const streamed = wasWaiting.current;
+    wasWaiting.current = waiting;
+    if (!before) return;
+    const text = announceAdded(msgs.filter((m) => !before.has(m.id)), { who: (id) => docs[id]?.who, skill: (id) => skills[id]?.name, streamed });
+    const el = out.current;
+    if (!text || !el) return;
+    // Empty it first, so the same words said twice in a row are still read.
+    el.textContent = '';
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { el.textContent = text; }, 100);
+  }, [msgs, waiting, docs, skills]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return out;
+}
+
 export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData; wfNames: Record<string, string> }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
@@ -145,6 +174,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   useEffect(() => { if (atEnd) toEnd(); }, [msgs.length, live?.text.length, live?.steps.length, sent]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { toEnd(); }, []);
   useFocusKeeper(scroller, msgs);
+  const said = useAnnouncer(msgs, !!waitingId, props.docs, skills);
   useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
   const send = (i: ComposerInput) => { if (i.text) setSent({ text: i.text, after: msgs.length }); setAtEnd(true); return act.sendAction(chat.id, i); };
   const lastAssistant = [...msgs].reverse().find((m) => m.kind === 'assistant' && !m.payload.error)?.id ?? null;
@@ -187,6 +217,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
         </aside>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
+      <p className="sronly" role="status" ref={said} />
     </>
   );
 }
@@ -326,8 +357,7 @@ function Review({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   const { pending, run } = useAct();
   const doc = ctx.docs[p.docId];
   const status = (f: Finding) => (p.edits[f.check] ?? f.status) as FindingStatus;
-  const counts = { fine: 0, amber: 0, red: 0, escalate: 0 } as Record<string, number>;
-  p.findings.forEach((f) => { const st = status(f); counts[st === 'couldnt' ? 'amber' : st]++; });
+  const counts = reviewCounts(p.findings, p.edits);
   useEffect(() => {
     if (!menu) return;
     const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.menu')) setMenu(null); };

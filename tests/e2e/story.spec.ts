@@ -44,12 +44,15 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   const review = page.locator('.review');
   await expect(review.locator('.count')).toHaveText('9 matched, 2 explained, 1 open');
   await expect(stage(page)).toHaveText('Your review');
+  // A screen reader hears what appeared, not only the button focus lands on.
+  await expect(page.getByRole('status').filter({ hasText: 'Northbridge Custody statement is matched: 9 matched, 2 explained, 1 open. It waits for your review.' })).toHaveCount(1);
   await review.locator('[data-check="fx"] .quote').click();
   await expect(page.locator('.docpanel .clause.hl')).toContainText('$86,190.00');
   await page.getByRole('button', { name: 'Close document' }).click();
 
   await review.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'What I took from this chat: Nothing needed changing. Saved as an answer' })).toHaveCount(1);
   // Lantern opened by hand says where the run is now: reviewed, the draft is next. Not "waiting for your review".
   const lanBtn = page.locator('.chathead .lanbtn').filter({ visible: true });
   await lanBtn.click();
