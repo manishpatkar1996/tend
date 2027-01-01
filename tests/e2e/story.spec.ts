@@ -904,6 +904,39 @@ test('Position breaks: accepting "start as soon as a file arrives" turns on Prep
   await reset(page);
 });
 
+test('Wednesday: the 07:30 rule from Settings settles the night\u2019s "Wait until 07:30" suggestion, and the page stops offering it', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  const night = page.getByRole('dialog', { name: 'Next day' });
+  for (const day of ['Tuesday', 'Wednesday']) {
+    await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+    await btn(page, 'Next day').click();
+    await night.getByRole('button', { name: `Start ${day}` }).click({ timeout: 20000 });
+    await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeVisible();
+  }
+  await page.goto('/workflows/daily-cash-breaks?tab=settings');
+  const rules = page.getByRole('region', { name: 'Input rules' }).filter({ visible: true });
+  await expect(rules).toContainText('Suggested from your runs');
+  await rules.getByRole('button', { name: 'Add this rule' }).click();
+  // The rule reads as a rule, without the reason it was suggested.
+  await expect(rules.getByRole('switch', { name: 'Wait until 07:30 for the EUR statement' })).toHaveAttribute('aria-checked', 'true');
+  await expect(rules).not.toContainText('Suggested from your runs');
+  // The Improve tab's suggestion to do the same is settled, not left with Accept (it used to offer it again).
+  await page.getByRole('tab', { name: 'Improve' }).click();
+  const sug = page.locator('[data-suggestion="w-ts"]').filter({ visible: true });
+  await expect(sug.getByRole('status')).toHaveText('Already on: your 07:30 input rule waits for the EUR statement.');
+  await expect(sug.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+  // Settled by the rule, not accepted: the EUR statement stays an input for EUR lines, not a required one.
+  await expect(page.locator('.inchip', { hasText: 'EUR statement' }).filter({ visible: true })).toContainText('For EUR lines');
+  // Lantern counts one suggestion (the Treasury step) and no longer offers the rule.
+  await page.getByRole('button', { name: /^Lantern/ }).click();
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(lan).toContainText('1 suggestion waits for your review.');
+  await expect(lan.getByRole('link', { name: 'Add the 07:30 input rule' })).toHaveCount(0);
+  await page.goto('/');
+  await reset(page);
+});
+
 test('Phone: Start Tuesday closes the menu, so the new morning is in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
