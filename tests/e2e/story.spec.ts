@@ -220,6 +220,35 @@ test('Core AI picks: Alex features a skill for Operations and it shows on Sarah\
   await expect(page.getByRole('region', { name: 'Featured for Operations' }).getByText('Match position breaks')).toBeVisible();
 });
 
+test('Monday: the position file and Priya\u2019s answer, accepted, count on Home\u2019s progress and map', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+  const prog = page.getByRole('region', { name: 'Your progress' }).filter({ visible: true });
+  await expect(prog.getByText('3 of 6')).toBeVisible();
+  const home = async () => {
+    await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+    await expect(page.getByRole('heading', { name: 'Good morning, Sarah' }).filter({ visible: true })).toBeVisible();
+  };
+  // Match position breaks answers the position file; Accept is work done with Tend, so Position breaks is now in use.
+  await page.locator('[data-task="in-bw"] .qrowact button').filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await btn(page, 'Accept').click();
+  await expect(page.getByText('Accepted').filter({ visible: true })).toBeVisible();
+  await home();
+  await expect(prog.getByText('4 of 6')).toBeVisible();
+  await expect(prog).toContainText('17 min');
+  // Priya's answer too; one thing is left, and the sentence says so in the singular.
+  await page.locator('[data-task="msg-priya"] .qrowact button').filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await btn(page, 'Accept').click();
+  await expect(page.getByText('Accepted').filter({ visible: true })).toBeVisible();
+  await home();
+  await expect(page.locator('.sub').filter({ visible: true })).toContainText('1 thing today. Tend has the right workflow ready for it.');
+  await expect(prog).toContainText('20 min');
+  await reset(page);
+});
+
 test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden goes to Treasury', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);

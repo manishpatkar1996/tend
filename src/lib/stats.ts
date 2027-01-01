@@ -2,7 +2,7 @@
 
 export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu'];
 
-/** What a person did this week, from the runs table. */
+/** What a person did this week, from the runs table and the single skills' answers she accepted. */
 export type Week = {
   /** Daily cash breaks runs this week (not the corporate action). */
   statementRuns: number;
@@ -11,6 +11,28 @@ export type Week = {
   /** Runs of other workflows this week, by workflow id (the Larch split matched in Corporate action breaks). */
   workflowRuns?: Record<string, number>;
 };
+
+/**
+ * This week's work with Tend. Runs count as before; a single skill's answer (the `canned` card: the position file,
+ * Priya's question, a match Tend made on its own) counts once she accepts it, under its skill, and a match of a cash
+ * statement counts as a statement run. They aren't runs, so until run 79 accepting one moved nothing on Home.
+ */
+export function countWeek(rows: { workflowId: string | null; skillId: string | null; documentId: string | null }[], answers: Record<string, unknown>[] = []): Week {
+  const skillRuns: Record<string, number> = {};
+  const workflowRuns: Record<string, number> = {};
+  for (const r of rows) {
+    if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
+    // Daily cash breaks counts as statementRuns; any other workflow run with Tend (the Larch split) counts toward its own coverage.
+    else if (r.workflowId && r.workflowId !== 'nda') workflowRuns[r.workflowId] = (workflowRuns[r.workflowId] || 0) + 1;
+  }
+  let statementRuns = rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length;
+  for (const a of answers) {
+    if (a.ok !== true || typeof a.skillId !== 'string') continue;
+    if (a.skillId === 'nda') statementRuns++;
+    else skillRuns[a.skillId] = (skillRuns[a.skillId] || 0) + 1;
+  }
+  return { statementRuns, skillRuns, workflowRuns };
+}
 
 export type SkillStatusKind = 'auto' | 'out' | 'new' | 'used';
 
