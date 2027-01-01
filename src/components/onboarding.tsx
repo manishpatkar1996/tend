@@ -36,20 +36,26 @@ function PatternGrid() {
     ['Month-end tie-out', (d) => d === 19],
     ['Corporate actions', (d) => d === 6 || d === 14],
   ];
-  const cw = 22, rh = 30, left = 140;
-  return (
-    <svg className="obviz obgrid" viewBox={`0 0 ${left + days * cw + 8} ${rows.length * rh + 30}`} role="img" aria-label="Four weeks of work: cash statements every day, desk questions most days, the aged breaks review every Friday, month-end tie-out on the last day">
-      {[0, 1, 2, 3].map((w) => <text key={w} x={left + w * 5 * cw + 2} y={12} className="obgw">Week {w + 1}</text>)}
-      {rows.map(([name, on], r) => (
-        <g key={name} style={{ animationDelay: `${300 + r * 140}ms` }} className="obgrow">
-          <text x={0} y={30 + r * rh + 12} className="obgl">{name}</text>
-          {Array.from({ length: days }, (_, d) => (
-            <circle key={d} cx={left + d * cw + 9 + Math.floor(d / 5) * 0} cy={30 + r * rh + 8} r={on(d) ? 6 : 2.2} className={on(d) ? 'obgdot on' : 'obgdot'} style={{ animationDelay: `${400 + r * 140 + d * 28}ms` }} />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
+  const label = 'Four weeks of work: cash statements every day, desk questions most days, the aged breaks review every Friday, month-end tie-out on the last day';
+  // Wide screens put each name beside its row. On a phone that shrinks the names to about 6 px, so the
+  // narrow picture puts each name above its row of dots instead (CSS shows one of the two).
+  const grid = (narrow: boolean) => {
+    const cw = 22, rh = narrow ? 48 : 30, left = narrow ? 0 : 140, top = narrow ? 26 : 30, dotY = narrow ? 32 : 8;
+    return (
+      <svg className={'obviz obgrid ' + (narrow ? 'obgrid-narrow' : 'obgrid-wide')} viewBox={`0 0 ${left + days * cw + 8} ${rows.length * rh + top}`} role="img" aria-label={label}>
+        {[0, 1, 2, 3].map((w) => <text key={w} x={left + w * 5 * cw + 2} y={narrow ? 15 : 12} className="obgw">Week {w + 1}</text>)}
+        {rows.map(([name, on], r) => (
+          <g key={name} style={{ animationDelay: `${300 + r * 140}ms` }} className="obgrow">
+            <text x={narrow ? 2 : 0} y={top + r * rh + (narrow ? 16 : 12)} className="obgl">{name}</text>
+            {Array.from({ length: days }, (_, d) => (
+              <circle key={d} cx={left + d * cw + 9} cy={top + r * rh + dotY} r={on(d) ? 6 : 2.2} className={on(d) ? 'obgdot on' : 'obgdot'} style={{ animationDelay: `${400 + r * 140 + d * 28}ms` }} />
+            ))}
+          </g>
+        ))}
+      </svg>
+    );
+  };
+  return <>{grid(false)}{grid(true)}</>;
 }
 
 /** The improvement loop as a ring: four steps, the current one lit. */

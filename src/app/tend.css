@@ -1021,6 +1021,8 @@ h2{letter-spacing:-.02em}
 .obvisual::before{content:'';position:absolute;inset:0;background:radial-gradient(60% 80% at 80% 0%,color-mix(in srgb,var(--moss) 10%,transparent),transparent 70%);pointer-events:none}
 /* the pattern grid */
 .obgrid{width:100%;height:auto;display:block;position:relative}
+.obgrid-narrow{display:none}
+@media(max-width:600px){.obgrid-wide{display:none}.obgrid-narrow{display:block}.obgrid-narrow .obgl{font-size:17px}.obgrid-narrow .obgw{font-size:14px}}
 .obgw{font:500 10px var(--mono);fill:var(--muted)}
 .obgl{font:500 12px var(--sans);fill:var(--ink);opacity:0;animation:fadein .5s forwards;animation-delay:inherit}
 .obgrow{animation-delay:inherit}
