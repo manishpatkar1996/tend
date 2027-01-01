@@ -101,7 +101,7 @@ async function HomeView() {
       {tasks.length === 0 ? (
         <div className="panel"><h3>You&rsquo;re all caught up</h3><p className="desc" style={{ marginTop: 4 }}>New statements, breaks and questions show up here as they arrive, with the right workflow picked.</p></div>
       ) : (
-        <TodayList canSetAside={!alex} rows={tasks.slice().sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp)).map((it) => ({
+        <TodayList key={s.day} canSetAside={!alex} rows={tasks.slice().sort((a, b) => ORDER.indexOf(a.grp) - ORDER.indexOf(b.grp)).map((it) => ({
           id: it.id, grp: it.grp, type: it.type, title: it.title, meta: it.meta, sourceApp: it.sourceApp, sourceWhere: it.sourceWhere, result: it.result,
           workflowId: it.workflowId, workflowName: it.workflowId ? wf[it.workflowId] ?? null : null,
           skillName: it.skillId ? `${sk[it.skillId]}${it.skillId === 'nda' && s.autoRun && sarah ? ', on its own' : ''}` : null,

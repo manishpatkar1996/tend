@@ -150,6 +150,10 @@ export async function runNight(db: Db, o: { model?: LanguageModel; advance?: boo
   await db.update(t.proposals).set({ status: 'archived' }).where(and(lte(t.proposals.day, day), ne(t.proposals.status, 'open'), inArray(t.proposals.kind, ['info', 'tip', 'held', 'changed', 'preference', 'skill_change', 'access', 'ask'])));
   if (proposals.length) await db.insert(t.proposals).values(proposals);
   await db.update(t.nights).set({ steps, finishedAt: new Date() }).where(eq(t.nights.id, night.id));
-  if (o.advance !== false) await db.update(t.demoState).set({ day: next }).where(eq(t.demoState.id, 1));
+  if (o.advance !== false) {
+    await db.update(t.demoState).set({ day: next }).where(eq(t.demoState.id, 1));
+    // "Later today" means today: items set aside come back to Today in the morning (a follow-up carries over with its id).
+    if (next !== day) await db.delete(t.startedTasks).where(eq(t.startedTasks.state, 'later'));
+  }
   return { night: night.id, day, next, steps, proposals: proposals.length };
 }
