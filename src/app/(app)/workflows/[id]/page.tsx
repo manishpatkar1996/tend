@@ -19,6 +19,7 @@ import { summariseRun } from '@/lib/run-summary';
 import { wfPath, skillPath, wfId } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 import { versionLabel } from '@/lib/version-status';
+import { ruleToSuggest } from '@/lib/eur-wait';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
@@ -59,7 +60,6 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const emptyRuns = ranBefore ? `Ran ${period}, ${c[0]} of ${c[1]} done with Tend. Its runs show here from the next one.` : undefined;
   const bad = runs.filter((r) => r.outcome === 'fixed' || r.outcome === 'issue');
   const openProps = props.filter((p) => p.status === 'open');
-  const tsReq = props.some((p) => p.id === 'w-ts' && p.status === 'accepted');
   const nda = skills.nda;
   const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed settlement instructions go to Treasury to verify (from v1.5)'] : []);
   const coupa = !!s.access.coupa;
@@ -70,7 +70,8 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   // The autonomy path: review everything at the end, then only exceptions, then on its own.
   const stop = w.id === 'nda' && s.autoRun ? 2 : 0;
   const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
-  const suggestedRule = d.own && w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
+  // Not offered once Tend already waits for the EUR statement: the rule, the accepted suggestion or the wrap-up's "Make it required".
+  const suggestedRule = ruleToSuggest(w, d.own, s.day);
 
   // Today's statements a skill matched without a run (the matches Tend made on its own, a statement opened by hand) wait
   // for her too, though the runs never list them.
@@ -146,7 +147,9 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         {gather && w.inputs.length > 0 && (
                           <div className="finputs">
                             {w.inputs.map((inp) => {
-                              const r = tsReq && /EUR statement/.test(inp.name) ? 'Required' : inp.required;
+                              // Accepting the night's "Wait until 07:30" (or the wrap-up's Make it required) writes Required here; a
+                              // suggestion settled by the 07:30 rule is accepted too but leaves the input as it was.
+                              const r = inp.required;
                               return <span key={inp.name} className={'inchip' + (r === 'Required' ? ' req' : '')} title={inp.from}><b>{inp.name}</b> {inp.format}. {r}{inp.name === 'Cash ledger' && !coupa ? ', asks you (ledger not connected)' : ''}</span>;
                             })}
                             <span className="desc" style={{ fontSize: 12.5, width: '100%' }}>Missing something required? It stops and asks you. Something optional? It carries on and marks what it couldn’t check.</span>

@@ -69,7 +69,7 @@ export function InputRules({ workflowId, rules, suggested, readOnlyFor = null }:
       ))}
       {!readOnlyFor && (
         <>
-          {suggested && <div className="callout" style={{ marginTop: 10 }}><b>Suggested from your runs</b><span>{suggested}</span><div style={{ marginTop: 8 }}><button className="btn sm" disabled={pending} onClick={() => start(() => addInputRule(workflowId, suggested))}>Add this rule</button></div></div>}
+          {suggested && <div className="callout" style={{ marginTop: 10 }}><b>Suggested from your runs</b><span>{suggested}</span><div style={{ marginTop: 8 }}><button className="btn sm" disabled={pending} onClick={() => start(() => addInputRule(workflowId, suggested.split(': ')[0]))}>Add this rule</button></div></div>}
           <div className="asrow" style={{ marginTop: 10 }}>
             <input className="search" placeholder="Add a rule, e.g. Every account has a statement before 07:30" aria-label="Add a rule" value={text} onChange={(e) => setText(e.target.value)} />
             <button className="btn" disabled={pending || !text.trim()} onClick={() => start(async () => { await addInputRule(workflowId, text); setText(''); })}>Add</button>

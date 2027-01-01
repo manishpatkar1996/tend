@@ -280,6 +280,7 @@ export async function setInputRule(workflowId: string, index: number, on: boolea
   const o = await ownWorkflow(workflowId);
   if (!o || !o.w.inputRules[index]) return;
   await o.db.update(o.workflows).set({ inputRules: o.w.inputRules.map((r, i) => (i === index ? { ...r, on } : r)) }).where(eq(o.workflows.id, workflowId));
+  if (on) await (await import('@/lib/eur-wait')).settleEurSuggestion(o.db, await getPersonaId(), workflowId);
   refresh();
 }
 
@@ -288,6 +289,8 @@ export async function addInputRule(workflowId: string, text: string) {
   const o = await ownWorkflow(workflowId);
   if (!o || !t) return;
   await o.db.update(o.workflows).set({ inputRules: [...o.w.inputRules, { text: t, on: true, source: 'Added by you' }] }).where(eq(o.workflows.id, workflowId));
+  // A 07:30 rule does what the night's "Wait until 07:30 for the EUR statement" asks: settle it, as Prepare ahead does its own.
+  await (await import('@/lib/eur-wait')).settleEurSuggestion(o.db, await getPersonaId(), workflowId);
   refresh();
 }
 

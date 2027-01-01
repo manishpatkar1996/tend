@@ -12,6 +12,7 @@ import { memory, safely } from '@/lib/ai/memory';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { unfinishedRuns } from '@/lib/queries';
 import { draftShown } from './draft-shown';
+import { settleEurSuggestion } from '@/lib/eur-wait';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -398,6 +399,7 @@ export async function wrapChoice(db: Db, personaId: string, chatId: string, msgI
     if (!(await ruleOwner(db, 'nda', personaId)).own) return;
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
     await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/eur statement/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));
+    await settleEurSuggestion(db, personaId, 'nda');
     it.res = 'Daily cash breaks now waits for the EUR statement before it matches.';
   } else it.res = choice === 'once' ? 'Kept for this answer only. Tonight\u2019s run may still learn from it.' : 'Skipped.';
   it.state = 'done';
@@ -959,6 +961,7 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
     // Add the rule, or switch it back on if it's there but off.
     const has = w?.inputRules.some((r) => /07:30/.test(r.text));
     if (w && (!has || w.inputRules.some((r) => /07:30/.test(r.text) && !r.on))) await db.update(t.workflows).set({ inputRules: has ? w.inputRules.map((r) => (/07:30/.test(r.text) ? { ...r, on: true } : r)) : [...w.inputRules, { text: 'Wait until 07:30 for every account\u2019s statement', on: true, source: 'Added from Lantern' }] }).where(eq(t.workflows.id, wf));
+    await settleEurSuggestion(db, personaId, wf);
   }
   if (action === 'ask') {
     const st = (run?.state ?? {}) as RunState;
