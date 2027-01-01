@@ -81,7 +81,7 @@ export function AccessView({ stages, memories, work, everywhere, rightNow, workf
         <div style={{ marginTop: 4 }}>
           <div className="list">{ACCESS.map(([k, name, what]) => (
             <div className="lrow" key={k} data-connection={k}><span className="t"><b>{name}</b><br /><small>{what}</small>{stages.some((w) => w.sources.includes(k)) && <><br /><small>Used by {stages.filter((w) => w.sources.includes(k)).map((w) => w.name).join(', ')}</small></>}</span>
-              <button className={'switch' + (access[k] ? ' on' : '')} role="switch" aria-checked={!!access[k]} aria-label={name} disabled={pending} onClick={() => start(() => setAccess(k, !access[k]))}><i></i> {access[k] ? 'On' : 'Off'}</button></div>
+              <button className={'switch' + (access[k] ? ' on' : '')} role="switch" aria-checked={!!access[k]} aria-label={name} aria-busy={pending || undefined} onClick={() => { if (!pending) start(() => setAccess(k, !access[k])); }}><i></i> {access[k] ? 'On' : 'Off'}</button></div>
           ))}</div>
         </div>
       )}

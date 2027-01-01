@@ -240,7 +240,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
           <section className="panel" aria-label="Core AI picks"><h2>Core AI picks</h2><p className="sub">Featured on Home for each team. Sarah is in Operations.</p>
             <div style={{ display: 'grid', gap: 10 }}>{Object.keys(feed).map((team) => (
               <label style={{ display: 'grid', gap: 4 }} key={team}><span className="desc">{team}{saved === team && !saving && <span className="pill" style={{ marginLeft: 8 }}>Saved</span>}</span>
-                <select id={'feed-' + team} className="search" value={feed[team]} disabled={saving} onChange={(e) => { const v = e.target.value; setFeed({ ...feed, [team]: v }); setSaved(''); startSave(async () => { await setTeamPick(team, v); setSaved(team); }); }}><option value="">Nothing featured</option>{skills.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
+                <select id={'feed-' + team} className="search" value={feed[team]} aria-busy={saving || undefined} onChange={(e) => { const v = e.target.value; setFeed({ ...feed, [team]: v }); setSaved(''); startSave(async () => { await setTeamPick(team, v); setSaved(team); }); }}><option value="">Nothing featured</option>{skills.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
               </label>
             ))}</div>
           </section>

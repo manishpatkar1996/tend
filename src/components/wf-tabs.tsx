@@ -64,7 +64,7 @@ export function InputRules({ workflowId, rules, suggested, readOnlyFor = null }:
       {rules.map((r, i) => (
         <div className="lrow" key={i} data-rule={i}>
           <span className="t">{r.text}<br /><small>{r.source}</small></span>
-          {readOnlyFor ? <ReadOnlyState on={r.on} /> : <button className={'switch' + (r.on ? ' on' : '')} role="switch" aria-checked={r.on} aria-label={r.text} disabled={pending} onClick={() => start(() => setInputRule(workflowId, i, !r.on))}><i></i> {r.on ? 'On' : 'Off'}</button>}
+          {readOnlyFor ? <ReadOnlyState on={r.on} /> : <button className={'switch' + (r.on ? ' on' : '')} role="switch" aria-checked={r.on} aria-label={r.text} aria-busy={pending || undefined} onClick={() => { if (!pending) start(() => setInputRule(workflowId, i, !r.on)); }}><i></i> {r.on ? 'On' : 'Off'}</button>}
         </div>
       ))}
       {!readOnlyFor && (
@@ -86,7 +86,7 @@ export function PrepareAhead({ workflowId, on, readOnlyFor = null }: { workflowI
     <section className="panel" aria-label="Prepare ahead">
       <div className="lrow" style={{ border: 0, padding: 0 }}>
         <span className="t"><b>Prepare ahead</b><br /><small>Tend runs this workflow as soon as the work appears, up to your review. It never sends, approves or pays.</small></span>
-        {readOnlyFor ? <ReadOnlyState on={on} /> : <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Prepare ahead" disabled={pending} onClick={() => start(() => setPrepareAhead(workflowId, !on))}><i></i> {on ? 'On' : 'Off'}</button>}
+        {readOnlyFor ? <ReadOnlyState on={on} /> : <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="Prepare ahead" aria-busy={pending || undefined} onClick={() => { if (!pending) start(() => setPrepareAhead(workflowId, !on)); }}><i></i> {on ? 'On' : 'Off'}</button>}
       </div>
     </section>
   );

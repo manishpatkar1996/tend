@@ -514,3 +514,40 @@ test('the sign-in page is one main landmark and announces a wrong password', asy
   await page.getByRole('button', { name: 'Enter' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('That password isn\u2019t right.');
 });
+
+test('settings switches and Core AI picks keep keyboard focus while they save', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // As Mike, on his own connections, switched and switched back, so nothing shared changes.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/access');
+  await expect(page.getByRole('heading', { name: 'Access', level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const sw = page.getByRole('switch').filter({ visible: true }).first();
+  const was = await sw.getAttribute('aria-checked');
+  await sw.focus();
+  await page.keyboard.press('Space');
+  await expect(sw).toHaveAttribute('aria-checked', was === 'true' ? 'false' : 'true');
+  await expect(sw).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(sw).toHaveAttribute('aria-checked', String(was));
+  await expect(sw).toBeFocused();
+  // As Alex: changing a team's pick by arrow key keeps focus on the select, then the pick goes back.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
+  await page.goto('/adoption?tab=people');
+  await expect(page.getByRole('heading', { name: 'Core AI picks' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const legal = page.locator('#feed-Legal');
+  const pick = await legal.inputValue();
+  await legal.focus();
+  await page.keyboard.press('ArrowDown');
+  const saved = page.getByRole('region', { name: 'Core AI picks' }).locator('.pill', { hasText: 'Saved' });
+  await expect(saved).toBeVisible();
+  await expect(legal).not.toHaveValue(pick);
+  await expect(legal).toBeFocused();
+  await legal.selectOption(pick);
+  await expect(legal).toHaveValue(pick);
+  await expect(saved).toBeVisible();
+});
