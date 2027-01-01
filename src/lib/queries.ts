@@ -243,12 +243,19 @@ export const docMeta = Object.fromEntries(Object.entries(getTableColumns(t.docum
 export async function composerData(db: Db, personaId: string, toolkit: string[]) {
   let ws = await workflowsWithSteps(db, personaId);
   if (!ws.length) ws = (await workflowsWithSteps(db)).filter((w) => w.ownerId === 'sarah').slice(0, 2);
-  const skills = (await db.select().from(t.skills)).filter((s) => toolkit.includes(s.id));
+  const all = await db.select().from(t.skills);
+  const skills = all.filter((s) => toolkit.includes(s.id));
+  const exists = new Set(all.map((s) => s.id));
   const docs = await db.select(docMeta).from(t.documents).orderBy(asc(t.documents.id));
   const order = ['larkspur', 'corvane', 'license'];
   const uploads = docs.filter((d) => d.personaId === personaId).reverse().slice(0, 5);
   return {
-    workflows: ws.map((w) => ({ id: w.id, name: w.name, steps: w.steps.filter((s) => s.kind === 'skill').map((s) => s.name) })),
+    // The steps Tend does with a skill, for the @ picker and the chat model. A step with no skill, or naming one not made
+    // yet (the corporate action's match before the fork), says so: a run stops there, so neither may promise it runs.
+    workflows: ws.map((w) => {
+      const done = w.steps.filter((s) => s.kind === 'skill' || s.kind === 'gap').map((s) => ({ name: s.name, ok: s.kind === 'skill' && !!s.skillId && exists.has(s.skillId) }));
+      return { id: w.id, name: w.name, steps: done.map((s) => (s.ok ? s.name : `${s.name} (no skill yet)`)), gap: done.some((s) => !s.ok) };
+    }),
     skills: toolkit.map((id) => skills.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ id: s.id, name: s.name, description: s.description })),
     documents: [...uploads, ...docs.filter((d) => order.includes(d.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))].map((d) => ({ id: d.id, fileName: d.fileName, vendorKind: d.vendorKind, kind: d.kind, uploaded: !!d.personaId })),
   };

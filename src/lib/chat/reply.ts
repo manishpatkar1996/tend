@@ -113,7 +113,9 @@ export type MockAnswer = { title: string; body: string; next: string | null; dra
  * it asks), `runLine` where a run stopped without a review stands (held by a rule, a required input missing).
  */
 export type MockRun = { form?: { happened: string; why: string } | null; runLine?: string | null };
-export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer } & MockRun) {
+/** A corporate action notice's chat: the corporate action skill's name once it's forked, else null (no skill does the match yet). */
+export type MockNotice = { notice?: { skill: string | null } };
+export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer } & MockRun & MockNotice) {
   const r = ctx.review;
   // Daily cash breaks is already running on this statement (its questions, a stop, or a review): don't offer to start it.
   const running = !!(ctx.form || ctx.runLine || r);
@@ -131,7 +133,13 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
   if (/(which|what) workflow/i.test(text)) {
     if (ctx.doc?.kind === 'corporate_action') {
       const ca = ctx.workflows?.find((w) => /corporate action/i.test(w));
-      return ca ? `${ca} is the workflow for corporate action notices like this one. Type @ and pick it to run it here.` : 'None of your workflows handles corporate action notices yet. Forking the skill Match and explain cash breaks covers most of it.';
+      if (!ca) return 'None of your workflows handles corporate action notices yet. Forking the skill Match and explain cash breaks covers most of it.';
+      // Matched already, or not yet: before the fork no skill does the workflow's match step, so a run would stop there,
+      // and after it the notice is already here, so the button above matches it (@ would ask for the notice again).
+      const sk = ctx.notice?.skill;
+      if (r) return `${ca}. ${sk ?? 'Its skill'} has matched this notice: the review is above.`;
+      if (!sk) return `${ca}, but no skill does its match step yet, so a run would stop there. Press Fork Match and explain cash breaks into a corporate action skill above: the new skill keeps the cash checks that apply, adds the position before and after, and does that step.`;
+      return `${ca}, and ${sk} now does its match step. Press Match the corporate action with it above to match this notice.`;
     }
     if (running && ctx.doc) return `Daily cash breaks, and it\u2019s already running on ${ctx.doc.who}\u2019s statement. ${ctx.form ? 'Answer the questions above and press Match the statement: it matches every line to the fund ledger, explains each break with the line it came from, then waits for your review.' : r ? 'Its review is above.' : ctx.runLine}`;
     return `Daily cash breaks. It gathers the inputs, matches ${ctx.doc ? `${ctx.doc.who}\u2019s statement` : 'the statement'} to the fund ledger, explains each break with the line it came from, and drafts a query for anything still open. Type @ and pick it to run it here.`;
@@ -206,6 +214,10 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
       const list = head.endsWith(':') ? `\n${rest.map((l) => `- ${l.replace(/^\s*[\u2022-]\s*/, '')}`).join('\n')}` : '';
       return `${a.title}: ${head}${list}${a.ok ? '\n\nYou accepted it.' : ''}${a.next ? `${a.ok ? ' ' : '\n\n'}Next: ${a.next}.` : ''}`;
     }
+    // A notice the cash skill turned down: nothing matched, and the next step is the fork, or the match with the forked skill.
+    if (ctx.notice && ctx.doc?.kind === 'corporate_action') return ctx.notice.skill
+      ? `Nothing is matched yet. ${ctx.notice.skill} is ready for this notice: press Match the corporate action with it above, then review the result.`
+      : 'Nothing is matched yet. Match and explain cash breaks stopped because this is a corporate action, not a cash statement, and there\u2019s no corporate action skill yet. Press Fork Match and explain cash breaks into a corporate action skill above, then match the notice with it.';
     if (ctx.workflowStarted) return 'You started Daily cash breaks, but there are no new statements in the custodian inbox to run it on. Attach a statement with + and I\u2019ll gather the inputs, match it and draft a custodian query for anything still open.';
     return 'Nothing has run in this chat yet. Attach a document with +, or type @ to run a workflow or use a skill.';
   }
@@ -319,10 +331,12 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   const form = !live && !o.model && !review ? await chatFormHelp(db, chatId) : null;
   const [stopped] = !live && !o.model && !review && !form && chat?.runId ? await db.select().from(t.runs).where(eq(t.runs.id, chat.runId)) : [];
   const runLine = stopped ? runStateLine(stopped.status, (stopped.state ?? {}) as RunState) : null;
+  // Mock mode: a corporate action notice's chat knows whether the corporate action skill has been forked yet.
+  const notice = !live && !o.model && doc?.kind === 'corporate_action' ? { skill: (await db.select({ name: t.skills.name }).from(t.skills).where(eq(t.skills.id, 'license')))[0]?.name ?? null } : undefined;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
-      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine }))));
+      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine, notice }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
