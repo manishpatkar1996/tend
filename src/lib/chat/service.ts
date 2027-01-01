@@ -797,7 +797,10 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
     const [now] = (rp.topic === 'run_state' && rp.runId) || formRun ? await db.select().from(t.runs).where(eq(t.runs.id, formRun ?? rp.runId!)) : [];
     const fresh = rp.topic === 'notice' ? (await msgById(db, chatId, reopen.id)).payload : reopen.payload;
     await setPayload(db, reopen.id, { ...fresh, ...(answer ?? {}), ...(now ? { ...(formRun ? { topic: 'run_state', runId: now.id, why: RUN_WHY } : {}), happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) } : {}), dismissed: false });
-    await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', chatId } });
+    // What it was opened beside, so Adoption can say where people reach for help (a stuck run's panel has no topic of its own).
+    const rt = (reopen.payload as { trigger?: string }).trigger;
+    const topic = rt === 'missing_input' || rt === 'stopped_input' ? 'stuck' : formRun && now ? 'run_state' : (answer?.topic ?? (fresh as { topic?: string }).topic ?? rp.topic ?? null);
+    await db.insert(t.events).values({ type: 'lantern_open', data: { trigger: 'asked', topic, chatId } });
     return;
   }
   const how = question ? await howToContext(db, chatId) : null;
