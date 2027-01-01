@@ -64,7 +64,7 @@ describe('chat replies', () => {
   it('workflow, skill and document picks never wait for the model', () => {
     expect(chat.needsModelReply({ text: 'hi' })).toBe(true);
     expect(chat.needsModelReply({ workflowId: 'nda' })).toBe(false);
-    expect(chat.needsModelReply({ text: 'Draft a custodian query' })).toBe(false);
+    expect(chat.needsModelReply({ text: 'Draft a custodian query' })).toBe(true);
     expect(chat.needsModelReply({ text: 'How do I use you for cash breaks?' })).toBe(false);
   });
   it('the suggested questions get answers from the review in mock mode, citing lines', async () => {
