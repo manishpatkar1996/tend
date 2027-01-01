@@ -1,7 +1,7 @@
 import { and, eq, desc, lte, gte, asc, ne, inArray, getTableColumns } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
-import type { Week } from './stats';
+import { countWeek, type Week } from './stats';
 import { DAYS } from './session';
 import { wentLive } from './version-status';
 
@@ -181,14 +181,9 @@ export async function recentChats(db: Db, personaId: string) {
 /** This week's runs for a person, for the Home numbers and skill statuses. */
 export async function weekFor(db: Db, personaId: string): Promise<Week> {
   const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
-  const skillRuns: Record<string, number> = {};
-  const workflowRuns: Record<string, number> = {};
-  for (const r of rows) {
-    if (!r.workflowId && r.skillId) skillRuns[r.skillId] = (skillRuns[r.skillId] || 0) + 1;
-    // Daily cash breaks counts as statementRuns; any other workflow run with Tend (the Larch split) counts toward its own coverage.
-    else if (r.workflowId && r.workflowId !== 'nda') workflowRuns[r.workflowId] = (workflowRuns[r.workflowId] || 0) + 1;
-  }
-  return { statementRuns: rows.filter((r) => r.workflowId === 'nda' && r.documentId !== 'license').length, skillRuns, workflowRuns };
+  // Single skills' answers aren't runs: the ones she accepted count too (chats are this week's; Reset clears them).
+  const answers = await db.select({ payload: t.chatMessages.payload }).from(t.chatMessages).where(and(eq(t.chatMessages.personaId, personaId), eq(t.chatMessages.kind, 'canned')));
+  return countWeek(rows, answers.map((a) => a.payload));
 }
 
 /** Workflows with their steps, runs and first skill, in seed order. */

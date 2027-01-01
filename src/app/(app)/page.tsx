@@ -93,7 +93,7 @@ async function HomeView() {
   ];
   const sentence = alex
     ? `${needs} thing${needs === 1 ? '' : 's'} to act on across Operations.`
-    : `${needs + ready ? `${needs + ready} thing${needs + ready === 1 ? '' : 's'} today` : 'Nothing needs you right now'}.${picked ? ` Tend has the right workflow ready for ${picked === needs + ready ? 'all of them' : `${picked} of them`}.` : ''}${ready ? ` ${ready} already matched on its own.` : ''}`;
+    : `${needs + ready ? `${needs + ready} thing${needs + ready === 1 ? '' : 's'} today` : 'Nothing needs you right now'}.${picked ? ` Tend has the right workflow ready for ${picked === needs + ready ? (picked === 1 ? 'it' : 'all of them') : `${picked} of them`}.` : ''}${ready ? ` ${ready} already matched on its own.` : ''}`;
 
   const today = (
     <section className="today" aria-label="Today">
