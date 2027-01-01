@@ -73,6 +73,15 @@ test('A workflow, skill or chat that doesn\u2019t exist shows a page with a way 
 test('Phone: each setup step opens at the top, and skipping keeps setup on Home', async ({ page }) => {
   await signIn(page);
   await page.goto('/onboarding');
+  // The opening picture's work names are readable on a phone (beside the dots they shrank to about 6 px).
+  const picture = page.getByRole('img', { name: /Four weeks of work/ });
+  await expect(picture).toHaveCount(1);
+  const sizes = await picture.locator('text').evaluateAll((ts) => ts.map((t) => {
+    const el = t as SVGTextElement;
+    return parseFloat(getComputedStyle(el).fontSize) * el.ownerSVGElement!.getScreenCTM()!.a;
+  }));
+  expect(sizes).toHaveLength(10);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(9);
   await page.getByRole('button', { name: 'Show me my work' }).click();
   await page.getByRole('button', { name: 'Look through my last 30 days' }).click();
   await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
