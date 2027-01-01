@@ -4,12 +4,12 @@ import { setTeamPick } from '@/app/actions';
 import Link from 'next/link';
 import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
-import { share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows } from '@/lib/stats';
+import { share, plural, lanternOpensLine, lanternActionsLine, lanternByHandNote, howToTopicRows } from '@/lib/stats';
 import { skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean; note: string | null };
-export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }>; byHand: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -173,7 +173,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
             <div className="kpi"><span className="kpil">Acted on <span className="livetag">Live</span></span><b className="num">{Object.values(L.actions).reduce((a, b) => a + b, 0)}</b><small>{lanternActionsLine(L.actions)}</small></div>
           </div>
           <section className="panel" aria-label="Why Lantern opened"><h2>Why Lantern opened</h2><p className="sub">This demo, by trigger</p>
-            {lanOpens ? <Bars caption="Opens" rows={Object.entries(L.opens).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: TRIGGER_LABEL[k] ?? k, v }))} /> : <p className="desc">Nothing yet. Run the Halden statement as Sarah, or ask &ldquo;how do I&hellip;&rdquo; in a chat.</p>}
+            {lanOpens ? <Bars caption="Opens" rows={Object.entries(L.opens).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: TRIGGER_LABEL[k] ?? k, v, note: k === 'asked' ? lanternByHandNote(L.byHand) || undefined : undefined }))} /> : <p className="desc">Nothing yet. Run the Halden statement as Sarah, or ask &ldquo;how do I&hellip;&rdquo; in a chat.</p>}
           </section>
           <section className="panel" aria-label="How-to topics"><h2>How-to topics</h2><p className="sub">What people asked Lantern about, and how often its answer helped</p>
             {Object.keys(L.topics).length ? <Bars caption="Questions" rows={howToTopicRows(L.topics, L.topicHelp)} /> : <p className="desc">No how-to questions yet.</p>}

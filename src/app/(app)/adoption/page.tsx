@@ -32,10 +32,13 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const ev = (type: string) => evRows.filter((e) => e.type === type);
   const opens: Record<string, number> = {};
   const topics: Record<string, number> = {};
+  const byHand: Record<string, number> = {};
   for (const e of ev('lantern_open')) {
     const tr = String(e.data.trigger ?? 'asked');
     opens[tr] = (opens[tr] ?? 0) + 1;
     if (tr === 'how_to' && e.data.topic) topics[String(e.data.topic)] = (topics[String(e.data.topic)] ?? 0) + 1;
+    // Opened by hand: what was on screen (the statement's questions, an answer, a run), or "none" for opens saved before topics were.
+    if (tr === 'asked') { const k = String(e.data.topic ?? 'none'); byHand[k] = (byHand[k] ?? 0) + 1; }
   }
   // "Did this help?" on how-to answers, by topic.
   const topicHelp: Record<string, { yes: number; no: number }> = {};
@@ -57,7 +60,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     answers: skillAnswers(answerRows.map((a) => a.payload)),
     feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
     lantern: {
-      opens, topics, topicHelp,
+      opens, topics, topicHelp, byHand,
       actions: ev('lantern_action').reduce<Record<string, number>>((m, e) => ({ ...m, [String(e.data.action)]: (m[String(e.data.action)] ?? 0) + 1 }), {}),
       helpful: ev('lantern_feedback').filter((e) => e.data.helpful === true).length,
       notHelpful: ev('lantern_feedback').filter((e) => e.data.helpful === false).length,

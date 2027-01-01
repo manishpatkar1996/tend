@@ -109,6 +109,8 @@ test('Monday: the Northbridge statement from Home through review, saved answer a
   // The parts add up to the total: Lantern opened by hand counts too.
   await expect(page.locator('.kpi').first()).toContainText(/0 stuck runs, 1 how-to question, \d opened by hand/);
   await expect(page.locator('.kpi').nth(3)).toContainText('None yet. Drafts, rules, forks and questions from Lantern count here');
+  // Opened by hand says what was on screen: she opened it on the run's review.
+  await expect(page.locator('.barrow', { hasText: 'Opened by hand' })).toContainText('on a run\u2019s review');
 });
 
 test('Halden from +: an edit is a skill gap, the missing EUR statement is context, a flag goes to tonight', async ({ page }) => {

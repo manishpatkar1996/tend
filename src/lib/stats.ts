@@ -123,6 +123,24 @@ export function lanternOpensLine(opens: Record<string, number>) {
   return parts.join(', ');
 }
 
+/** What Lantern was opened beside, by hand (the topic saved on each open), so Alex sees where people reach for help. */
+const BY_HAND: [string, string][] = [
+  ['form', 'on the statement\u2019s questions'],
+  ['answer', 'on a single skill\u2019s answer'],
+  ['run_state', 'on a run\u2019s review'],
+  ['stuck', 'on a stuck run'],
+  ['notice', 'on a corporate action notice'],
+  ['general', 'with nothing running'],
+];
+/** "2 on the statement's questions, 1 on a single skill's answer": the parts add up to the opens by hand. */
+export function lanternByHandNote(topics: Record<string, number>) {
+  const known = new Set(BY_HAND.map(([k]) => k));
+  const parts: [number, string][] = BY_HAND.map(([k, words]) => [topics[k] ?? 0, words]);
+  const other = Object.entries(topics).filter(([k]) => !known.has(k)).reduce((n, [, v]) => n + v, 0);
+  if (other) parts.push([other, 'not recorded']);
+  return parts.filter(([n]) => n > 0).sort((a, b) => b[0] - a[0]).map(([n, words]) => `${n} ${words}`).join(', ');
+}
+
 /** What people did from Lantern, by kind, as counted ("1 skill forked, 1 match run"). Both draft actions are queries. */
 const LANTERN_ACTION: [string[], string, string][] = [
   [['query', 'draft'], 'query drafted', 'queries drafted'],
