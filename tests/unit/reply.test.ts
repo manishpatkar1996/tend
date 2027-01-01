@@ -123,6 +123,16 @@ describe('chat replies', () => {
     expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, workflows: ['Daily cash breaks'] })).toMatch(/^None of your workflows handles corporate action notices yet/);
     expect(mockReply('What do I do after sending the query?', { ...base, who: 'Northbridge Custody' })).toMatch(/^Send it from your email: Tend drafts, it never sends\. When Northbridge Custody replies/);
   });
+  it('clearing or booking in the ledger is answered as her work in the ledger system, from the review', () => {
+    const doc = { title: 'Halden Prime statement', who: 'Halden Prime', kind: 'statement', lines: [] as [number, string, string][] };
+    const f = (check: string, status: 'fine' | 'amber' | 'red') => ({ check, status, note: 'n', quote: 'q', name: check, line: 1 });
+    const review = { runId: 1, docId: 'corvane', findings: [f('a', 'fine'), f('b', 'amber'), f('c', 'red'), f('d', 'red')], edits: {}, flags: {}, accepted: false } as never;
+    const base = { title: 'Halden Prime statement', who: 'Halden Prime', hasDraft: false, workflowStarted: false, doc };
+    expect(mockReply('How do I clear the breaks in the ledger?', base)).toBe('In your ledger system, once a break is matched or explained: Tend reads the ledger but never writes to it, so clearing is yours.');
+    expect(mockReply('How do I clear the breaks in the ledger?', { ...base, review })).toBe('In your ledger system: Tend reads the ledger but never writes to it, so clearing is yours. Clear the matched and explained lines from the review, and keep the 2 open lines until Halden Prime answers your query. Accept the review first, so what you clear is what you checked.');
+    expect(mockReply('When do I post it to the ledger?', { ...base, hasDraft: true, review: { ...(review as object), accepted: true } as never })).toMatch(/keep the 2 open lines until Halden Prime answers the query above\.$/);
+    expect(mockReply('How do I book this in the ledger?', { ...base, doc: { ...doc, kind: 'corporate_action' } })).toMatch(/^In your ledger system, when you\u2019re ready: Tend reads the ledger but never books anything\. Match the notice first/);
+  });
   it('a notice is asked about as a notice; a chat a skill answered is asked about that answer', () => {
     const base = { hasReview: false, accepted: false, drafted: false, hasDoc: true, lastAnswer: '' };
     expect(suggestionsFor({ ...base, docKind: 'corporate_action' })).toEqual(['What does this notice show?', 'Which workflow fits this?']);

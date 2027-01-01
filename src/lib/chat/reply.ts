@@ -130,6 +130,13 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
   if (/after (sending|i send|you send)|sent the query/i.test(text)) {
     return `Send it from your email: Tend drafts, it never sends. When ${ctx.who ?? 'the custodian'} replies, clear the break in the ledger. Until then it stays open, and a break still open after a few days comes up in the Weekly aged-breaks review.`;
   }
+  // Clearing or booking is hers, in the ledger system: Tend's connections are read-only.
+  if (/\b(clear|clearing|book|booking|post|posting)\b.*\bledger\b|\bledger\b.*\b(clear|book|post)/i.test(text)) {
+    if (notice) return `In your ledger system, when you\u2019re ready: Tend reads the ledger but never books anything.${r ? ' The review above has the position before and after the event to book from.' : ' Match the notice first, so you book from a checked position.'}`;
+    if (!r) return 'In your ledger system, once a break is matched or explained: Tend reads the ledger but never writes to it, so clearing is yours.';
+    const open = r.findings.filter((f) => status(f) === 'red').length;
+    return `In your ledger system: Tend reads the ledger but never writes to it, so clearing is yours. Clear the matched and explained lines from the review${open ? `, and keep the ${open === 1 ? 'open line' : `${open} open lines`} until ${ctx.who ?? 'the custodian'} answers ${ctx.hasDraft ? 'the query above' : 'your query'}` : ''}.${r.accepted ? '' : ' Accept the review first, so what you clear is what you checked.'}`;
+  }
   if (/(which|what) workflow/i.test(text)) {
     if (ctx.doc?.kind === 'corporate_action') {
       const ca = ctx.workflows?.find((w) => /corporate action/i.test(w));

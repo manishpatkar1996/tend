@@ -330,3 +330,28 @@ test('a typed ask for the custodian query is answered before Accept and shows th
   await expect(page.getByText('Draft query to Northbridge Custody. Not sent.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draft a custodian query' })).toHaveCount(0);
 });
+
+test('"How can I trust the match?" gets Lantern on how Tend decides, and clearing in the ledger gets an answer, not Access', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toHaveText('9 matched, 2 explained, 1 open');
+  await page.locator('#composer-input').filter({ visible: true }).fill('How can I trust the match?');
+  await page.keyboard.press('Enter');
+  const how = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(how).toContainText('You asked how Tend decides. Match and explain cash breaks checks each line against the fund ledger');
+  await expect(how).toContainText('Open any line\u2019s sources in the review');
+  await expect(how.getByRole('link', { name: 'See what Match and explain cash breaks is good at' })).toHaveAttribute('href', /^\/skills\//);
+  // Lantern answered, so the model doesn't answer on top of it.
+  await expect(page.locator('.a.reply')).toHaveCount(0);
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I clear the breaks in the ledger?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('In your ledger system: Tend reads the ledger but never writes to it', { timeout: 15000 });
+  await expect(reply).toContainText('keep the open line until Northbridge Custody answers your query');
+  await expect(page.getByText('You asked about connecting a system')).toHaveCount(0);
+});

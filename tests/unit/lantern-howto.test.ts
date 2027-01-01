@@ -18,7 +18,7 @@ beforeAll(async () => {
   db = pdb as unknown as Db;
   await seed(db);
 });
-const lantern = async (id: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === 'lantern').pop()!.payload as { topic: string; todo: { label: string; href?: string; action?: string }[]; learn: string; learnLabel: string };
+const lantern = async (id: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === 'lantern').pop()!.payload as { topic: string; happened: string; todo: { label: string; href?: string; action?: string }[]; learn: string; learnLabel: string };
 const hrefs = (p: { todo: { href?: string; action?: string }[] }) => p.todo.map((x) => x.href ?? x.action);
 
 describe('Lantern how-to answers follow the chat', () => {
@@ -45,6 +45,12 @@ describe('Lantern how-to answers follow the chat', () => {
     const improve = await lantern(id);
     expect(hrefs(improve)).toEqual(['/skills/match-position-breaks', '/workflows/position-breaks?tab=improve']);
     expect(improve.learnLabel).toBe('What Match position breaks is good at, and not for');
+    // How Tend decides names this chat's skill, and the cash statement's records only in a cash chat.
+    await chat.sendInChat(db, 'mike', 0, id, { text: 'How does it decide a position is a break?' });
+    const checks = await lantern(id);
+    expect(checks.topic).toBe('checks');
+    expect(checks.happened).toBe('You asked how Tend decides. Match position breaks checks each line against the fund ledger and the records Tend can read. Each line it calls matched, explained or open quotes the line it\u2019s based on, and Tend checks every quote against the document before you see it.');
+    expect(checks.todo).toEqual([{ label: 'See what Match position breaks is good at', href: '/skills/match-position-breaks' }]);
   });
 
   it('the corporate action chat, once matched, points at Match corporate action breaks, not the cash skill', async () => {
@@ -71,5 +77,7 @@ describe('Lantern how-to answers follow the chat', () => {
     expect(hrefs(chat.howTo('How do I teach it?', 'mine')!)).toEqual(['/workflows/mine?tab=improve']);
     expect(chat.howTo('How do I share it with the team?', 'mine')?.todo).toEqual([{ label: 'See your workflows and skills', href: '/workflows' }]);
     expect(chat.howTo('How does it run by itself?', 'mine')?.learnLabel).toBe('This workflow: autonomy path');
+    expect(chat.howTo('How can I trust the match?', 'mine')?.todo).toEqual([{ label: 'See your workflows and skills', href: '/workflows' }]);
+    expect(chat.howTo('How can I trust the match?', 'nda')?.happened).toMatch(/^You asked how Tend decides\. Match and explain cash breaks checks each line against the fund ledger, the expected receipts and the settlement instructions on file\./);
   });
 });
