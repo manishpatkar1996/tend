@@ -802,6 +802,17 @@ test('Setup on Tuesday: Enter adds missing work once, the cards count what is st
   await expect(page.locator('.obtile', { hasText: 'Added by you' })).toHaveCount(5);
   await expect(page.getByText('That’s 5 added. Add more later from Workflows with Create a workflow.')).toBeVisible();
   await expect(extra).toHaveCount(0);
+  // Added work can be unticked again (it had no label and couldn't be, so a typo became a workflow): the box comes back,
+  // and it can't be ticked back in past five.
+  const margin = page.getByRole('checkbox', { name: /Margin calls/ });
+  await margin.uncheck();
+  await expect(extra).toBeVisible();
+  await extra.fill('Cash forecast');
+  await extra.press('Enter');
+  await expect(page.getByText('That’s 5 added. Add more later from Workflows with Create a workflow.')).toBeVisible();
+  await margin.click();
+  await expect(margin).not.toBeChecked();
+  await expect(page.getByText('That’s 5 added. Untick one to add Margin calls back.')).toBeVisible();
   // Untick one of the three Tend fits best: the next screen says two, not three.
   await page.locator('.obtile', { hasText: 'Position breaks' }).locator('input').uncheck();
   await btn(page, 'That\u2019s my work').click();
@@ -816,6 +827,10 @@ test('Setup on Tuesday: Enter adds missing work once, the cards count what is st
   await expect(page).toHaveURL(/\/chat\/[^/]+$/);
   await expect(page.getByRole('heading', { name: /Halden/ }).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Checking the inputs')).toBeVisible();
+  // The unticked work wasn't added; the rest was.
+  await page.goto('/workflows');
+  await expect(page.getByText('Cash forecast', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Margin calls', { exact: true })).toHaveCount(0);
   await page.goto('/');
   await reset(page);
 });
