@@ -103,6 +103,8 @@ personas, twins (access, toolkit), twin_facts · skills, skill_versions, keepers
 | Production | Neon (migrated and seeded at build) | Live (`LLM_MODE=live` + key in Vercel) | https://tend-eta-six.vercel.app |
 | PR previews | Neon (the same database, unless preview branches are turned on in the Neon integration) | Live | Vercel preview per PR |
 
+Reset (the sidebar button and `/reset`) truncates every table and reseeds, with no transaction (`neon-http` can't hold one). The seed writes `demo_state` last, so `getSession()` and `requestDb()` wait until that row is back before reading (`src/lib/seeded.ts`, up to 20 seconds): a page loading in another tab during a reset shows the fresh Monday instead of failing. Server actions still read straight away; a chat action during a reset lands on "That page isn't here" (`ctxFor`).
+
 ## Next (architecture)
 - **Tools for skill steps** once records don't fit in the prompt.
 - **Streaming** chat replies (today the reply appears when it's complete).

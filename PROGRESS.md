@@ -501,3 +501,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Accessibility: cards the chat adds after a button press (the review with its counts, the saved answer, a single skill's answer, the draft, a Lantern that opens by itself on a stuck run) were silent to a screen reader; focus moved to the next button and nothing said what appeared. A status line in the chat now reads one line for each (`announceAdded` in `src/lib/chat/announce.ts`, `useAnnouncer` in `chat-client.tsx`).
 - Tested: typecheck, lint, 232 unit (`announce.test.ts`), 77 e2e (the story's Monday and the a11y test's Halden chat check the status line).
 
+
+## 2027-01-01: Autopilot run 78 (pages wait out a reset instead of failing)
+- Bug: a page still loading when someone pressed Reset (another tab, the `/reset` link, a sidebar prefetch) read the tables between the truncate and the reseed and failed ("This page didn't load", `persona` undefined). `getSession()` and `requestDb()` now wait until the seed's last row (`demo_state`) is back, up to 20 seconds (`src/lib/seeded.ts`). Server actions don't wait yet (in the audit log's Ideas).
+- Tested: typecheck, lint, 236 unit (`reset-race.test.ts`), 77 e2e (the story's reset-link test starts a reset while Home loads; it failed on the old build).

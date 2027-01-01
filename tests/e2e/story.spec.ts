@@ -578,6 +578,15 @@ test('The demo reset link puts the story back to Monday, after signing in if nee
   await expect(page.locator('.side').getByText('No chats yet')).toBeVisible();
   await page.goto('/reset?as=mike');
   await expect(page.getByRole('heading', { name: 'Good morning, Mike' })).toBeVisible();
+  // Home still loading when a reset starts (from another tab, or the link) waits for the reseed instead of failing.
+  for (let i = 0; i < 3; i++) {
+    const loading = page.goto('/', { waitUntil: 'commit' });
+    await page.waitForTimeout(i * 30);
+    await page.request.get('/reset?as=mike', { maxRedirects: 0 });
+    await loading;
+    await expect(page.getByRole('heading', { name: 'Good morning, Mike' }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByText('This page didn’t load')).toHaveCount(0);
+  }
   await reset(page);
 });
 

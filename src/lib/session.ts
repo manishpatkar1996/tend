@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers';
-import { eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
-import { demoState, personas, twins } from '@/db/schema';
+import { readSessionRows, whenSeeded } from '@/lib/seeded';
 
 export const PERSONAS = ['sarah', 'mike', 'alex'] as const;
 export type PersonaId = (typeof PERSONAS)[number];
@@ -17,10 +16,9 @@ export async function getSession() {
   await connection();
   const personaId = await getPersonaId(); // reads cookies first, so this render is request-time
   const db = await getDb();
-  const [state] = await db.select().from(demoState).where(eq(demoState.id, 1));
-  const all = await db.select().from(personas);
-  const persona = all.find((p) => p.id === personaId)!;
-  const [twin] = await db.select().from(twins).where(eq(twins.personaId, personaId));
+  // Waits out a reset running in another tab (see src/lib/seeded.ts).
+  const { state, all, persona: found, twin } = await readSessionRows(db, personaId);
+  const persona = found!;
   return { db, personaId, persona, personas: all, day: state?.day ?? 0, autoRun: state?.autoRun ?? false, autoRunAsked: state?.autoRunAsked ?? false, picks: state?.picks ?? {}, toolkit: twin?.toolkit ?? [], access: twin?.access ?? {}, onboarded: twin?.onboarded ?? true };
 }
 
@@ -28,5 +26,7 @@ export async function getSession() {
 export async function requestDb() {
   const { connection } = await import('next/server');
   await connection();
-  return getDb();
+  const db = await getDb();
+  await whenSeeded(db); // a reset in another tab may be reseeding
+  return db;
 }
