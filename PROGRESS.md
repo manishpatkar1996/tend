@@ -511,3 +511,6 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug, same kind: the wrap-up's "Make it required in Daily cash breaks" made the EUR statement required on Sarah's workflow from Mike's chat. It's offered to the owner only now.
 - Tested: typecheck, lint, 250 unit (`lantern-owner.test.ts`; three older tests that pressed the rule or the choice as Mike now run as Sarah), 79 e2e (the a11y test's Mike Lantern has no rule button and names Sarah).
 
+## 2027-01-02: Autopilot run 85 (the corporate action chat answers true before and after the fork)
+- Bug: in the Larch notice chat, the suggested "Which workflow fits this?" said to type @ and run Corporate action breaks, which stops at once before the fork and asks for the notice again after it; "Summarise where this stands" said nothing had run. Both now point at the fork, then Match the corporate action with it, then the review. The live model's workflow list and the @ menu now mark a step with no skill "(no skill yet)" (`composerData`), and the @ menu says "Stops at a step with no skill yet" instead of "Runs every step".
+- Tested: typecheck, lint, 253 unit (`notice-chat.test.ts`, failing before the fix), 81 e2e (the story's Wednesday follows the suggestion and checks the @ menu).

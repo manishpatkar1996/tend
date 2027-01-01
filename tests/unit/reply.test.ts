@@ -118,7 +118,8 @@ describe('chat replies', () => {
     const base = { title: 'Halden Prime statement', hasDraft: false, workflowStarted: false, doc, workflows: ['Daily cash breaks', 'Corporate action breaks'] };
     expect(mockReply('What does this statement show?', base)).toMatch(/^Fund A cash statement from Halden Prime, 8 December 2026\. It has 2 lines:\n- Line 1, Account: Fund A EUR/);
     expect(mockReply('Which workflow fits this?', base)).toMatch(/^Daily cash breaks\. It gathers the inputs, matches Halden Prime\u2019s statement/);
-    expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' } })).toMatch(/^Corporate action breaks is the workflow/);
+    expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, notice: { skill: null } })).toMatch(/^Corporate action breaks, but no skill does its match step yet/);
+    expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, notice: { skill: 'Match corporate action breaks' } })).toMatch(/^Corporate action breaks, and Match corporate action breaks now does its match step/);
     expect(mockReply('Which workflow fits this?', { ...base, doc: { ...doc, kind: 'corporate_action' }, workflows: ['Daily cash breaks'] })).toMatch(/^None of your workflows handles corporate action notices yet/);
     expect(mockReply('What do I do after sending the query?', { ...base, who: 'Northbridge Custody' })).toMatch(/^Send it from your email: Tend drafts, it never sends\. When Northbridge Custody replies/);
   });

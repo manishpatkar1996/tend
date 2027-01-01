@@ -4,7 +4,7 @@ import { Icon } from './icon';
 import { uploadDocument } from '@/app/actions';
 
 export type ComposerData = {
-  workflows: { id: string; name: string; steps: string[] }[];
+  workflows: { id: string; name: string; steps: string[]; gap?: boolean }[];
   skills: { id: string; name: string; description: string }[];
   documents: { id: string; fileName: string; vendorKind: string | null; kind: string; uploaded?: boolean }[];
 };
@@ -133,7 +133,7 @@ export function Composer({ data, onSend, placeholder, down, initial, busy = fals
       )}
       {(menu === 'skills' || showAt) && (
         <div className="attachmenu">
-          {(showAt ? atW : data.workflows).length > 0 && <><div className="mh">Workflows</div>{(showAt ? atW : data.workflows).map((w) => <button key={w.id} onClick={() => pickWf(w.id)}><Icon name="flow" /><span>{w.name}<small>Runs every step</small></span></button>)}</>}
+          {(showAt ? atW : data.workflows).length > 0 && <><div className="mh">Workflows</div>{(showAt ? atW : data.workflows).map((w) => <button key={w.id} onClick={() => pickWf(w.id)}><Icon name="flow" /><span>{w.name}<small>{w.gap ? 'Stops at a step with no skill yet' : 'Runs every step'}</small></span></button>)}</>}
           {(showAt ? atS : data.skills).length > 0 && <><div className="mh">Skills</div>{(showAt ? atS : data.skills).map((s) => <button key={s.id} onClick={() => pickSkill(s.id)}><Icon name="leaf" /><span>{s.name}<small>{s.description}</small></span></button>)}</>}
         </div>
       )}

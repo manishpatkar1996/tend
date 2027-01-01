@@ -54,7 +54,7 @@ The user message carries the statement, the ledger account and counterparty reco
 
 ### Chat replies (`src/lib/chat/reply.ts`, prompt in `src/lib/ai/prompts.ts`)
 See `docs/HARNESS.md` for the full design. In short:
-- **Instructions** (cached): role, tools, limits, how to write, the person's facts, workflows and skills. Nothing in it changes turn to turn.
+- **Instructions** (cached): role, tools, limits, how to write, the person's facts, workflows and skills. Each workflow lists its skill steps (`composerData`, which the @ picker shows too); a step with no skill, or naming one not made yet, reads "(no skill yet)", so the model doesn't send anyone to a run that stops there. Nothing in it changes turn to turn.
 - **Document** (cached): the chat's numbered lines, and the PDF for uploads.
 - **Conversation**: the person's words as user turns, every card as text in assistant turns (`cardText` in `src/lib/chat/reply.ts`: skill updates and their undo, the fork, Treasury handoffs included; workflows and skills by name, never by id; `tests/unit/context.test.ts` fails if a new card kind has no line). The last 14 turns go word for word; older ones are shortened to a line each, and only the latest review goes in full. A cache breakpoint sits before the newest message.
 - **This turn** (on the newest message): today's demo day and up to 5 memories found for the question plus the chat's title.

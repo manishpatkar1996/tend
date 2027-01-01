@@ -474,6 +474,21 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(noticeLan.getByRole('button', { name: 'Fork a corporate action skill' })).toBeVisible();
   await licLan.click();
   await expect(noticeLan).toHaveCount(0);
+  // After a question about the notice, the suggested "Which workflow fits this?" says no skill does the match yet and
+  // points at the fork, not at @.
+  await page.locator('#composer-input').filter({ visible: true }).fill('What does this notice show?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a.reply', { hasText: 'Larch Mining 2-for-1 split. It has 6 lines' })).toBeVisible();
+  await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
+  await page.getByRole('group', { name: 'Suggested questions' }).filter({ visible: true }).getByRole('button', { name: 'Which workflow fits this?' }).click();
+  await expect(page.locator('.a.reply', { hasText: 'Corporate action breaks, but no skill does its match step yet, so a run would stop there.' })).toBeVisible();
+  await expect(page.locator('.a.live')).toHaveCount(0, { timeout: 15000 });
+  // The @ menu says the same, instead of "Runs every step".
+  const composer = page.locator('#composer-input').filter({ visible: true });
+  await composer.fill('@');
+  await expect(page.locator('.attachmenu button', { hasText: 'Corporate action breaks' })).toContainText('Stops at a step with no skill yet');
+  await expect(page.locator('.attachmenu button', { hasText: 'Daily cash breaks' })).toContainText('Runs every step');
+  await composer.fill('');
   // On a phone the fork's long label wraps inside its button instead of running off the edge.
   await page.setViewportSize({ width: 390, height: 844 });
   const fork = btn(page, 'Fork Match and explain cash breaks into a corporate action skill');
