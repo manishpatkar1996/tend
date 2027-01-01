@@ -1,8 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-
-export type WfLanternData = { head: string; happened: string; todo: { label: string; href: string }[]; why: string; learn: { label: string; href: string }[]; ask: string; dot: boolean };
+import type { WfLanternData } from '@/lib/wf-lantern';
 
 /** Lantern on a workflow page: a button in the header (with a dot when something is stuck) that opens a side panel. Also opens with ?. */
 export function WfLantern({ data }: { data: WfLanternData }) {

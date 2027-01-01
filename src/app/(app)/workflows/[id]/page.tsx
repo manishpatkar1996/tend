@@ -5,7 +5,8 @@ import { SuggestionItem } from '@/components/improve-client';
 import { FlowEditor } from '@/components/flow-editor';
 import { notFound } from 'next/navigation';
 import { getSession, DAYS } from '@/lib/session';
-import { WfLantern, type WfLanternData } from '@/components/wf-lantern';
+import { WfLantern } from '@/components/wf-lantern';
+import { workflowLantern } from '@/lib/wf-lantern';
 import { workflowDetail, weekFor, tasksFor, matchesWaiting, type RunSummary } from '@/lib/queries';
 import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
@@ -71,59 +72,21 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
   const suggestedRule = d.own && w.id === 'nda' && s.day >= 2 && !w.inputRules.some((r) => /07:30/.test(r.text)) ? 'Wait until 07:30 for the EUR statement: on Tuesday it arrived after the run started.' : null;
 
-  // Lantern for this workflow: what's stuck (from runs and suggestions, no model), what to do, and where to learn more.
-  // What needs her now comes first: an open problem, then runs waiting for her. A run that needed a fix and was learned from needs nothing.
-  const issue = runs.find((r) => r.outcome === 'issue');
-  const waits = runs.filter((r) => r.outcome === 'wait');
   // Today's statements a skill matched without a run (the matches Tend made on its own, a statement opened by hand) wait
   // for her too, though the runs never list them.
   const answers = matchesWaiting(await tasksFor(s.db, s.personaId, s.day, s.autoRun, { inProgress: true }), w.id, stepSkills, new Set(chatFor.values()));
-  const waitCount = waits.length + answers.length;
-  const answerHref = (a: (typeof answers)[number]) => (a.chatId ? `/chat/${a.chatId}` : '/');
-  const lastFix = bad.find((r) => r.outcome === 'fixed');
-  // Seeded titles already carry the day ("Halden statement, Thursday"); runs made in the demo don't.
-  const named = (r: RunRow) => (r.when && !r.title.includes(',') ? `${r.title}, ${r.when}` : r.title);
-  const skillLink = stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: skillPath(stepSkills[0]) } : null;
-  const fixTodo = [...(suggestedRule ? [{ label: 'Add the 07:30 input rule', href: wfPath(w.id, '?tab=settings') }] : []), { label: 'See the runs', href: wfPath(w.id, '?tab=runs') }, ...(openProps.length ? [{ label: `Review ${openProps.length} suggestion${openProps.length > 1 ? 's' : ''}`, href: wfPath(w.id, '?tab=improve') }] : [])];
-  const learnLinks = [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])];
-  // A step with no skill (the corporate action before the fork, a workflow made from a procedure) stops every run there.
-  // The flow offers the skill; Lantern must say so instead of "Run it now".
   const gapAt = steps.findIndex((x) => !(x.kind in WHO) || x.kind === 'gap' || (x.kind === 'skill' && !(x.skillId && skills[x.skillId])));
   const gapStep = gapAt >= 0 ? steps[gapAt] : null;
   const makeSkill = { label: w.id === 'lic' ? 'Fork a skill for this step' : 'Create a skill for this step', href: `/skills/new${w.id === 'lic' ? '?fork=nda' : ''}` };
-  const lantern: WfLanternData = issue ? {
-    head: 'Something needs you here', dot: true,
-    happened: `${named(issue)}: ${issue.why || issue.cat || 'a problem is still open'}`,
-    todo: fixTodo,
-    why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
-    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
-  } : waitCount ? {
-    head: waitCount > 1 ? `${waitCount} ${waits.length ? 'runs' : 'matches'} are waiting for you` : waits.length ? 'A run is waiting for you' : 'A match is waiting for you', dot: true,
-    happened: waits.length
-      ? `${named(waits[0])}. ${waits[0].result}.${[waits.length > 1 ? ` ${waits.length - 1} more in the runs.` : '', answers.length ? ` ${answers.length} more on Today.` : ''].join('')}`
-      : `${answers[0].title}. ${answers[0].result}.${answers.length > 1 ? ` ${answers.length - 1} more on Today.` : ''}`,
-    todo: [...(waits.length ? (waits[0].chatId ? [{ label: 'Open the chat', href: `/chat/${waits[0].chatId}` }] : []) : [{ label: answers[0].chatId ? 'Open the chat' : 'Review it on Today', href: answerHref(answers[0]) }]), ...fixTodo],
-    why: suggestedRule ?? 'Every run stops for your review at the end, and earlier when an input is missing or a rule holds it. Nothing goes out until you accept it.',
-    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
-  } : gapStep ? {
-    head: 'A step has no skill yet', dot: false,
-    happened: `Step ${gapAt + 1}, ${gapStep.name}, has no skill yet, so a run would stop there and ask for one.${w.id === 'lic' ? ' Forking Match and explain cash breaks covers most of it.' : ''}`,
-    todo: [makeSkill, ...(runs.length ? [{ label: 'See the runs', href: wfPath(w.id, '?tab=runs') }] : [])],
-    why: 'Tend does a step only with a skill that says how: it doesn\u2019t guess at work it hasn\u2019t been taught. Runs with the new skill still stop for your review at the end.',
-    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
-  } : lastFix || suggestedRule ? {
-    head: 'Nothing is stuck', dot: !!suggestedRule,
-    happened: `No open problems.${lastFix ? ` The last run that needed a fix: ${named(lastFix)}. ${lastFix.why || ''}`.trimEnd() : ''}`,
-    todo: fixTodo,
-    why: suggestedRule ?? 'Problems that repeat become rules or skill fixes. Each fix is re-tested on saved answers before it goes live.',
-    learn: learnLinks, ask: `/chat?workflow=${w.id}`,
-  } : {
-    head: runs.length || ranBefore ? 'Nothing is stuck' : 'Before the first run', dot: false,
-    happened: runs.length ? `${w.name} ran ${runs.length === 1 ? 'once' : `${runs.length} times`} recently with no open problems. ${c[0]} of ${c[1]} done with Tend ${period}.` : ranBefore ? `${w.name} ran ${period} with no open problems: ${c[0]} of ${c[1]} done with Tend. Its runs show here from the next one.` : `${w.name} hasn\u2019t run yet. Its first run stops at the end for your review.`,
-    todo: [{ label: 'Run it now', href: `/chat?workflow=${w.id}` }, { label: 'See what it learned', href: wfPath(w.id, '?tab=improve') }],
-    why: 'Lantern opens by itself in a chat when a run stops or an input is missing. Here it explains the workflow as a whole.',
-    learn: [{ label: 'Inputs and rules for this workflow', href: wfPath(w.id, '?tab=settings') }, ...(skillLink ? [skillLink] : [])], ask: `/chat?workflow=${w.id}`,
-  };
+  const waits = runs.filter((r) => r.outcome === 'wait');
+  const waitCount = waits.length + answers.length;
+  const answerHref = (a: (typeof answers)[number]) => (a.chatId ? `/chat/${a.chatId}` : '/');
+  const lantern = workflowLantern({
+    workflow: w, runs, answers, openSuggestions: openProps.length, suggestedRule,
+    gap: gapStep ? { at: gapAt, name: gapStep.name } : null,
+    skillLink: stepSkills[0] ? { label: `What ${skills[stepSkills[0]].name} is good at, and not for`, href: skillPath(stepSkills[0]) } : null,
+    coverage: [c[0], c[1]], period, ranBefore,
+  });
 
   return (
     <div className="scrollarea"><div className="wrap wide">

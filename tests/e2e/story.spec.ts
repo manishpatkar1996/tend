@@ -729,6 +729,14 @@ test('Position breaks: accepting "start as soon as a file arrives" turns on Prep
   const attn = page.getByRole('region', { name: 'Needs attention' });
   await expect(attn).toContainText('No problems in recent runs.');
   await expect(attn.getByRole('link', { name: 'Review 1 suggestion' })).toHaveCount(1);
+  // Lantern says nothing is stuck, and still points at the suggestion rather than hiding it behind See what it learned.
+  await page.getByRole('button', { name: /^Lantern/ }).click();
+  const lan = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(lan).toContainText('Nothing is stuck');
+  await expect(lan).toContainText('1 suggestion waits for your review.');
+  await expect(lan.getByRole('link', { name: 'Review 1 suggestion' })).toHaveAttribute('href', '/workflows/position-breaks?tab=improve');
+  await expect(lan.getByRole('link', { name: 'See what it learned' })).toHaveCount(0);
+  await lan.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('tab', { name: 'Improve' }).click();
   const sug = page.locator('[data-suggestion="w-stmt"]').filter({ visible: true });
   await sug.getByRole('button', { name: 'Accept' }).click();
@@ -746,6 +754,9 @@ test('Position breaks: accepting "start as soon as a file arrives" turns on Prep
   await expect(page.locator('[data-suggestion="w-stmt"]').filter({ visible: true }).getByRole('status')).toHaveText('Already on: you turned on Prepare ahead in Settings.');
   await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('region', { name: 'Needs attention' }).filter({ visible: true })).toContainText('Nothing right now.');
+  await page.getByRole('button', { name: /^Lantern/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Lantern' }).getByRole('link', { name: 'See what it learned' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Lantern' })).not.toContainText('suggestion');
   await page.goto('/');
   await reset(page);
 });
