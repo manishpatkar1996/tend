@@ -625,9 +625,20 @@ test('A statement opened and left half done stays on Today with Continue; Next l
   const night = page.getByRole('dialog', { name: 'Next day' });
   // Reset ends with a redirect to Home; wait for it, or it remounts the page under the Next day overlay.
   await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+  // Monday's position file, opened and left: she has tried Match position breaks now.
+  const posTip = 'You haven\u2019t tried Match position breaks.';
+  await expect(page.locator('[data-task="in-bw"]').filter({ visible: true })).toContainText(posTip);
+  await page.locator('[data-task="in-bw"] .qrowact button').filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+  await expect(page.locator('[data-task="in-bw"] .state').filter({ visible: true })).toHaveText('Started');
   await btn(page, 'Next day').click();
   await expect(night.getByRole('heading', { name: 'Monday night' })).toBeVisible({ timeout: 15000 });
   await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  // Tuesday's position file keeps its tip but no longer says she hasn't tried the skill.
+  const posTue = page.locator('[data-task="in-bw-tue"]').filter({ visible: true });
+  await expect(posTue).toContainText('Position files took you about 40 minutes each last week.');
+  await expect(posTue).not.toContainText(posTip);
   const lesson = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
   await expect(lesson).toContainText('Correct a result and say why');
   // Open Halden from the lesson, then come back without correcting anything.
