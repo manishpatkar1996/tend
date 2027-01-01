@@ -75,7 +75,7 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
           </div>
           <textarea className="mono" id="skill-body" value={body} readOnly aria-label="SKILL.md" />
           <ChangeWithTend skillId={s.id} keepers={s.stats.keepers} />
-          <button className={'switch' + (s.approval ? ' on' : '')} role="switch" aria-checked={s.approval} disabled={pending} onClick={() => start(() => setSkillApproval(s.id, !s.approval))}>
+          <button className={'switch' + (s.approval ? ' on' : '')} role="switch" aria-checked={s.approval} aria-busy={pending || undefined} onClick={() => { if (!pending) start(() => setSkillApproval(s.id, !s.approval)); }}>
             <i></i> Changes need approval {s.approval ? '(automatic changes are held)' : '(off: changes apply after checks)'}
           </button>
         </div>
