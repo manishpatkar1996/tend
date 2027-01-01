@@ -24,14 +24,15 @@ export const LESSONS: LessonDef[] = [
 export const LEVELS = ['Getting started', 'Trying it', 'Teaching it', 'Building with it', 'Letting go'] as const;
 export const levelFor = (done: number) => LEVELS[done >= 8 ? 4 : done >= 6 ? 3 : done >= 4 ? 2 : done >= 1 ? 1 : 0];
 
-export type LessonSignals = { day: number; ranToday: boolean; asked: boolean; usedAt: boolean; lastChat: string | null; corrected: boolean; improvementOpen: boolean; improvementAccepted: boolean; forked: boolean; prepareAhead: boolean; autoRun: boolean };
+/** `reviewed`: she has reviewed a run (accepted, corrected or flagged it), not only started one. */
+export type LessonSignals = { day: number; reviewed: boolean; asked: boolean; usedAt: boolean; lastChat: string | null; corrected: boolean; improvementOpen: boolean; improvementAccepted: boolean; forked: boolean; prepareAhead: boolean; autoRun: boolean };
 
 /** Which lessons are done, from the person's data. */
 export function doneLessons(s: LessonSignals): Set<number> {
   const d = new Set<number>();
   if (s.asked) d.add(1);
   if (s.usedAt) d.add(2);
-  if (s.ranToday || s.day > 0) d.add(3);
+  if (s.reviewed || s.day > 0) d.add(3);
   if (s.corrected || s.improvementOpen || s.improvementAccepted) d.add(4);
   if (s.improvementAccepted) d.add(5);
   if (s.forked) d.add(6);
@@ -81,7 +82,7 @@ export function lessonButton(a: LessonAction | null, onHome: (taskId: string) =>
 /** The next lesson: the first not done, in an order that follows the story (eligible, valuable, ready). */
 export function nextLesson(s: LessonSignals): Lesson {
   const done = doneLessons(s);
-  const order = s.day === 0 ? (s.ranToday ? [1, 2, 3] : [3, 1, 2]) : s.improvementOpen ? [5, 4, 6, 7, 8, 1, 2] : [4, 5, 6, 7, 8, 1, 2, 3];
+  const order = s.day === 0 ? (s.reviewed ? [1, 2, 3] : [3, 1, 2]) : s.improvementOpen ? [5, 4, 6, 7, 8, 1, 2] : [4, 5, 6, 7, 8, 1, 2, 3];
   const n = order.find((x) => !done.has(x)) ?? LESSONS.find((l) => !done.has(l.n))?.n;
   if (!n) return { ...LESSONS[7], title: 'You let a workflow run on its own', why: 'All eight lessons done. New ones come from your work, less often.', done: done.size, action: null };
   // A correction becomes a fix overnight: until it's drafted there is nothing to accept yet, so say what happens next instead of pointing at an empty list.

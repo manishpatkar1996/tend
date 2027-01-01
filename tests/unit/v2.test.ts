@@ -20,12 +20,14 @@ beforeAll(async () => {
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;
-const base: LessonSignals = { day: 0, ranToday: false, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: false };
+const base: LessonSignals = { day: 0, reviewed: false, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: false };
 
 describe('adoption engine', () => {
   it('starts with opening a line\u2019s sources, then asking in chat', () => {
     expect(nextLesson(base)).toMatchObject({ n: 3, done: 0, action: { taskId: 'in-lark' } });
-    expect(nextLesson({ ...base, ranToday: true, lastChat: 'c1' })).toMatchObject({ n: 1, action: { href: '/chat/c1' } });
+    // A statement started but not reviewed (stopped on its questions) leaves the sources lesson in place.
+    expect(nextLesson({ ...base, lastChat: 'c1' })).toMatchObject({ n: 3, done: 0 });
+    expect(nextLesson({ ...base, reviewed: true, lastChat: 'c1' })).toMatchObject({ n: 1, done: 1, action: { href: '/chat/c1' } });
   });
   it('offers the improvement as soon as one is open, then spotted work, then letting go', () => {
     expect(nextLesson({ ...base, day: 2, improvementOpen: true }).n).toBe(5);
@@ -34,7 +36,7 @@ describe('adoption engine', () => {
     expect(nextLesson({ ...base, day: 3, improvementAccepted: true, forked: true, prepareAhead: true }).n).toBe(8);
   });
   it('before the overnight fix exists, says what happens next instead of offering a button', () => {
-    const waiting = nextLesson({ ...base, day: 1, ranToday: true, corrected: true });
+    const waiting = nextLesson({ ...base, day: 1, reviewed: true, corrected: true });
     expect(waiting).toMatchObject({ n: 5, action: null });
     expect(waiting.why).toMatch(/overnight/);
     expect(nextLesson({ ...base, day: 2, corrected: true, improvementOpen: true })).toMatchObject({ n: 5, action: { label: 'See the fix' } });
@@ -72,7 +74,7 @@ describe('adoption engine', () => {
     expect(lessonButton(thu.action, () => false, none)).toEqual({ label: 'Try it on a statement', href: '/chat' });
   });
   it('counts lessons from the data and names a level', () => {
-    const all = { ...base, day: 3, asked: true, usedAt: true, ranToday: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };
+    const all = { ...base, day: 3, asked: true, usedAt: true, reviewed: true, corrected: true, improvementAccepted: true, forked: true, prepareAhead: true, autoRun: true };
     expect(doneLessons(all).size).toBe(8);
     expect(levelFor(8)).toBe('Letting go');
     expect(levelFor(0)).toBe('Getting started');
