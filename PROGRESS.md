@@ -465,3 +465,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-01: Autopilot run 66 (Lantern beside the statement's questions)
 - Friction: Lantern opened on a statement's questions, before Match the statement (Monday 07:15, the story's first screen), showed the general "Lantern explains what Tend is doing" panel. It now says Tend read the statement and checked its inputs, that nothing is matched until she confirms the fund (when Tend doesn't know it yet) and the ledger account, and points at any other missing input. It offers Go to the questions (focus on the first question), Connect the fund ledger when it isn't connected, and the workflow's inputs; left open or reopened, it follows Match the statement to the review (`formHelp` in `src/lib/chat/service.ts`). Scenario 24 in `docs/LANTERN-AUDIT.md`.
 - Tested: typecheck, lint, 201 unit (`lantern-form.test.ts`, failing before the fix), 75 e2e (a new Mike chat test).
+
+## 2027-01-01: Autopilot run 67 (the chat before the match knows the workflow is running)
+- Untrue copy: in a statement's chat before Match the statement, the follow-ups offered "Which workflow fits this?", whose answer said to type @ to start Daily cash breaks (already running), and "Summarise where this stands" said "Nothing has run in this chat yet". Follow-ups now ask about the statement and why Tend asks its questions; mock answers use Lantern's words for the questions, and a run stopped before a review says what it waits for. The live model's line for the questions card says nothing is matched until she presses Match the statement.
+- Tested: typecheck, lint, 204 unit (`chat-before-match.test.ts`, failing before the fix), 76 e2e (a new Mike chat test).
+

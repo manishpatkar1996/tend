@@ -278,3 +278,26 @@ test('Lantern beside the statement\u2019s questions says nothing is matched yet,
   await expect(lan).toContainText('Tend has matched it. It\u2019s waiting for your review.');
   await expect(lan.getByRole('button', { name: 'Go to the review' })).toBeVisible();
 });
+
+test('before the match, follow-ups ask about the statement\u2019s questions and the summary says nothing is matched yet', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await expect(page.getByRole('button', { name: 'Match the statement' })).toBeVisible();
+  await page.locator('#composer-input').filter({ visible: true }).fill('What does this statement show?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('press Match the statement to match it to the ledger', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  const sugg = reply.getByRole('group', { name: 'Suggested questions' });
+  // Daily cash breaks is already running on it, so it isn't asked which workflow fits.
+  await expect(sugg.getByRole('button')).toHaveText(['Why does Tend ask these questions?', 'Summarise where this stands']);
+  await sugg.getByRole('button', { name: 'Summarise where this stands' }).click();
+  await expect(page.locator('.a.reply').last()).toContainText('Nothing has been matched yet: it\u2019s waiting for you to confirm', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  await expect(page.locator('.review .count')).toHaveText('9 matched, 2 explained, 1 open');
+});

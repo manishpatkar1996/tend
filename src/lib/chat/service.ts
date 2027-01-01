@@ -758,7 +758,7 @@ export function formHelp(form: FormCard, rows: InputRow[], fileName: string, wor
 }
 
 /** The chat's latest statement questions in Lantern's words; null when there are none or they're answered. */
-async function chatFormHelp(db: Db, chatId: string) {
+export async function chatFormHelp(db: Db, chatId: string) {
   const cards = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
   const form = cards.find((m) => m.kind === 'form');
   if (!form || (form.payload as FormCard).done) return null;

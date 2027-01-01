@@ -13,7 +13,8 @@ import { DAYS } from '@/lib/session';
 import { composerData } from '@/lib/queries';
 import { CANNED } from '@/lib/skills/fixtures';
 import type { Finding } from '@/lib/runner/types';
-import type { ReviewPayload, WrapItem } from './service';
+import { chatFormHelp, runStateLine, type ReviewPayload, type WrapItem } from './service';
+import type { RunState } from '@/lib/runner/types';
 
 type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -30,7 +31,7 @@ function cardText(m: Row, docs: Map<string, { fileName: string; who: string }>, 
     case 'steps': return `[Steps] ${(p.items as string[]).join('; ')}`;
     case 'wfstart': return `[Workflow started: ${names.wf.get(String(p.workflowId ?? 'nda')) ?? 'Daily cash breaks'}] Asked which statement to run.${p.picked ? ` Picked ${docs.get(p.picked as string)?.fileName}.` : ' None picked yet.'}`;
     case 'inputs': return `[Inputs check] ${(p.rows as [string, string, boolean, string][]).map(([n, , ok, note]) => `${n}: ${ok ? 'found' : 'missing'} (${note})`).join('; ')}. ${p.note}`;
-    case 'form': return `[Questions before the match] Fund: ${p.entity}. Ledger account: ${p.po}. Counterparty type: ${p.vendorKind}. ${p.done ? 'Answered.' : 'Not answered yet.'}`;
+    case 'form': return `[Questions before the match] Fund: ${p.entity}. Ledger account: ${p.po}. Counterparty type: ${p.vendorKind}. ${p.done ? 'Answered, so the match ran.' : 'Not answered yet: nothing has been matched. The match runs when the person confirms these and presses Match the statement.'}`;
     case 'review': {
       const r = p as unknown as ReviewPayload;
       if (!latestReview) {
@@ -106,8 +107,15 @@ export async function chatMessagesFor(db: Db, chatId: string): Promise<ModelMess
 export type MockDoc = { title: string; who: string; kind: string; lines: [number, string, string][] };
 /** A single skill's answer in the chat (Priya's question, the position file, a draft nudge): its card, with the next step it offers. */
 export type MockAnswer = { title: string; body: string; next: string | null; draft: boolean; ok: boolean; wrong?: boolean };
-export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer }) {
+/**
+ * A statement's run before it has a review: `form` is Lantern's account of the questions still waiting (what Tend did, why
+ * it asks), `runLine` where a run stopped without a review stands (held by a rule, a required input missing).
+ */
+export type MockRun = { form?: { happened: string; why: string } | null; runLine?: string | null };
+export function mockReply(text: string, ctx: { title: string; review?: ReviewPayload; who?: string; hasDraft: boolean; workflowStarted: boolean; doc?: MockDoc; workflows?: string[]; answer?: MockAnswer } & MockRun) {
   const r = ctx.review;
+  // Daily cash breaks is already running on this statement (its questions, a stop, or a review): don't offer to start it.
+  const running = !!(ctx.form || ctx.runLine || r);
   const status = (f: Finding) => r!.edits[f.check] ?? f.status;
   // A corporate action is a notice, and nothing on it is queried: the next step is booking it.
   const notice = r?.skillId === 'license' || ctx.doc?.kind === 'corporate_action';
@@ -124,13 +132,16 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
       const ca = ctx.workflows?.find((w) => /corporate action/i.test(w));
       return ca ? `${ca} is the workflow for corporate action notices like this one. Type @ and pick it to run it here.` : 'None of your workflows handles corporate action notices yet. Forking the skill Match and explain cash breaks covers most of it.';
     }
+    if (running && ctx.doc) return `Daily cash breaks, and it\u2019s already running on ${ctx.doc.who}\u2019s statement. ${ctx.form ? 'Answer the questions above and press Match the statement: it matches every line to the fund ledger, explains each break with the line it came from, then waits for your review.' : r ? 'Its review is above.' : ctx.runLine}`;
     return `Daily cash breaks. It gathers the inputs, matches ${ctx.doc ? `${ctx.doc.who}\u2019s statement` : 'the statement'} to the fund ledger, explains each break with the line it came from, and drafts a query for anything still open. Type @ and pick it to run it here.`;
   }
   if (ctx.doc && /what does (this|the) (statement|notice|document|file) (show|say)|what(\u2019s|'s| is) in (this|the) (statement|notice|document|file)/i.test(text)) {
     const d = ctx.doc;
     const first = d.lines.slice(0, 6);
-    return `${d.title}. It has ${d.lines.length} lines${d.lines.length > first.length ? `; the first ${first.length}` : ''}:\n${first.map(([n, h, x]) => `- Line ${n}, ${h}: ${x}`).join('\n')}\n\nAsk about any line${d.kind === 'statement' ? ', or type @ and pick Daily cash breaks to match it to the ledger' : ''}.`;
+    return `${d.title}. It has ${d.lines.length} lines${d.lines.length > first.length ? `; the first ${first.length}` : ''}:\n${first.map(([n, h, x]) => `- Line ${n}, ${h}: ${x}`).join('\n')}\n\nAsk about any line${d.kind !== 'statement' ? '' : ctx.form ? ', or answer the questions above and press Match the statement to match it to the ledger' : running ? '' : ', or type @ and pick Daily cash breaks to match it to the ledger'}.`;
   }
+  // Before the match: why Tend asks about the fund and the ledger account, in the words Lantern uses.
+  if (ctx.form && /\bwhy\b.*\b(ask|questions?|fund|ledger|account)\b|what.*\bquestions\b/i.test(text)) return `${ctx.form.why} Nothing is matched until you press Match the statement.`;
   if (/what can tend do/i.test(text)) {
     return 'For cash breaks, the Daily cash breaks workflow does the morning\u2019s matching: it gathers the statement, the ledger and the expected receipts, matches every line and explains each break with the line it came from, waits for your review, then drafts a query to the custodian for anything still open. Nothing is saved until you accept, and nothing is sent. Attach a statement with +, or type @ to start.';
   }
@@ -158,6 +169,8 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
         : ' Nothing is open, so there\u2019s nothing to query.';
       return `${ctx.title}: ${n('fine')} lines matched, ${n('amber')} explained, ${n('red')} open. ${ctx.review.accepted ? 'You accepted the review.' : 'The review is waiting for you to accept it.'}${next}`;
     }
+    if (ctx.form) return ctx.form.happened;
+    if (ctx.runLine) return ctx.runLine;
     if (ctx.answer) {
       const a = ctx.answer;
       // Marked not right: no next step that builds on it, and a draft isn't ready to send.
@@ -278,10 +291,14 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   const k = ans?.key ? CANNED[ans.key] : undefined;
   const answer: MockAnswer | undefined = k && { title: k.title, body: k.body, next: k.next?.[0] ?? null, draft: k.skill === 'reply' || k.skill === 'email', ok: !!ans?.ok, wrong: !!ans?.wrong };
   const who = review && !live && !o.model ? (await db.select({ who: t.documents.who }).from(t.documents).where(eq(t.documents.id, review.docId)))[0]?.who : undefined;
+  // Mock mode: a statement's run that has no review yet (its questions, or a stop) is summed up as Lantern would.
+  const form = !live && !o.model && !review ? await chatFormHelp(db, chatId) : null;
+  const [stopped] = !live && !o.model && !review && !form && chat?.runId ? await db.select().from(t.runs).where(eq(t.runs.id, chat.runId)) : [];
+  const runLine = stopped ? runStateLine(stopped.status, (stopped.state ?? {}) as RunState) : null;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
-      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer }))));
+      : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: rows.some((r) => r.kind === 'draft'), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
   return { asked, text, instructions, messages, model, tools, remembered, changes, logErr };
