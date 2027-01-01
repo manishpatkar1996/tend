@@ -55,6 +55,20 @@ test('Mike: his skills, his twin, and giving it access to the fund ledger', asyn
   await expect(page.getByText('asks you (ledger not connected)')).toHaveCount(0);
 });
 
+// Not mine takes the item off Today and says only that (it isn't passed to anyone). Mike's item, put back with Undo.
+test('Mike: Not mine says what it did, and Undo puts the item back', async ({ page }) => {
+  await loginAs(page, 'Mike');
+  await page.waitForLoadState('networkidle');
+  const row = page.locator('[data-task="m-mk"]').filter({ visible: true });
+  await row.locator('.qopen').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Not mine' }).click();
+  const note = page.locator('.setaside');
+  await expect(note).toHaveText('Marked \u201cNorthbridge position file for Fund C\u201d as not yours and took it off Today. Undo');
+  await expect(row).toHaveCount(0);
+  await note.getByRole('button', { name: 'Undo' }).click();
+  await expect(row.locator('.state')).toHaveText('Needs you');
+});
+
 test('Alex: Home insights and the Adoption dashboard', async ({ page }) => {
   await loginAs(page, 'Alex');
   await expect(page.getByText('Corporate action breaks: 6 asks, no skill')).toBeVisible();

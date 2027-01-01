@@ -147,9 +147,18 @@ test('keyboard focus stays in the Today sheet and Lantern, and comes back when t
   await expect(sheet.getByRole('button', { name: 'Not mine' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
+  // J and K walk the list only when the sheet is closed; inside it they leave focus where it is.
+  await page.keyboard.press('j');
+  await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(item).toBeFocused();
+  // A waiting item with nothing for Tend to do offers Chase in its sheet too, not only on the row.
+  await page.locator('[data-task="w-orb"] .qopen').filter({ visible: true }).click();
+  await sheet.getByRole('button', { name: 'Chase' }).click();
+  await expect(sheet.locator('.chase')).toContainText('checking in on \u201cBreak over $1M on Fund B\u201d');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
 
   // The workflow page's Lantern: focus moves in, Close and Escape bring it back to the button.
   await page.goto('/workflows/nda');

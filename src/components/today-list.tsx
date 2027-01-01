@@ -6,6 +6,7 @@ import { SrcTag } from './src-tag';
 import { setTaskState } from '@/app/actions';
 import { openTaskAction } from '@/app/chat-actions';
 import { wfPath } from '@/lib/slugs';
+import { quoted } from '@/lib/format';
 
 export type TodayRow = {
   id: string;
@@ -77,7 +78,7 @@ function Progress({ steps }: { steps: string[] }) {
 /** A waiting item: a short note to whoever has it, to copy into your own email or chat. Tend never sends it. */
 function Chase({ r }: { r: TodayRow }) {
   const who = /with (\w+)/.exec(r.meta ?? '')?.[1];
-  const text = `Hi${who ? ' ' + who : ''}, checking in on \u201c${r.title}\u201d. Is there anything you need from me to move it along?`;
+  const text = `Hi${who ? ' ' + who : ''}, checking in on ${quoted(r.title)}. Is there anything you need from me to move it along?`;
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
   if (!shown) return <button className="btn" onClick={() => setShown(true)}>Chase</button>;
@@ -109,7 +110,8 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
   const aside = (r: TodayRow, state: 'later' | 'not_mine' | null) => start(async () => {
     await setTaskState(r.id, state);
     setOpen(null);
-    setNote(state ? { id: r.id, state, text: state === 'later' ? `Moved “${r.title}” to Later today.` : `Marked “${r.title}” as not yours. Tend will send items like it elsewhere.` } : null);
+    // Not mine only takes the item off her Today (it isn't passed to anyone), so the note says that and no more.
+    setNote(state ? { id: r.id, state, text: state === 'later' ? `Moved ${quoted(r.title)} to Later today.` : `Marked ${quoted(r.title)} as not yours and took it off Today.` } : null);
   });
 
   // A dialog gives focus back to what opened it: the item's title, if the item is still listed.
@@ -136,6 +138,8 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
       if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape' && open) { setOpen(null); return; }
+      // The sheet is modal: J and K walk the list behind it only once it's closed, or focus would leave the dialog.
+      if (open) return;
       if (e.key !== 'j' && e.key !== 'k' && e.key !== 'Enter') return;
       if (e.key === 'Enter') {
         if (sel >= 0 && document.activeElement?.closest('[data-task]') && !document.activeElement?.closest('.qrowact')) { e.preventDefault(); setOpen(all[sel]?.id ?? null); }
@@ -201,6 +205,7 @@ export function TodayList({ rows, canSetAside }: { rows: TodayRow[]; canSetAside
               <div className="sheetsec"><span className="kicker">What Tend will do</span><p>Run {sheet.skillName} on this item.</p></div>
             ) : null}
             {sheet.coach && <div className="sheetsec"><span className="kicker">{sheet.started ? 'Where it is' : 'Tip'}</span><p>{sheet.coach}</p></div>}
+            {sheet.grp === 'waiting' && !sheet.action && <div className="sheetsec" style={{ alignItems: 'flex-start' }}><Chase r={sheet} /></div>}
             <div className="sheetact">
               <Action r={{ ...sheet, primary: true }} />
               {canSetAside && !sheet.started && !sheet.later && <button className="btn" disabled={pending} onClick={() => aside(sheet, 'later')}>Later today</button>}
