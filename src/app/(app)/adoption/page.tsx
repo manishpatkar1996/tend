@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { requestDb, DAYS } from '@/lib/session';
 import { versionLabel, wentLive } from '@/lib/version-status';
 import { helpedBy } from '@/lib/queries';
-import { liveRuns, runStanding, skillAnswers } from '@/lib/stats';
+import { feedbackNotYesLine, liveRuns, runStanding, skillAnswers } from '@/lib/stats';
 import { skills, skillVersions, demoState, runs, keepers, runFeedback, events, chatMessages } from '@/db/schema';
 import { eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import { AdoptionView, type LogRow, type LiveStats } from '@/components/adoption-client';
@@ -23,7 +23,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const [runRows, keeperRows, fbRows, evRows, answerRows] = await Promise.all([
     db.select({ id: runs.id, status: runs.status, state: runs.state }).from(runs).where(gte(runs.day, 0)),
     db.select({ runId: keepers.runId }).from(keepers).where(isNotNull(keepers.runId)),
-    db.select({ answer: runFeedback.answer }).from(runFeedback),
+    db.select({ answer: runFeedback.answer, cause: runFeedback.cause }).from(runFeedback),
     db.select({ type: events.type, data: events.data, runId: events.runId }).from(events).where(inArray(events.type, ['lantern_open', 'lantern_action', 'lantern_feedback', 'lantern_resolved', 'chat_reply'])),
     // Answers a single skill gave (On its own's matches, position files, drafts): not runs, so counted on their own.
     db.select({ payload: chatMessages.payload }).from(chatMessages).where(eq(chatMessages.kind, 'canned')),
@@ -58,7 +58,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     waitingReview: counted.waitingReview,
     stopped: counted.stopped,
     answers: skillAnswers(answerRows.map((a) => a.payload)),
-    feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, partly: fbRows.filter((f) => f.answer === 'partly').length, no: fbRows.filter((f) => f.answer === 'no').length },
+    feedback: { yes: fbRows.filter((f) => f.answer === 'yes').length, total: fbRows.length, notYes: feedbackNotYesLine(fbRows) },
     lantern: {
       opens, topics, topicHelp, byHand,
       actions: ev('lantern_action').reduce<Record<string, number>>((m, e) => ({ ...m, [String(e.data.action)]: (m[String(e.data.action)] ?? 0) + 1 }), {}),

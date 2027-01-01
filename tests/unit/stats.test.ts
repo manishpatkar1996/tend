@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, feedbackNotYesLine, RUN_FEEDBACK_QUESTION, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -139,5 +139,26 @@ describe('taskHasSkill (Home: what Tend is ready for)', () => {
   it('no workflow and no skill is not ready; an unknown workflow keeps the benefit of the doubt', () => {
     expect(taskHasSkill({ skillId: null, workflowId: null }, new Set(['nda']), first)).toBe(false);
     expect(taskHasSkill({ skillId: null, workflowId: 'someone-elses' }, new Set(), first)).toBe(true);
+  });
+});
+
+describe('feedbackNotYesLine (Adoption: what the answers that weren\u2019t Yes said)', () => {
+  it('says nothing when every answer was Yes, or there were none', () => {
+    expect(feedbackNotYesLine([])).toBe('');
+    expect(feedbackNotYesLine([{ answer: 'yes', cause: null }])).toBe('');
+  });
+  it('splits Partly from No and gives each reason, most first, adding up to them', () => {
+    expect(feedbackNotYesLine([{ answer: 'yes', cause: null }, { answer: 'partly', cause: 'wrong_answer' }])).toBe('1 said Partly. Why: wrong answer (1)');
+    expect(feedbackNotYesLine([
+      { answer: 'partly', cause: 'missing_input' }, { answer: 'no', cause: 'wrong_answer' }, { answer: 'no', cause: 'wrong_answer' }, { answer: 'partly', cause: null },
+    ])).toBe('2 said Partly, 2 said No. Why: wrong answer (2), missing input (1), other (1)');
+  });
+  it('quotes the question the chat\u2019s feedback bar asks, not one nobody sees', () => {
+    const chat = readFileSync(join(process.cwd(), 'src/components/chat-client.tsx'), 'utf8');
+    const adoption = readFileSync(join(process.cwd(), 'src/components/adoption-client.tsx'), 'utf8');
+    expect(chat).toContain('{RUN_FEEDBACK_QUESTION}');
+    expect(adoption).toContain('{RUN_FEEDBACK_QUESTION}');
+    expect(adoption).not.toContain('Was this right');
+    expect(RUN_FEEDBACK_QUESTION).toBe('Did this run do what you needed?');
   });
 });

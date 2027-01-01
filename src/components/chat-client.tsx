@@ -11,6 +11,7 @@ import { CANNED } from '@/lib/skills/fixtures';
 import { announceAdded, reviewCounts } from '@/lib/chat/announce';
 import { draftShown } from '@/lib/chat/draft-shown';
 import { money } from '@/lib/format';
+import { RUN_FEEDBACK_QUESTION } from '@/lib/stats';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { useReplyStream, LiveReply, RichText, Suggestions, suggestionsFor, CopyButton } from './chat-stream';
 
@@ -454,7 +455,7 @@ function Feedback({ m, ctx }: { m: ChatMsg; ctx: Ctx }) {
   if (p.done) return <div className="fbbar done" role="status"><Icon name="check" /> Thanks. {p.answer === 'yes' ? 'Noted that this run went well.' : `Noted: ${(p.reasons ?? []).join(', ').toLowerCase() || 'not right'}. Tend tells you when it\u2019s fixed.`}</div>;
   return (
     <div className="fbbar" aria-label="Feedback on this run" role="group">
-      <span>Did this run do what you needed?</span>
+      <span>{RUN_FEEDBACK_QUESTION}</span>
       {(['yes', 'partly', 'no'] as const).map((a) => <button key={a} className={'btn sm' + (ans === a ? ' pri' : '')} disabled={pending} onClick={() => (a === 'yes' ? run(() => act.feedbackAction(ctx.chatId, m.id, 'yes', [])) : setAns(a))}>{a === 'yes' ? 'Yes' : a === 'partly' ? 'Partly' : 'No'}</button>)}
       {ans && ans !== 'yes' && (
         <div className="fbwhy">

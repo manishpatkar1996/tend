@@ -4,12 +4,12 @@ import { setTeamPick } from '@/app/actions';
 import Link from 'next/link';
 import { Spark, Heat, Funnel, Ladder, Dumbbell, Bars } from './adoption-charts';
 import { MEASURES } from '@/lib/adoption-measures';
-import { share, plural, lanternOpensLine, lanternActionsLine, lanternByHandNote, howToTopicRows } from '@/lib/stats';
+import { share, plural, lanternOpensLine, lanternActionsLine, lanternByHandNote, howToTopicRows, RUN_FEEDBACK_QUESTION } from '@/lib/stats';
 import { skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean; note: string | null };
-export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; partly: number; no: number }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }>; byHand: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; total: number; notYes: string }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }>; byHand: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -61,7 +61,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const [saved, setSaved] = useState('');
   const F = FUNNELS[skill];
   const undone = log.filter((l) => l.undone).length;
-  const fb = live.feedback.yes + live.feedback.partly + live.feedback.no;
+  const fb = live.feedback.total;
   const L = live.lantern;
   // Once Sarah forks the corporate action skill (Wednesday), the ask it answers is no longer "no skill".
   const forked = skills.find((k) => k.id === 'license');
@@ -117,7 +117,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
               <div><span className="livetag">Live</span><b className="num">{live.runs}</b><span>workflow run{live.runs === 1 ? '' : 's'}</span></div>
               <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>{live.reviewed ? <>reviewed runs accepted{acc.of ? ` (${acc.of})` : ''}</> : <>No runs reviewed yet</>}{notYet ? <><br />{notYet}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{ans.big}</b><span>{A.decided ? <>answers from a single skill accepted{ans.of ? ` (${ans.of})` : ''}</> : <>No answers from a single skill reviewed yet</>}{ansNotYet ? <><br />{ansNotYet}</> : null}</span></div>
-              <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;Was this right?&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;Was this right?&rdquo; yet</>}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;{RUN_FEEDBACK_QUESTION}&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;{RUN_FEEDBACK_QUESTION}&rdquo; yet</>}{live.feedback.notYes ? <><br />{live.feedback.notYes}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answer{live.replies === 1 ? '' : 's'}{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
             </div>
           </section>
