@@ -134,16 +134,30 @@ async function respond(db: Db, personaId: string, day: number, chatId: string, i
   if (i.skillId === 'nda') return void (await add(db, chatId, personaId, 'assistant', { text: 'Attach the statement with + and I\u2019ll match it against the cash ledger.' }));
   if (i.skillId) return canned(db, personaId, chatId, i.skillId);
   const text = i.text ?? '';
-  const c = await getChat(db, chatId, personaId);
-  if (/email the vendor|custodian query|^(draft|write|show)\b.*\b(email|reply|query)/i.test(text) && c.runId) return emailVendor(db, personaId, chatId);
   if (/^how do i use (you|this|tend)/i.test(text)) return void (await add(db, chatId, personaId, 'how', {}));
   // Anything else is a question for the model (lib/chat/reply.ts); the client asks for the reply after the message shows.
 }
 
-/** True when a message is free text that the model should answer. */
+/** True when a message is free text that the model should answer. A typed ask for the custodian query is answered too,
+ *  unless the chat's run has the query ready to show (`draftReady`). */
 export function needsModelReply(i: ChatInput) {
   const text = i.text ?? '';
-  return !i.documentId && !i.workflowId && !i.skillId && !!text.trim() && !/email the vendor|custodian query|^(draft|write|show)\b.*\b(email|reply|query)/i.test(text) && !/^how do i use (you|this|tend)/i.test(text);
+  return !i.documentId && !i.workflowId && !i.skillId && !!text.trim() && !/^how do i use (you|this|tend)/i.test(text);
+}
+
+/** A typed ask for the custodian query ("Draft the custodian query", "write the email"). */
+export const DRAFT_ASK = /email the vendor|custodian query|^(?:(?:can|could|would) you |please )?(draft|write|show)\b.*\b(email|reply|query)/i;
+
+/** The chat's run has drafted its custodian query and waits for her OK, and the draft isn't shown yet: a typed ask shows
+ *  it, as the button under the review does. Anything else (before the match, before Accept, nothing open, already shown,
+ *  no run at all) goes to the chat model, so the ask is answered instead of left with nothing under it. */
+export async function draftReady(db: Db, chatId: string) {
+  const [c] = await db.select({ runId: t.chats.runId }).from(t.chats).where(eq(t.chats.id, chatId));
+  if (!c?.runId) return false;
+  if ((await db.select({ id: t.chatMessages.id }).from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'draft')))).length) return false;
+  const [run] = await db.select().from(t.runs).where(eq(t.runs.id, c.runId));
+  const st = (run?.state ?? {}) as RunState;
+  return run?.status === 'waiting' && st.waitingFor?.kind === 'ok' && !!st.draft;
 }
 
 /** A how-to question about Tend that Lantern can answer (then the chat model doesn't also answer it). */
@@ -170,7 +184,9 @@ export async function sendInChat(db: Db, personaId: string, day: number, chatId:
   await getChat(db, chatId, personaId);
   const d = i.documentId ? await doc(db, i.documentId) : null;
   const how = lanternTakes(i, await chatWorkflow(db, chatId));
-  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) && !how ? { awaitingReply: true } : {}) });
+  const draft = !how && !i.documentId && !!i.text && DRAFT_ASK.test(i.text) && (await draftReady(db, chatId));
+  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) && !how && !draft ? { awaitingReply: true } : {}) });
+  if (draft) return emailVendor(db, personaId, chatId);
   await respond(db, personaId, day, chatId, i);
   if (how) await askLantern(db, personaId, chatId, i.text!.trim());
   else if (needsModelReply(i)) await closeHowTo(db, chatId);

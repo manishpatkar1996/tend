@@ -484,3 +484,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-01: Autopilot run 72 (the workflow page's Lantern counts on Adoption)
 - Friction: Lantern opened on a workflow page saved no event, so Adoption's Lantern numbers counted only chat Lanterns. Each open by hand (button or ?) now saves a `lantern_open` with topic `workflow` and no run (`src/lib/lantern-log.ts`), and Opened by hand's note says "on a workflow page".
 - Tested: typecheck, lint, 219 unit (`lantern-by-hand.test.ts`), 76 e2e (the story's Thursday checks Adoption's note after the workflow page's Lantern is opened).
+
+## 2027-01-01: Autopilot run 73 (a typed ask for the custodian query is always answered)
+- Bug: "Draft the custodian query" typed before Accept (or after the draft was shown, or in a chat with no run) got no answer: the chat service took the text away from the model and `emailVendor` did nothing. A typed ask now shows the draft only when it's ready (`draftReady` in `src/lib/chat/service.ts`); otherwise the model answers, and the mock answers from the run's state (not matched yet, the open lines, drafted above, the answer's Next step).
+- Tested: typecheck, lint, 222 unit (`draft-ask.test.ts`, failing before the fix), 77 e2e (a new chat test as Mike walks the ask before the match, before Accept and after).

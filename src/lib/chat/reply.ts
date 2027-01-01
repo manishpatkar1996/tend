@@ -150,13 +150,36 @@ export function mockReply(text: string, ctx: { title: string; review?: ReviewPay
     const look = r.findings.filter((f) => status(f) !== 'fine');
     return `${look.length ? `Check ${look.length === 1 ? 'this line' : `these ${look.length} lines`}, then Accept:\n${look.map((f) => `- ${cite(f)}`).join('\n')}` : 'Every line matched.'}\n\nIf a status is wrong, tap it to change it, or flag the line. Your changes are what Tend learns from.`;
   }
-  if (r && /\bopen\b/i.test(text) && /why|what|which|still/i.test(text)) {
+  if (r && ((/\bopen\b/i.test(text) && /why|what|which|still/i.test(text)) || /\bwhich\b.*\b(need|needs)\b.*\b(query|chas)/i.test(text))) {
     const open = r.findings.filter((f) => status(f) === 'red');
     return open.length ? `${open.length === 1 ? 'One line is' : `${open.length} lines are`} open, because Tend couldn\u2019t match ${open.length === 1 ? 'it' : 'them'} to the ledger:\n${open.map((f) => `- ${cite(f)}`).join('\n')}` : 'Nothing is open. Every line is matched or explained.';
   }
   if (r && /who.*(query|ask|contact)/i.test(text)) {
     const open = r.findings.filter((f) => status(f) === 'red');
     return open.length ? `${ctx.who ?? 'The custodian'}, since the open ${open.length === 1 ? 'line is' : 'lines are'} on their statement. Draft a custodian query writes it for you to send from your email.` : 'No one: nothing is open.';
+  }
+  // A typed ask for the custodian query that the run can't show yet (or has shown): the chat service shows the draft itself
+  // when it's ready (`draftReady`), so here it's too early, already done, or nothing to query.
+  if (/\b(draft|write)\b.*\b(query|email|reply)\b|custodian query|email the vendor/i.test(text)) {
+    if (ctx.hasDraft) return `The custodian query is drafted above. Send it from your email: Tend drafts, it never sends.`;
+    if (ctx.form) return 'Not yet: nothing is matched. Answer the questions above and press Match the statement. Once you\u2019ve reviewed the lines and pressed Accept, Tend drafts a query for anything still open.';
+    if (ctx.runLine) return `Not yet. ${ctx.runLine}`;
+    if (r) {
+      const open = r.findings.filter((f) => status(f) === 'red');
+      if (notice) return 'There\u2019s nothing to query: a corporate action is booked in the ledger, not queried. Tend never books it.';
+      if (!open.length) return 'Nothing is open, so there\u2019s nothing to query.';
+      const lines = open.length === 1 ? 'the open line' : `the ${open.length} open lines`;
+      return r.accepted
+        ? `Press Draft a custodian query under the review: it writes the query for ${lines} to ${ctx.who ?? 'the custodian'}.`
+        : `After you accept the review. Check the lines, press Accept, then Draft a custodian query writes it for ${lines}:\n${open.map((f) => `- ${cite(f)}`).join('\n')}`;
+    }
+    if (ctx.answer) {
+      const a = ctx.answer;
+      if (a.draft) return `${a.title} is above. Send it from your email: Tend drafts, it never sends.`;
+      if (a.wrong) return 'You marked this answer as not right, so check the numbers against the source before drafting a query from it.';
+      if (a.next && /query|draft/i.test(a.next)) return `Press Next: ${a.next} under the answer: it drafts from what the answer found.`;
+    }
+    return 'Attach the custodian\u2019s statement with + and Daily cash breaks matches it. Once you accept the review, Tend drafts a query for anything still open.';
   }
   if (/summar|status|where are we|what.*(left|next)/i.test(text)) {
     if (ctx.review) {

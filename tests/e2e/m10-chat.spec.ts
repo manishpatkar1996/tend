@@ -301,3 +301,32 @@ test('before the match, follow-ups ask about the statement\u2019s questions and 
   await page.getByRole('button', { name: 'Match the statement' }).click();
   await expect(page.locator('.review .count')).toHaveText('9 matched, 2 explained, 1 open');
 });
+
+test('a typed ask for the custodian query is answered before Accept and shows the draft after', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Attach, run a workflow or add a skill' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /Northbridge_FundA_USD/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await expect(page.getByRole('button', { name: 'Match the statement' })).toBeVisible();
+  // Before the match: an answer, not her message with nothing under it.
+  await page.locator('#composer-input').filter({ visible: true }).fill('Draft the custodian query');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a.reply').last()).toContainText('Not yet: nothing is matched.', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Match the statement' }).click();
+  const review = page.locator('.review');
+  await expect(review.locator('.count')).toHaveText('9 matched, 2 explained, 1 open');
+  await page.locator('#composer-input').filter({ visible: true }).fill('Can you draft the query now?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.a.reply').last()).toContainText('After you accept the review.', { timeout: 15000 });
+  await expect(page.locator('.a.live')).toHaveCount(0);
+  await review.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Draft a custodian query' })).toBeVisible();
+  // After Accept the typed ask does what the button does.
+  await page.locator('#composer-input').filter({ visible: true }).fill('Draft the custodian query');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Draft query to Northbridge Custody. Not sent.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft a custodian query' })).toHaveCount(0);
+});
