@@ -799,6 +799,55 @@ test('Setup on Tuesday: Enter adds missing work once, the cards count what is st
   await reset(page);
 });
 
+// Starting a statement from setup isn't reviewing it: the lesson about a line's sources used to count as done (and Home moved on to
+// "Ask Tend about a break in chat", 1 of 8) while the run still waited on its two questions. And going back to setup after adding
+// work counted the fixed "6 kinds of work" above seven tiles.
+test('Setup on Monday: trying the statement leaves the sources lesson until she reviews it, and setup counts the work she added', async ({ page }) => {
+  await signIn(page);
+  await reset(page);
+  await expect(page.getByRole('button', { name: 'Reset', exact: true }).filter({ visible: true })).toBeEnabled();
+  const lesson = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
+  await expect(lesson).toContainText('Open a line\u2019s sources before you accept');
+  await expect(lesson).toContainText('0 of 8');
+  await page.getByRole('link', { name: 'Set up my workflows' }).filter({ visible: true }).click();
+  await btn(page, 'Show me my work').click();
+  await btn(page, 'Look through my last 30 days').click();
+  await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.obcount')).toContainText('6 kinds of work');
+  await page.getByLabel('Add work Tend missed').fill('Daily cash forecast for Treasury');
+  await page.getByLabel('Add work Tend missed').press('Enter');
+  await btn(page, 'That\u2019s my work').click();
+  await btn(page, 'See how it gets better').click();
+  await btn(page, 'Try this morning\u2019s statement').click();
+  await expect(page).toHaveURL(/\/chat\/[^/]+$/);
+  await expect(page.getByRole('button', { name: 'Match the statement' })).toBeVisible();
+  const chatUrl = new URL(page.url()).pathname;
+  // Home: the statement is started, not reviewed, so the lesson stays and goes back to its chat.
+  await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Good morning, Sarah' }).filter({ visible: true })).toBeVisible();
+  await expect(page.locator('[data-task="in-lark"] .state').filter({ visible: true })).toHaveText('Started');
+  await expect(lesson).toContainText('Open a line\u2019s sources before you accept');
+  await expect(lesson).toContainText('0 of 8');
+  await expect(lesson.getByRole('link', { name: 'Open the Northbridge chat' })).toHaveAttribute('href', chatUrl);
+  // Reviewed: the lesson moves on, as the story has it.
+  await lesson.getByRole('link', { name: 'Open the Northbridge chat' }).click();
+  await btn(page, 'Match the statement').click();
+  await page.locator('.review').filter({ visible: true }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
+  await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
+  await expect(lesson).toContainText('Ask Tend about a break in chat');
+  await expect(lesson).toContainText('1 of 8');
+  // Back to setup: the scan counts the work she added.
+  await page.goto('/onboarding');
+  await btn(page, 'Show me my work').click();
+  await btn(page, 'Look through my last 30 days').click();
+  await expect(page.getByRole('heading', { name: 'Here\u2019s the work you do' })).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.obcount')).toContainText('7 kinds of work');
+  await expect(page.locator('.obtile')).toHaveCount(7);
+  await page.goto('/');
+  await reset(page);
+});
+
 test('Position breaks: accepting "start as soon as a file arrives" turns on Prepare ahead; turning it on in Settings settles the suggestion', async ({ page }) => {
   await signIn(page);
   await reset(page);

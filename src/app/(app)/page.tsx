@@ -14,7 +14,7 @@ import { AutoRunAsk } from '@/components/home-client';
 import { StartComposer, TaskButton } from '@/components/chat-client';
 import { SuggestionItem } from '@/components/improve-client';
 import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable, skillVersions as skillVersionsTable, events as eventsTable, signals as signalsTable, workflows as workflowsTable } from '@/db/schema';
-import { and as andOp, eq as eqOp, desc as descOp, like as likeOp } from 'drizzle-orm';
+import { and as andOp, eq as eqOp, desc as descOp, like as likeOp, inArray as inArrayOp } from 'drizzle-orm';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 import { CountUp } from '@/components/motion';
@@ -73,9 +73,12 @@ async function HomeView() {
   const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
   const myChats = alex ? [] : await s.db.select({ id: chatsTable.id, skillId: chatsTable.skillId, workflowId: chatsTable.workflowId, documentId: chatsTable.documentId }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId));
   const replies = alex ? [] : await s.db.select({ data: eventsTable.data }).from(eventsTable).where(eqOp(eventsTable.type, 'chat_reply'));
-  const edits = alex ? [] : await s.db.select({ id: signalsTable.id }).from(signalsTable).where(andOp(eqOp(signalsTable.personaId, s.personaId), eqOp(signalsTable.type, 'edit')));
+  // Her reviews: an accept, a correction or a flag on a run. Starting a statement isn't a review; the lesson about a line's
+  // sources is done once she has reviewed one (until run 84 it counted as done as soon as a run started, even one stopped on its questions).
+  const reviews = alex ? [] : await s.db.select({ type: signalsTable.type, runId: signalsTable.runId }).from(signalsTable).where(andOp(eqOp(signalsTable.personaId, s.personaId), inArrayOp(signalsTable.type, ['accept', 'edit', 'flag'])));
+  const edits = reviews.filter((r) => r.type === 'edit');
   const [ndaWf] = await s.db.select({ prepareAhead: workflowsTable.prepareAhead }).from(workflowsTable).where(eqOp(workflowsTable.id, 'nda'));
-  const signals = { day: s.day, ranToday: week.statementRuns > 0, asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
+  const signals = { day: s.day, reviewed: reviews.some((r) => r.runId !== null), asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
   const lesson = alex ? null : nextLesson(signals);
   const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
   const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id && !x.progress), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null, (id) => tasks.find((x) => x.id === id)?.progress?.chatId ?? null);

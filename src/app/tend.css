@@ -709,6 +709,7 @@ h2{letter-spacing:-.02em}
 .oblanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
 .oblane{border:1px dashed var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:120px}
 .obtile{display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;animation:tilein .5s both cubic-bezier(.2,.8,.2,1)}
+.obtile input{flex-shrink:0}
 .obtile.off{opacity:.45}
 .obtile b{display:block;font-size:13.5px}.obtile small{color:var(--muted);font-size:12px}
 @keyframes tilein{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}

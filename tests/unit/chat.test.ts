@@ -109,7 +109,7 @@ describe('chat', () => {
     expect(await chat.openTask(db, 'sarah', 3, 'rd-sab')).toBe(id);
     // The lesson that points at it goes to that chat.
     const rows = await today();
-    const thu = nextLesson({ day: 3, ranToday: true, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: true });
+    const thu = nextLesson({ day: 3, reviewed: true, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: true });
     const btn = lessonButton(thu.action, (x) => rows.some((r) => r.id === x && !r.progress), () => null, (x) => rows.find((r) => r.id === x)?.progress?.chatId ?? null);
     expect(btn).toEqual({ label: 'Review the Northbridge match', taskId: 'rd-kes-thu' });
     expect(lessonButton(thu.action, () => false, () => null, (x) => rows.find((r) => r.id === x)?.progress?.chatId ?? null)).toEqual({ label: 'Review the Halden match', href: `/chat/${id}` });

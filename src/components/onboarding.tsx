@@ -8,7 +8,9 @@ import { CountUp } from './motion';
 type Wf = { id: string; name: string; evidence: string; per: string; isNew: boolean; timeBefore: string | null; timeWith: string | null };
 const STEPS = ['The idea', 'Connect', 'Your work', 'What Tend can do', 'It gets better'];
 const SOURCES: [string, string, string][] = [['mail', 'Email', 'Outlook and the custodian statements inbox. Senders, subjects and attachments'], ['chat', 'Chats', 'Teams. Questions from the desk'], ['file', 'Documents', 'SharePoint. Statements, procedures and break reports you opened'], ['cal', 'Calendar', 'Recurring meetings and month-end close']];
-const SCAN: [string, string][] = [['214 emails', 'from 38 senders, 96 with statements attached'], ['61 chat threads', 'in Teams, mostly the trading desk'], ['20 days of statements', 'Northbridge and Halden, USD and EUR'], ['6 kinds of work', 'that come back again and again']];
+/** What the scan read. The last count is her work as the lanes below show it (it was a fixed 6, so going back to setup after adding work said 6 above 7 tiles). */
+const scanLines = (kinds: number): [string, string][] => [['214 emails', 'from 38 senders, 96 with statements attached'], ['61 chat threads', 'in Teams, mostly the trading desk'], ['20 days of statements', 'Northbridge and Halden, USD and EUR'], [`${kinds} ${kinds === 1 ? 'kind' : 'kinds'} of work`, 'that come back again and again']];
+const SCAN_STEPS = 4;
 const LANE: Record<string, string> = { nda: 'Daily', stmt: 'Daily', payq: 'Daily', notes: 'Weekly', accr: 'Monthly', lic: 'Now and then' };
 const LANES = ['Daily', 'Weekly', 'Monthly', 'Now and then'];
 const SPLIT: Record<string, [string, string]> = {
@@ -94,7 +96,7 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
     if (moved.current) area.current?.querySelector<HTMLElement>('.obstage h1')?.focus({ preventScroll: true });
   }, [step]);
   useEffect(() => {
-    if (step !== 2 || scan >= SCAN.length || scan < 0) return;
+    if (step !== 2 || scan >= SCAN_STEPS || scan < 0) return;
     const h = setTimeout(() => setScan((n) => n + 1), 600);
     return () => clearTimeout(h);
   }, [step, scan]);
@@ -103,7 +105,8 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
     const h = setTimeout(() => setLoop((n) => n + 1), 900);
     return () => clearTimeout(h);
   }, [step, loop]);
-  const revealed = scan >= SCAN.length;
+  const revealed = scan >= SCAN_STEPS;
+  const scanned = scanLines(workflows.length);
   const go = (n: number) => { moved.current = true; setStep(n); if (n === 2 && scan < 0) setScan(0); if (n === 4) setLoop(0); };
   // Work that comes now and then shows its real count, not a weekly rate.
   const often = (w: Wf, lane: string) => (lane === 'Now and then' ? w.evidence : w.per);
@@ -170,8 +173,8 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
           <h1 className="hello" tabIndex={-1}>{revealed ? 'Here\u2019s the work you do' : 'Reading your last 30 days\u2026'}</h1>
           {/* The scan finishes on its own; say so to a screen reader, whose focus is on the heading above. */}
           <p className="sronly" role="status">{revealed ? `Found ${workflows.length} kinds of work you do again and again. Untick anything that isn\u2019t yours.` : ''}</p>
-          <div className="obscan" aria-hidden="true"><i style={{ width: `${(Math.max(0, scan) / SCAN.length) * 100}%` }} /></div>
-          <div className="obcount">{SCAN.map(([a, b], i) => <div key={a} className={'obc' + (scan > i ? ' on' : '')}><b className="num">{scan > i ? <CountUp text={a} /> : a}</b><small>{b}</small></div>)}</div>
+          <div className="obscan" aria-hidden="true"><i style={{ width: `${(Math.max(0, scan) / SCAN_STEPS) * 100}%` }} /></div>
+          <div className="obcount">{scanned.map(([a, b], i) => <div key={a} className={'obc' + (scan > i ? ' on' : '')}><b className="num">{scan > i ? <CountUp text={a} /> : a}</b><small>{b}</small></div>)}</div>
           {revealed && <>
             <p className="sub" style={{ marginTop: 18 }}>You do {workflows.length} kinds of work again and again. Untick anything that isn&rsquo;t yours, or add what&rsquo;s missing.</p>
             <div className="oblanes">{LANES.map((lane, li) => (
