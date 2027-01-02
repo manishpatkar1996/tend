@@ -549,3 +549,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-02: Autopilot run 106 (a statement started but not reviewed doesn't count as done with Tend)
 - Bug (Sarah, Alex, adoption): trying the statement from setup, or pressing Run workflow, and leaving it on its two questions added 6 minutes with Tend to Home's progress and a tenth to Daily cash breaks' ring, with nothing matched. Runs now count on Home, the map, the workflow page's coverage and the skills' "Used N times" only once someone reviews them (Accept, a change or a flag), as single skills' answers already counted only on Accept.
 - Tested: typecheck, lint, 326 unit, 91 e2e (the story's setup test checks 14 min after trying and 20 min after Accept).
+
+## 2027-01-02: Autopilot run 107 (a held run's Lantern and Today say what to do)
+- Friction (Sarah, Mike, adoption): "How do I run this?" beside a run held by the 07:30 rule answered with the bare run state ("as your input rule asks", to Mike too) and only Ask and See the workflow. It now answers from the run's stuck panel: whose rule, Draft a query, the rule's settings, and run it again once the statement is in. "How do I stop it waiting?" gets the rules answer.
+- Bug (Sarah): Today's note for a held or stopped statement said "Tend needs an answer from you to carry on" with no question to answer; it now says it's held until the EUR statement arrives and to run it again then. Mike's held run on Daily cash breaks' page says Sarah's rule holds it.
+- Tested: typecheck, lint, 331 unit, 91 e2e (the story's held-run test asks "How do I run this?").

@@ -12,6 +12,7 @@ import { freshDb } from './fresh-db';
 const LANTERN: [string, string | null][] = [
   ['How do I add a rule so it waits for statements?', 'rules'],
   ['How do I stop it waiting for the EUR statement?', 'rules'],
+  ['How do I stop it waiting?', 'rules'],
   ['Can I turn off the 07:30 rule?', 'rules'],
   ['How do I undo a fix?', 'undo'],
   ['Where can I see the fixes?', 'undo'],

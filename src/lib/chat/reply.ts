@@ -13,7 +13,7 @@ import { DAYS } from '@/lib/session';
 import { composerData } from '@/lib/queries';
 import { CANNED } from '@/lib/skills/fixtures';
 import type { Finding } from '@/lib/runner/types';
-import { chatFormHelp, runStateLine, type ReviewPayload, type WrapItem } from './service';
+import { chatFormHelp, ruleOwner, runStateLine, type ReviewPayload, type WrapItem } from './service';
 import type { RunState } from '@/lib/runner/types';
 import { draftShown } from './draft-shown';
 import { versionLabel } from '@/lib/version-status';
@@ -412,7 +412,8 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   // Mock mode: a statement's run that has no review yet (its questions, or a stop) is summed up as Lantern would.
   const form = !live && !o.model && !review ? await chatFormHelp(db, chatId) : null;
   const [stopped] = !live && !o.model && !review && !form && chat?.runId ? await db.select().from(t.runs).where(eq(t.runs.id, chat.runId)) : [];
-  const runLine = stopped ? runStateLine(stopped.status, (stopped.state ?? {}) as RunState) : null;
+  const stoppedBy = stopped ? await ruleOwner(db, stopped.workflowId ?? 'nda', personaId) : null;
+  const runLine = stopped ? runStateLine(stopped.status, (stopped.state ?? {}) as RunState, stoppedBy && !stoppedBy.own ? stoppedBy.first : null) : null;
   // Mock mode: a corporate action notice's chat knows whether the corporate action skill has been forked yet.
   const notice = !live && !o.model && doc?.kind === 'corporate_action' ? { skill: (await db.select({ name: t.skills.name }).from(t.skills).where(eq(t.skills.id, 'license')))[0]?.name ?? null } : undefined;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;

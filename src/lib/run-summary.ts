@@ -15,8 +15,9 @@ export function findingCounts(findings: Finding[], after = false) {
 /**
  * Summarise a run of this week from what the runner saved, so the workflow page tells the truth about it: a run
  * Sarah has already reviewed no longer says "Waiting for your review", and one she corrected says "Needed a fix".
+ * `owner` is the workflow owner's first name when the viewer runs a colleague's workflow, so a held run names whose rule holds it.
  */
-export function summariseRun(run: { status: string; state: unknown }, inputCount: number): RunView {
+export function summariseRun(run: { status: string; state: unknown }, inputCount: number, owner?: string | null): RunView {
   const st = (run.state ?? {}) as RunState;
   const findings = st.findings ?? [];
   const edited = findings.filter((f) => f.editedTo && f.editedTo !== f.status);
@@ -55,7 +56,7 @@ export function summariseRun(run: { status: string; state: unknown }, inputCount
 
   if (run.status === 'failed') return { outcome: 'issue', result: 'A step failed', why: why || 'A step failed. Open the chat to see which one and run it again.', cat: cat ?? 'Step failed', steps, inputs };
   if (run.status === 'needs_input') {
-    const what = st.needs?.kind === 'skill' ? `Stopped: ${st.needs.step} has no skill yet` : st.needs?.kind === 'inputs' && st.needs.missing.length ? (st.needs.rule ? `Held by your input rule until the ${st.needs.missing.join(' and ')} ${st.needs.missing.length > 1 ? 'arrive' : 'arrives'}` : `Stopped and asked for the ${st.needs.missing.join(', ')}`) : 'Stopped and asked for an input';
+    const what = st.needs?.kind === 'skill' ? `Stopped: ${st.needs.step} has no skill yet` : st.needs?.kind === 'inputs' && st.needs.missing.length ? (st.needs.rule ? `Held by ${owner ? `${owner}\u2019s` : 'your'} input rule until the ${st.needs.missing.join(' and ')} ${st.needs.missing.length > 1 ? 'arrive' : 'arrives'}` : `Stopped and asked for the ${st.needs.missing.join(', ')}`) : 'Stopped and asked for an input';
     return { outcome: 'wait', result: what, why, cat, steps, inputs };
   }
   if (reviewing) return { outcome: 'wait', result: counts ? `Waiting for your review. ${counts}` : 'Waiting for your review', why, cat, steps, inputs };

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { summariseRun, findingCounts } from '@/lib/run-summary';
+import { progressNote } from '@/lib/queries';
 import type { Finding } from '@/lib/runner/types';
 
 const f = (check: string, status: Finding['status'], extra: Partial<Finding> = {}): Finding => ({ check, name: check, status, note: '', line: null, quote: null, ...extra });
@@ -50,6 +51,15 @@ describe('summariseRun', () => {
     const v = summariseRun({ status: 'needs_input', state: { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30 for every account\u2019s statement' } } }, 4);
     expect(v.outcome).toBe('wait');
     expect(v.result).toBe('Held by your input rule until the EUR statement arrives');
+    // Mike runs Sarah's Daily cash breaks: the rule is hers.
+    expect(summariseRun({ status: 'needs_input', state: { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30' } } }, 4, 'Sarah').result).toBe('Held by Sarah\u2019s input rule until the EUR statement arrives');
+  });
+
+  it('Today says a held or stopped run waits for a document, and only the statement\u2019s questions wait on her', () => {
+    expect(progressNote('needs_input', { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30' } })).toBe('Held by an input rule until the EUR statement arrives. Run it again once it\u2019s in.');
+    expect(progressNote('needs_input', { needs: { kind: 'inputs', missing: ['EUR statement', 'USD statement'] } })).toBe('Stopped until the EUR statement and USD statement arrive. Run it again once they\u2019re in.');
+    expect(progressNote('needs_input', { needs: { kind: 'inputs', missing: ['Cash ledger'] } })).toBe('Started. Tend needs an answer from you to carry on.');
+    expect(progressNote('needs_input', {})).toBe('Started. Tend needs an answer from you to carry on.');
   });
 
   it('a failed run is an open problem', () => {

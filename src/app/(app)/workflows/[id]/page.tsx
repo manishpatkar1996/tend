@@ -48,7 +48,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const runs: RunRow[] = d.runs.map((r) => {
     const when = r.whenLabel ?? (r.day != null && r.day >= 0 ? (DAYS[r.day] ?? 'This week') : '');
     if (!r.summary) {
-      const v = summariseRun(r, w.inputs.length);
+      const v = summariseRun(r, w.inputs.length, readOnlyFor);
       return { id: r.id, title: r.title, when, auto: r.auto, ...v, dur: '', chatId: chatFor.get(r.id) ?? null };
     }
     const sm = r.summary as RunSummary;

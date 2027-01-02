@@ -66,6 +66,32 @@ describe('Lantern and input rules on a colleague\u2019s workflow', () => {
     expect(((await msgs(c)).pop()!.payload as { text: string }).text).toMatch(/Sarah\u2019s input rule \u201cWait until 07:30.*\u201d is holding it\./);
   });
 
+  it('"How do I run this?" on a held run answers from its stuck panel: whose rule, the query, and run it again once it\u2019s in', async () => {
+    const s = await halden('sarah');
+    await chat.lanternAct(db, 'sarah', s, (await stuckLantern(s)).id, 'rule');
+    const open = async (c: string) => (await msgs(c)).filter((m) => m.kind === 'lantern' && !(m.payload as { dismissed?: boolean }).dismissed).pop()!.payload as Lan & { topic: string; about?: string };
+    const m = await halden('mike');
+    await chat.sendInChat(db, 'mike', 0, m, { text: 'How do I run this?' });
+    const p = await open(m);
+    expect(p.topic).toBe('run');
+    expect(p.about).toBe('stuck');
+    expect(p.happened).toMatch(/^You asked how to run this\. Tend is waiting, as Sarah\u2019s input rule asks: \u201cWait until 07:30/);
+    expect(p.todo.map((x) => x.label)).toEqual(['Draft a query asking for the EUR statement', 'See the workflow\u2019s rules', 'Ask Tend about this run']);
+    expect(p.why).toMatch(/Once it\u2019s in, run the workflow again\..*Sarah\u2019s to change\.$/);
+    // Her own held chat: her rule, with its switch; a query already drafted from the stuck panel stays done.
+    const c = await chat.startChat(db, 'sarah', 0, { documentId: 'corvane', text: 'Again' });
+    const form = (await msgs(c)).find((x) => x.kind === 'form');
+    if (form) await chat.submitForm(db, 'sarah', c, form.id);
+    await chat.lanternAct(db, 'sarah', c, (await stuckLantern(c)).id, 'query');
+    await chat.sendInChat(db, 'sarah', 0, c, { text: 'How do I start?' });
+    const q = await open(c);
+    expect(q.happened).toMatch(/^You asked how to run this\. Tend is waiting, as your input rule asks/);
+    expect(q.todo.map((x) => x.label)).toContain('Change or turn off the rule');
+    expect(q.done).toEqual(['query']);
+    // The bare run line names the owner's rule too.
+    expect(chat.runStateLine('needs_input', { needs: { kind: 'inputs', missing: ['EUR statement'], rule: 'Wait until 07:30' } }, 'Sarah')).toMatch(/^Tend is waiting, as Sarah\u2019s input rule asks/);
+  });
+
   it('Sarah\u2019s own held run still says "your input rule" with Change or turn off the rule', async () => {
     const s = await halden('sarah');
     await chat.lanternAct(db, 'sarah', s, (await stuckLantern(s)).id, 'rule');
