@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { confirmFact, forgetFact, clearRightNow, setAccess, forgetMemory } from '@/app/actions';
 import { wfPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
+import { useKeepFocus } from './keep-focus';
 
 export type Fact = { id: number; text: string; source: string; when: string | null; used: number | null; expires: string | null; conflict: string | null; learned: boolean };
 export type ActivityRow = [string, string, string, string];
@@ -37,12 +38,14 @@ export function AccessView({ stages, memories, work, everywhere, rightNow, workf
   const initial = useSearchParams().get('tab');
   const [tab, setTab] = useState(initial && ['connections', 'permissions', 'knows', 'activity'].includes(initial) ? initial : 'connections');
   const tabRow = useTabInView(tab);
+  // Delete, Confirm and Clear take their row away; a keyboard user stays in the list.
+  const keep = useKeepFocus<HTMLDivElement>();
   const [pending, startT] = useTransition();
   const start = (fn: () => Promise<void>) => startT(fn);
   const pend = [...work, ...everywhere, ...rightNow].filter((x) => x.learned);
   const empty = (t: string) => <div className="memi"><span className="desc">{t}</span></div>;
   return (
-    <div className="scrollarea"><div className="wrap" style={pending ? { opacity: 0.8 } : undefined}>
+    <div className="scrollarea"><div className="wrap" ref={keep} style={pending ? { opacity: 0.8 } : undefined}>
       <div className="pagehead"><h1>Access</h1></div>
       <p className="sub" style={{ maxWidth: '66ch' }}>What Tend can see, what it may do, and what it has done. It reads and drafts; it never sends, approves or pays.</p>
       <div className="callout" style={{ marginTop: 12, maxWidth: '72ch' }}><b>Only you can give Tend work</b><span>Colleagues can use workflows you share, never your preferences or what Tend knows about you.</span></div>

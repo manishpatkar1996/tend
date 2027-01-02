@@ -310,6 +310,19 @@ test.describe('Workflow page', () => {
     await expect(prefs.getByText('Mention the custodian reference')).toBeVisible();
     await prefs.getByRole('button', { name: 'Delete “Mention the custodian reference”' }).click();
     await expect(prefs.getByText('Mention the custodian reference')).toHaveCount(0);
+    // From the keyboard, Delete takes its row away and focus goes on to the next row, not to the top of the page.
+    for (const t of ['Show wires first', 'Round to the cent']) {
+      await prefs.getByLabel('Add a preference').fill(t);
+      await prefs.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(prefs.getByText(t)).toBeVisible();
+    }
+    await prefs.getByRole('button', { name: 'Delete “Show wires first”' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(prefs.getByText('Show wires first')).toHaveCount(0);
+    await expect(prefs.getByRole('button', { name: 'Delete “Round to the cent”' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(prefs.getByText('Round to the cent')).toHaveCount(0);
+    await expect(prefs.locator(':focus')).toHaveCount(1);
   });
 });
 

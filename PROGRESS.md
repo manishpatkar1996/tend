@@ -532,3 +532,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 - Bug (Sarah): the message box stayed one line high, so on a phone a long message showed only its last line and the chat's placeholder was cut. It now grows with what's typed (and its placeholder) up to 160 px, then scrolls.
 - Polish (Sarah): Add a rule, the workflow's preference box and Create a workflow's description cut their examples at every width; shorter examples, the rule box takes the row, the description is two lines. The preference example no longer names the v1 invoice world ("budget owner").
 - Tested: typecheck, lint, 308 unit, 89 e2e (a phone test in `m6-mobile.spec.ts`, failing on the old build).
+
+## 2027-01-02: Autopilot run 99 (buttons that go away keep keyboard focus)
+- Bug (Sarah, Alex): 19 buttons dropped keyboard focus to the top of the page when pressed because they go away (Delete on What Tend knows and workflow preferences, Not mine on spotted work, Describe and Paste on New skill, both Share buttons, the sample procedure, Try it on past examples and its Approve and Fix it). Rows keep a keyboard user's place (`useKeepFocus` in `src/components/keep-focus.ts`); a button that gives way to something new focuses it (the form's first box, the status line, the drafted steps' heading, the first example).
+- Adoption's How we measure tab is in the a11y test.
+- Tested: typecheck, lint, 311 unit, 90 e2e (a page test in `m9-a11y.spec.ts` and the preference test in `m1-pages.spec.ts`, both failing on the old build).
