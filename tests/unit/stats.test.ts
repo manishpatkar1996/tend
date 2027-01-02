@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, feedbackNotYesLine, chatRepliesLine, RUN_FEEDBACK_QUESTION, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, lanternByHandNote, liveRuns, runStanding, skillAnswers, taskHasSkill, feedbackNotYesLine, chatRepliesLine, RUN_FEEDBACK_QUESTION, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -88,7 +88,9 @@ describe('Lantern on Adoption', () => {
     const src = readFileSync(join(import.meta.dirname, '../../src/lib/chat/service.ts'), 'utf8');
     const ids = [...new Set([...src.matchAll(/(?:\(\) => \(|return )\{ topic: '(\w+)'/g)].map((m) => m[1]))];
     expect(ids.length).toBeGreaterThanOrEqual(9);
-    for (const id of ids) expect(howToTopicLabel(id), id).not.toBe(id.charAt(0).toUpperCase() + id.slice(1));
+    // A state Lantern answers from (a stuck run's panel) is named where opens by hand are counted.
+    const named = (id: string) => howToTopicLabel(id) !== id.charAt(0).toUpperCase() + id.slice(1) || !lanternByHandNote({ [id]: 1 }).includes('not recorded');
+    for (const id of ids) expect(named(id), id).toBe(true);
   });
 });
 

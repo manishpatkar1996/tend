@@ -737,6 +737,12 @@ test('Lantern after the 07:30 rule: the next Halden run is held, Lantern says wh
   await expect(lantern.getByRole('link', { name: 'Change or turn off the rule' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
   await lantern.getByRole('button', { name: 'Ask Tend about this run' }).click();
   await expect(page.getByText(/is holding it\. Once it\u2019s there, run the workflow again\./)).toBeVisible();
+  // Asked how to run it, Lantern says what the held run needs (the stuck panel's words and buttons), not only where it is.
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I run this?');
+  await page.keyboard.press('Enter');
+  await expect(lantern).toContainText('You asked how to run this. Tend is waiting, as your input rule asks');
+  await expect(lantern).toContainText('Once it\u2019s in, run the workflow again.');
+  await expect(lantern.getByRole('button', { name: 'Draft a query asking for the EUR statement' })).toBeVisible();
   // "Change or turn off the rule" opens the workflow on Settings, where the rule's switch is.
   await lantern.getByRole('link', { name: 'Change or turn off the rule' }).click();
   await expect(page.getByRole('heading', { name: 'Daily cash breaks', level: 1 })).toBeVisible();

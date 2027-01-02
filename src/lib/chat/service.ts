@@ -592,7 +592,7 @@ export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | n
   const fixes = { label: 'See this workflow\u2019s fix history', href: wfPath(wf, '?tab=improve') };
   const topics: [RegExp, () => LanAnswer][] = [
     // Input rules, not a skill's rule: "teach it the dividend rule" is about improving the skill.
-    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off && !c.owner ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}${theirs}`, todo: [{ label: settings, href: wfPath(wf, '?tab=settings') }, ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : [])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
+    [/^(?!.*\b(teach|skills?|learn)\b).*(\brules?\b|\bwait(s|ing)?\b.*\b(statements?|files?|inputs?|until|\d{1,2}:\d{2})\b|\bstop\b.*\bwait(s|ing)?\b|\binputs?\b|statement.*(late|arriv))/, () => ({ topic: 'rules', happened: `You asked about input rules. They live in each workflow\u2019s settings, ${off && !c.owner ? 'where you can turn any rule off' : 'and Tend checks them before the skill runs'}.${on}${theirs}`, todo: [{ label: settings, href: wfPath(wf, '?tab=settings') }, ...(offerRule ? [{ label: 'Add a rule: wait until 07:30 for every account', action: 'rule' as const }] : [])], why: 'A rule that fails stops the run and says which rule, so nothing is matched on partial inputs.', learn: wfPath(wf, '?tab=settings'), learnLabel: 'Rules on the inputs, in this workflow\u2019s settings' })],
     [/\bundo\b|\brevert\b|\broll ?back\b|go back|\bfixes\b|fix history/, () => ({ topic: 'undo', happened: 'You asked how to undo a change. Every fix Tend applied is listed with an Undo button for 7 days.', todo: [{ label: 'See recent fixes', href: wfPath(wf, '?tab=improve') }], why: 'Undo puts the previous skill version back at once; the run history keeps both.', learn: wfPath(wf, '?tab=improve'), learnLabel: 'Fixes and their history' })],
     // How Tend decides a match, and why she can trust it: the question the whole bet rests on. Not "how do I run it" (Go to
     // Home) or "how do I make it better"; a question about the fund or the ledger account is answered elsewhere.
@@ -677,12 +677,13 @@ export const lanternAbout = (p: unknown) => { const x = p as { topic?: string; a
 /** Move a Lantern on to a new state without changing a how-to's topic. */
 const retopic = (p: unknown, to: string) => ((p as { about?: string }).about ? { topic: (p as { topic?: string }).topic, about: to } : { topic: to });
 
-/** Where a run is, in Lantern's words when it's opened by hand. Agrees with Today's note (`progressNote`). */
-export function runStateLine(status: string, st: RunState): string {
+/** Where a run is, in Lantern's words when it's opened by hand. Agrees with Today's note (`progressNote`). `owner` is the
+ *  workflow owner's first name when the viewer runs a colleague's workflow (Mike runs Sarah's), so a rule is named as theirs. */
+export function runStateLine(status: string, st: RunState, owner?: string | null): string {
   const lc = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
   if (status === 'needs_input') {
     const needs = st.needs?.kind === 'inputs' ? st.needs : null;
-    if (needs?.rule) return `Tend is waiting, as your input rule asks: \u201c${needs.rule}\u201d. Nothing has been matched yet.`;
+    if (needs?.rule) return `Tend is waiting, as ${owner ? `${owner}\u2019s` : 'your'} input rule asks: \u201c${needs.rule}\u201d. Nothing has been matched yet.`;
     const miss = (needs?.missing ?? st.missingRequired ?? []).map(lc).join(' and ');
     return miss ? `This run is waiting for the ${miss} before it can match.` : 'This run is waiting for an answer from you before it can match.';
   }
@@ -865,6 +866,15 @@ export function lanternForOldRun(payload: unknown, currentRunId: number | null) 
   return typeof runId === 'number' && currentRunId !== null && runId !== currentRunId;
 }
 
+/** The stuck panel Lantern opened for this run (`openLantern`), as a state to answer from: what happened, its buttons (with any
+ *  already pressed) and why. Null when the run never got one. */
+function stuckFor(rows: { kind: string; payload: unknown }[], runId: number) {
+  const m = rows.find((r) => r.kind === 'lantern' && ['missing_input', 'stopped_input'].includes((r.payload as { trigger?: string }).trigger ?? '') && (r.payload as { runId?: number }).runId === runId);
+  if (!m) return null;
+  const p = m.payload as { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string; done?: string[] };
+  return { topic: 'stuck', happened: p.happened, todo: p.todo, why: p.why, learn: p.learn, learnLabel: p.learnLabel, ...(p.done ? { done: p.done } : {}) };
+}
+
 /** What's in front of her in a chat, in Lantern's words: a notice not matched yet, the statement's questions, the latest run,
  *  or a single skill's answer. Lantern opened by hand says this; so does a "how do I run this?" asked in the chat. */
 async function chatStateHelp(db: Db, chatId: string) {
@@ -875,9 +885,13 @@ async function chatStateHelp(db: Db, chatId: string) {
   // The statement's questions come before the run has a card of its own, so they're checked before the run.
   const form = notice || run ? null : await chatFormHelp(db, chatId);
   const single = notice || run || form ? null : await chatAnswerHelp(db, chatId);
-  const state = notice ?? form ?? single ?? (run ? {
+  // A run that stopped for an input (held by a rule, or a required statement missing) already has Lantern's stuck panel, which
+  // says whose rule it is, what to draft and to run it again once the input is in: say that, not the bare run state.
+  const stuck = !notice && !form && run?.status === 'needs_input' ? stuckFor(runMsgs, run.id) : null;
+  const owner = run && !stuck ? await ruleOwner(db, run.workflowId ?? 'nda', run.personaId) : null;
+  const state = notice ?? form ?? single ?? stuck ?? (run ? {
     topic: 'run_state',
-    happened: runStateLine(run.status, (run.state ?? {}) as RunState),
+    happened: runStateLine(run.status, (run.state ?? {}) as RunState, owner && !owner.own ? owner.first : null),
     todo: runStateTodo(run),
     why: RUN_WHY,
     learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',

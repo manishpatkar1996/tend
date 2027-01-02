@@ -97,8 +97,17 @@ export function liveCoach(coach: string | null, skill: { id: string; name: strin
 /** What an unfinished run is waiting for, in the words Today shows under the item. */
 export function progressNote(status: string, state: unknown): string {
   const w = (state as { waitingFor?: { kind?: string; step?: string } } | null)?.waitingFor;
+  const needs = (state as { needs?: { kind?: string; missing?: string[]; rule?: string } } | null)?.needs;
   if (status === 'waiting' && w?.kind === 'review') return 'Matched. Waiting for your review.';
   if (status === 'waiting' && w?.kind === 'ok') return `Reviewed. Next: ${(w.step ?? 'the next step').toLowerCase()}.`;
+  // Held by an input rule, or stopped for a document that isn't in: there's no question to answer, only an input to wait for.
+  // The statement's own questions (the ledger account) do wait on her.
+  const docs = needs?.kind === 'inputs' ? (needs.missing ?? []).filter((n) => !/ledger/i.test(n)) : [];
+  if (status === 'needs_input' && docs.length) {
+    const what = `the ${docs.join(' and ')} ${docs.length > 1 ? 'arrive' : 'arrives'}`;
+    const then = `Run it again once ${docs.length > 1 ? 'they\u2019re' : 'it\u2019s'} in.`;
+    return needs?.rule ? `Held by an input rule until ${what}. ${then}` : `Stopped until ${what}. ${then}`;
+  }
   if (status === 'needs_input') return 'Started. Tend needs an answer from you to carry on.';
   return 'Started. Open the chat to see where it is.';
 }
