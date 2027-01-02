@@ -545,3 +545,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-02: Autopilot run 105 (the workflow page says when a step has no skill)
 - Friction (Sarah, adoption): a workflow with a step that has no skill (Corporate action breaks before the fork, a workflow set up from a suggestion or in setup) said "Needs attention: Nothing right now." beside Lantern's "A step has no skill yet". Needs attention now names the step, says a run stops there, and offers Fork or Create a skill. The step's tag reads "No skill yet" instead of "Skill", and the Treasury "New" mark shows only on Daily cash breaks.
 - Tested: typecheck, lint, 324 unit, 91 e2e (`m1-pages.spec.ts`' Corporate action test and the story's new-workflow check).
+
+## 2027-01-02: Autopilot run 106 (a statement started but not reviewed doesn't count as done with Tend)
+- Bug (Sarah, Alex, adoption): trying the statement from setup, or pressing Run workflow, and leaving it on its two questions added 6 minutes with Tend to Home's progress and a tenth to Daily cash breaks' ring, with nothing matched. Runs now count on Home, the map, the workflow page's coverage and the skills' "Used N times" only once someone reviews them (Accept, a change or a flag), as single skills' answers already counted only on Accept.
+- Tested: typecheck, lint, 326 unit, 91 e2e (the story's setup test checks 14 min after trying and 20 min after Accept).

@@ -916,6 +916,9 @@ test('Setup on Monday: trying the statement leaves the sources lesson until she 
   await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Good morning, Sarah' }).filter({ visible: true })).toBeVisible();
   await expect(page.locator('[data-task="in-lark"] .state').filter({ visible: true })).toHaveText('Started');
+  // Nothing is matched yet, so her progress hasn't moved (it used to count the started run: 20 min and a fuller ring).
+  const prog = page.getByRole('region', { name: 'Your progress' }).filter({ visible: true });
+  await expect(prog).toContainText('14 min');
   await expect(lesson).toContainText('Open a line\u2019s sources before you accept');
   await expect(lesson).toContainText('0 of 8');
   await expect(lesson.getByRole('link', { name: 'Open the Northbridge chat' })).toHaveAttribute('href', chatUrl);
@@ -927,6 +930,7 @@ test('Setup on Monday: trying the statement leaves the sources lesson until she 
   await page.getByRole('link', { name: 'Home' }).filter({ visible: true }).first().click();
   await expect(lesson).toContainText('Ask Tend about a break in chat');
   await expect(lesson).toContainText('1 of 8');
+  await expect(prog).toContainText('20 min');
   // Back to setup: the scan counts the work she added.
   await page.goto('/onboarding');
   await btn(page, 'Show me my work').click();

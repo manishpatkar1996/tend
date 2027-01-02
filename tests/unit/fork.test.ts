@@ -55,7 +55,7 @@ describe('corporate action fork', () => {
     expect((await tasksFor(db, 'sarah', 2, false, { inProgress: true })).some((r) => r.id === 'in-lic')).toBe(false);
   });
 
-  it('counts the Larch split matched with Tend toward Corporate action breaks, by the month', async () => {
+  it('counts the Larch split matched with Tend and accepted toward Corporate action breaks, by the month', async () => {
     await resetDemo(db);
     const { weekFor, workflowsWithSteps } = await import('@/lib/queries');
     const { coverage } = await import('@/lib/stats');
@@ -67,6 +67,9 @@ describe('corporate action fork', () => {
     const id = (await chat.openTask(db, 'sarah', 2, 'in-lic'))!;
     await chat.forkCreditNote(db, 'sarah', 2, id, (await last(id, 'wrongskill')).id);
     await chat.checkCreditNote(db, 'sarah', 2, id);
+    // Matched but not reviewed yet: nothing counts until she accepts it.
+    expect((await weekFor(db, 'sarah')).workflowRuns).toEqual({});
+    await chat.acceptReview(db, 'sarah', id, (await last(id, 'review')).id);
     const week = await weekFor(db, 'sarah');
     expect(week.workflowRuns).toEqual({ lic: 1 });
     expect(week.statementRuns).toBe(0);
