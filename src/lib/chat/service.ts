@@ -645,6 +645,12 @@ export async function howToContext(db: Db, chatId: string): Promise<{ wf: string
   };
 }
 
+/** Which state a Lantern speaks for. A how-to answered from the chat's state keeps its how-to topic (`run`, for Adoption's
+ *  counts) and carries the state in `about`; every other Lantern's topic is its state. */
+export const lanternAbout = (p: unknown) => { const x = p as { topic?: string; about?: string }; return x.about ?? x.topic; };
+/** Move a Lantern on to a new state without changing a how-to's topic. */
+const retopic = (p: unknown, to: string) => ((p as { about?: string }).about ? { topic: (p as { topic?: string }).topic, about: to } : { topic: to });
+
 /** Where a run is, in Lantern's words when it's opened by hand. Agrees with Today's note (`progressNote`). */
 export function runStateLine(status: string, st: RunState): string {
   const lc = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
@@ -677,8 +683,8 @@ export function runStateTodo(run: { status: string; state: unknown; workflowId: 
 async function refreshRunLantern(db: Db, chatId: string) {
   const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
   for (const l of lans) {
-    const lp = l.payload as { topic?: string; runId?: number | null; dismissed?: boolean };
-    if (lp.topic !== 'run_state' || lp.dismissed || !lp.runId) continue;
+    const lp = l.payload as { topic?: string; about?: string; runId?: number | null; dismissed?: boolean };
+    if (lanternAbout(lp) !== 'run_state' || lp.dismissed || !lp.runId) continue;
     const [now] = await db.select().from(t.runs).where(eq(t.runs.id, lp.runId));
     if (now) await setPayload(db, l.id, { ...l.payload, happened: runStateLine(now.status, (now.state ?? {}) as RunState), todo: runStateTodo(now) });
   }
@@ -709,12 +715,12 @@ async function noticeHelp(db: Db, chatId: string) {
 async function refreshNoticeLantern(db: Db, chatId: string) {
   const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
   for (const l of lans) {
-    if ((l.payload as { topic?: string }).topic !== 'notice') continue;
+    if (lanternAbout(l.payload) !== 'notice') continue;
     const h = await noticeHelp(db, chatId);
     if (h) { await setPayload(db, l.id, { ...l.payload, happened: h.happened, todo: h.todo, why: h.why }); continue; }
     const [c] = await db.select().from(t.chats).where(eq(t.chats.id, chatId));
     const [run] = c?.runId ? await db.select().from(t.runs).where(eq(t.runs.id, c.runId)) : [];
-    if (run) await setPayload(db, l.id, { ...l.payload, topic: 'run_state', runId: run.id, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
+    if (run) await setPayload(db, l.id, { ...l.payload, ...retopic(l.payload, 'run_state'), runId: run.id, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
   }
 }
 
@@ -767,9 +773,9 @@ async function refreshAnswerLantern(db: Db, chatId: string) {
   const lans = await db.select().from(t.chatMessages).where(and(eq(t.chatMessages.chatId, chatId), eq(t.chatMessages.kind, 'lantern')));
   for (const l of lans) {
     const lp = l.payload as { topic?: string; dismissed?: boolean };
-    if (lp.topic !== 'answer' || lp.dismissed) continue;
+    if (lanternAbout(lp) !== 'answer' || lp.dismissed) continue;
     const h = await chatAnswerHelp(db, chatId);
-    if (h) await setPayload(db, l.id, { ...l.payload, ...h });
+    if (h) await setPayload(db, l.id, { ...l.payload, ...h, ...retopic(l.payload, h.topic) });
   }
 }
 
@@ -822,8 +828,8 @@ async function refreshFormLantern(db: Db, chatId: string, runId: number) {
   const [run] = await db.select().from(t.runs).where(eq(t.runs.id, runId));
   for (const l of lans) {
     const lp = l.payload as { topic?: string; dismissed?: boolean };
-    if (lp.topic !== 'form' || lp.dismissed || !run) continue;
-    await setPayload(db, l.id, { ...l.payload, topic: 'run_state', runId, why: RUN_WHY, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
+    if (lanternAbout(lp) !== 'form' || lp.dismissed || !run) continue;
+    await setPayload(db, l.id, { ...l.payload, ...retopic(l.payload, 'run_state'), runId, why: RUN_WHY, happened: runStateLine(run.status, (run.state ?? {}) as RunState), todo: runStateTodo(run) });
   }
 }
 
@@ -831,6 +837,26 @@ async function refreshFormLantern(db: Db, chatId: string, runId: number) {
 export function lanternForOldRun(payload: unknown, currentRunId: number | null) {
   const runId = (payload as { runId?: number | null }).runId;
   return typeof runId === 'number' && currentRunId !== null && runId !== currentRunId;
+}
+
+/** What's in front of her in a chat, in Lantern's words: a notice not matched yet, the statement's questions, the latest run,
+ *  or a single skill's answer. Lantern opened by hand says this; so does a "how do I run this?" asked in the chat. */
+async function chatStateHelp(db: Db, chatId: string) {
+  const notice = await noticeHelp(db, chatId);
+  const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
+  const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
+  const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
+  // The statement's questions come before the run has a card of its own, so they're checked before the run.
+  const form = notice || run ? null : await chatFormHelp(db, chatId);
+  const single = notice || run || form ? null : await chatAnswerHelp(db, chatId);
+  const state = notice ?? form ?? single ?? (run ? {
+    topic: 'run_state',
+    happened: runStateLine(run.status, (run.state ?? {}) as RunState),
+    todo: runStateTodo(run),
+    why: RUN_WHY,
+    learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
+  } : null);
+  return { state, run };
 }
 
 export async function askLantern(db: Db, personaId: string, chatId: string, question: string | null) {
@@ -862,20 +888,13 @@ export async function askLantern(db: Db, personaId: string, chatId: string, ques
   const answer = question && how ? howTo(question, how.wf, how.ctx) : null;
   if (question && !answer) return; // not about Tend: the chat model answers it
   if (existing && !(existing.payload as { dismissed?: boolean }).dismissed) await setPayload(db, existing.id, { ...existing.payload, dismissed: true });
-  const notice = answer ? null : await noticeHelp(db, chatId);
-  const runMsgs = await db.select().from(t.chatMessages).where(eq(t.chatMessages.chatId, chatId)).orderBy(desc(t.chatMessages.id));
-  const runId = runMsgs.map((m) => (m.payload as { runId?: number }).runId).find((x): x is number => typeof x === 'number');
-  const [run] = runId ? await db.select().from(t.runs).where(eq(t.runs.id, runId)) : [];
-  // The statement's questions come before the run has a card of its own, so they're checked before the run.
-  const form = answer || notice || run ? null : await chatFormHelp(db, chatId);
-  const single = answer || notice || run || form ? null : await chatAnswerHelp(db, chatId);
-  const h = answer ?? notice ?? form ?? single ?? (run ? {
-    topic: 'run_state',
-    happened: runStateLine(run.status, (run.state ?? {}) as RunState),
-    todo: runStateTodo(run),
-    why: RUN_WHY,
-    learn: run.workflowId ? wfPath(run.workflowId, '?tab=settings') : '/workflows', learnLabel: 'Inputs and rules for this workflow',
-  } : { topic: 'general', happened: 'Lantern explains what Tend is doing and where things live. It opens by itself when a run gets stuck.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Ask \u201chow do I\u2026\u201d about anything in Tend, or press ? on any chat or workflow page.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' });
+  const { state, run } = await chatStateHelp(db, chatId);
+  // "How do I match this?" in a chat with the work in front of her (the notice, the statement's questions, a review, an answer)
+  // is about that work: say where it stands and offer its next step, not "type @ to pick a workflow" with Go to Home. The topic
+  // stays `run` for Adoption's how-to counts; `about` says which state it speaks for, so it follows the chat like the others.
+  // A finished run leaves nothing to run here, so the general answer stands.
+  const here = answer?.topic === 'run' && state && !(state.topic === 'run_state' && run?.status === 'done') ? { ...state, topic: 'run', about: state.topic, happened: `You asked how to run this. ${state.happened}` } : null;
+  const h = here ?? answer ?? state ?? { topic: 'general', happened: 'Lantern explains what Tend is doing and where things live. It opens by itself when a run gets stuck.', todo: [{ label: 'Go to Home', href: '/' }, { label: 'See your workflows', href: '/workflows' }], why: 'Ask \u201chow do I\u2026\u201d about anything in Tend, or press ? on any chat or workflow page.', learn: '/workflows', learnLabel: 'Your workflows and the skills that do them' };
   await add(db, chatId, personaId, 'lantern', { runId: run?.id ?? null, trigger: question ? 'how_to' : 'asked', head: question ? 'You asked how' : 'You opened Lantern', ...h, dismissed: false });
   await db.insert(t.events).values({ runId: run?.id ?? null, type: 'lantern_open', data: { trigger: question ? 'how_to' : 'asked', cause: question ? 'how_to' : 'asked', topic: h.topic, chatId } });
 }
@@ -975,7 +994,7 @@ export async function lanternAct(db: Db, personaId: string, chatId: string, msgI
     const st = (run?.state ?? {}) as RunState;
     const who = run ? await ruleOwner(db, run.workflowId ?? 'nda', personaId) : null;
     const held = st.needs?.kind === 'inputs' && st.needs.rule ? ` ${who && !who.own ? `${who.first}\u2019s` : 'Your'} input rule \u201c${st.needs.rule}\u201d is holding it.` : '';
-    if (!run && p.topic === 'answer') return void (await add(db, chatId, personaId, 'assistant', { text: 'Ask me anything about this answer in the message box below: why a figure is what it is, what to check against the source, or what to do next. I\u2019ll answer from this chat.' }));
+    if (!run && lanternAbout(p) === 'answer') return void (await add(db, chatId, personaId, 'assistant', { text: 'Ask me anything about this answer in the message box below: why a figure is what it is, what to check against the source, or what to do next. I\u2019ll answer from this chat.' }));
     if (!run || !st.findings?.length) return void (await add(db, chatId, personaId, 'assistant', { text: run?.status === 'needs_input' ? `The run is waiting for the ${(p.missing ?? (st.needs?.kind === 'inputs' ? st.needs.missing : [])).join(' and ') || 'missing input'} before it can match anything.${held} Once it\u2019s there, run the workflow again.` : 'Ask me anything about this run in the message box below: what a status means, why a line was matched, or what to do next. I\u2019ll answer from this run\u2019s results.' }));
     const n = (s: string) => st.findings!.filter((f) => f.status === s).length;
     const miss = (p.missing ?? []).join(' and ');
