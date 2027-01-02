@@ -439,7 +439,14 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   // (Until run 101 Home said "Tend will ask again" and nothing did, and nowhere else could turn it on or off.)
   await btn(page, 'Not yet').click();
   await expect(page.getByText('OK. Every run still waits for your review. To let it run on its own later, open Daily cash breaks and go to Settings.')).toBeVisible();
-  await page.goto('/workflows/nda?tab=settings');
+  // Asking Lantern later says it has earned it and goes to the switch (until run 102 it quoted an "exceptions only" stop
+  // with no control and linked to the workflow page's top).
+  await page.locator('#composer-input').filter({ visible: true }).fill('How do I make it run on its own?');
+  await page.keyboard.press('Enter');
+  const own = page.getByRole('complementary', { name: 'Lantern' });
+  await expect(own).toContainText('You asked how Daily cash breaks runs on its own. It has earned it: 19 of its last 20 runs were accepted as they were');
+  await expect(own).not.toContainText('exceptions only');
+  await own.getByRole('link', { name: 'Open Daily cash breaks settings' }).click();
   const ownSwitch = page.getByRole('switch', { name: 'On its own' });
   await expect(ownSwitch).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('region', { name: 'On its own' })).toContainText('It has earned it: 19 of its last 20 runs were accepted as they were');

@@ -86,7 +86,7 @@ describe('Lantern on Adoption', () => {
   });
   it('has a name for every topic Lantern answers', () => {
     const src = readFileSync(join(import.meta.dirname, '../../src/lib/chat/service.ts'), 'utf8');
-    const ids = [...src.matchAll(/\(\) => \(\{ topic: '(\w+)'/g)].map((m) => m[1]);
+    const ids = [...new Set([...src.matchAll(/(?:\(\) => \(|return )\{ topic: '(\w+)'/g)].map((m) => m[1]))];
     expect(ids.length).toBeGreaterThanOrEqual(9);
     for (const id of ids) expect(howToTopicLabel(id), id).not.toBe(id.charAt(0).toUpperCase() + id.slice(1));
   });
