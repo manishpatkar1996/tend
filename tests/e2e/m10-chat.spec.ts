@@ -391,3 +391,16 @@ test('"What version is live?" reads the skill and says which version every run u
   await expect(reply).toContainText('Read the skill');
   await expect(reply).not.toContainText('I can explain the checks');
 });
+
+test('"What did Tend learn this week?" from Home lists the week\u2019s skill changes, not the general reply', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Mike/ })).toBeVisible();
+  await page.locator('#composer-input').filter({ visible: true }).fill('What did Tend learn this week?');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/chat\/c/);
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('Read this week\u2019s skill changes', { timeout: 15000 });
+  await expect(reply).toContainText(/No skill has changed this week yet|Learned this week|Nothing has gone live this week yet/);
+  await expect(reply).not.toContainText('I can explain the checks');
+});

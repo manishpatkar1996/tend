@@ -15,14 +15,14 @@ import { versionLabel, wentLive } from '@/lib/version-status';
 /** What the chat shows while a tool runs. Plain words for what Tend is doing, never the tool's name. */
 export const TOOL_LABEL: Record<string, string> = {
   lookupLedgerAccount: 'Checking the fund ledger', lookupCounterparty: 'Looking up the counterparty', lookupSettlement: 'Checking settlements',
-  recentRuns: 'Reading your recent runs', readSkill: 'Reading the skill', remember: 'Saving to memory', recall: 'Searching memory',
+  recentRuns: 'Reading your recent runs', readSkill: 'Reading the skill', skillChanges: 'Reading this week\u2019s skill changes', remember: 'Saving to memory', recall: 'Searching memory',
   forget: 'Deleting from memory', webSearch: 'Searching the web', webFetch: 'Reading the page',
 };
 
 /** The same, once done, shown above the answer. Memory changes have their own note, so they aren't listed. */
 export const TOOL_DONE: Record<string, string> = {
   lookupLedgerAccount: 'Checked the fund ledger', lookupCounterparty: 'Looked up the counterparty', lookupSettlement: 'Checked settlements',
-  recentRuns: 'Read your recent runs', readSkill: 'Read the skill', webSearch: 'Searched the web', webFetch: 'Read the page',
+  recentRuns: 'Read your recent runs', readSkill: 'Read the skill', skillChanges: 'Read this week\u2019s skill changes', webSearch: 'Searched the web', webFetch: 'Read the page',
 };
 
 const words = (q: string) => (q.toLowerCase().match(/[a-z0-9-]{3,}/g) ?? []).filter((w) => !['the', 'and', 'fund', 'account', 'cash'].includes(w));
@@ -133,6 +133,25 @@ export async function readSkillFor(db: Db, skill: string) {
   };
 }
 
+export type SkillChangeRead = { skill: string; version: string; change: string; source: string; when: string; status: string; learned: boolean };
+
+/**
+ * What every skill changed this week, across the team, as the skillChanges tool gives it to the model: the versions that
+ * carry a demo day as their label (the rule Adoption's "What the skills learned" uses), newest day first, with the
+ * screens' status words. "What did Tend learn this week?" from Home has no skill to read with readSkill.
+ */
+export async function skillChangesFor(db: Db) {
+  const [versions, names] = await Promise.all([db.select().from(t.skillVersions), db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills)]);
+  const name = Object.fromEntries(names.map((s) => [s.id, s.name]));
+  const changes: SkillChangeRead[] = versions
+    .filter((v) => DAYS.includes(v.whenLabel ?? ''))
+    .sort((a, b) => DAYS.indexOf(b.whenLabel!) - DAYS.indexOf(a.whenLabel!) || b.version - a.version)
+    .map((v) => ({ skill: name[v.skillId] ?? v.skillId, version: `v1.${v.version}`, change: v.change, source: v.source, when: v.whenLabel!, status: versionLabel(v.status), learned: wentLive(v.status) }));
+  if (!changes.length) return { changes, result: 'No skill has changed this week yet.' };
+  const waiting = changes.some((c) => c.status === versionLabel('proposed'));
+  return { changes, ...(waiting ? { note: `Versions marked "${versionLabel('proposed')}" are suggestions: no run uses them until they are accepted.` } : {}) };
+}
+
 export function readOnlyTools(db: Db, personaId: string) {
   return {
     lookupLedgerAccount: tool({
@@ -174,6 +193,11 @@ export function readOnlyTools(db: Db, personaId: string) {
       description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id. Use it for "why did it call this timing?", "what changed?" or "has it learned my fix?" questions. Only a version marked learned is used by runs; "Suggested, not live" waits for the person to accept it.',
       inputSchema: z.object({ skill: z.string().describe('Skill name or id, e.g. "Match and explain cash breaks"') }),
       execute: async ({ skill }) => readSkillFor(db, skill),
+    }),
+    skillChanges: tool({
+      description: 'List what every skill changed this week, across the team: each version, what it changed, where it came from, the day, and whether it is live. Use it for "what did Tend learn this week?" when no one skill is named. Only a version marked learned is used by runs.',
+      inputSchema: z.object({}),
+      execute: async () => skillChangesFor(db),
     }),
   };
 }
