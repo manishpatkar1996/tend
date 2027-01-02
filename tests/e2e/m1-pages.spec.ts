@@ -212,6 +212,15 @@ test.describe('Workflow page', () => {
     await login(page);
     await page.goto('/workflows/corporate-action-breaks');
     await expect(page.getByRole('heading', { name: 'Corporate action breaks', level: 1 })).toBeVisible();
+    // Needs attention says what Lantern says: the step with no skill stops every run. It used to read "Nothing right now."
+    const attn = page.getByRole('region', { name: 'Needs attention' }).filter({ visible: true });
+    await expect(attn.locator('[data-attn="gap"] b')).toHaveText('Step 2: Match the corporate action');
+    await expect(attn.locator('[data-attn="gap"] .pill')).toHaveText('No skill yet');
+    await expect(attn).toContainText('A run stops at this step and asks for a skill.');
+    await expect(attn).not.toContainText('Nothing right now');
+    // The step itself reads as a gap too, not "Skill".
+    await expect(page.locator('.flowpanel [data-step="2"] .who').filter({ visible: true })).toHaveText('No skill yet');
+    await expect(attn.getByRole('link', { name: 'Fork a skill for this step' })).toHaveAttribute('href', '/skills/new?fork=nda');
     await page.locator('.wfdhead .lanbtn').filter({ visible: true }).click();
     const lan = page.getByRole('complementary', { name: 'Lantern' });
     await expect(lan).toContainText('A step has no skill yet');

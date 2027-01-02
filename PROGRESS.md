@@ -541,3 +541,7 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-02: Autopilot run 101 (On its own can be turned on later and taken back)
 - Bug (Sarah, adoption): "Not yet" to Home's "Let Daily cash breaks run on its own?" promised Tend would ask again, but nothing did, lesson 8 had no button and nowhere else could turn On its own on or off; the card's "step back at any time" had no control either. Daily cash breaks' Settings now has an On its own switch: off and unavailable until it's earned (from Wednesday), taken back in one click, read-only for colleagues. Not yet says where it is, lesson 8 opens Settings, the autonomy path links there.
 - Tested: typecheck, lint, 313 unit, 90 e2e (the story's Thursday with On its own off presses Not yet and uses the switch; `m1-pages.spec.ts` checks Monday's disabled switch and Mike's read-only state).
+
+## 2027-01-02: Autopilot run 105 (the workflow page says when a step has no skill)
+- Friction (Sarah, adoption): a workflow with a step that has no skill (Corporate action breaks before the fork, a workflow set up from a suggestion or in setup) said "Needs attention: Nothing right now." beside Lantern's "A step has no skill yet". Needs attention now names the step, says a run stops there, and offers Fork or Create a skill. The step's tag reads "No skill yet" instead of "Skill", and the Treasury "New" mark shows only on Daily cash breaks.
+- Tested: typecheck, lint, 324 unit, 91 e2e (`m1-pages.spec.ts`' Corporate action test and the story's new-workflow check).

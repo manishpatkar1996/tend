@@ -135,9 +135,10 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                 <div className="fsrc"><span className="srctag"><Icon name="chat" /> Or you run it</span><span className="desc">From chat, Home, or the Run button</span></div>
               </div></div>
               {steps.map((st, i) => {
-                const k = st.kind in WHO ? st.kind : 'gap';
                 const gather = st.kind === 'tend' && /^Gather/i.test(st.name);
                 const sk = st.skillId ? skills[st.skillId] : null;
+                // A skill step naming a skill not made yet (the corporate action before the fork) reads as the gap it is, not "Skill".
+                const k = st.kind in WHO && !(st.kind === 'skill' && !sk) ? st.kind : 'gap';
                 return (
                   <Fragment key={st.id}>
                     {i === 0 && <div className="fline" />}
@@ -145,7 +146,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                       <span className={'fnode ' + k}><Icon name={gather ? 'check' : STEP_ICON[k]} /></span>
                       <div className="fbody">
                         <div className="ftop"><span className="fnum">Step {i + 1}</span><span className={'who ' + k}>{gather ? 'Tend checks' : WHO[k][0]}</span>{st.whenText && <span className="fwhen">{st.whenText}</span>}</div>
-                        <b className="fname">{st.name}{/Treasury/.test(st.name) && <span className="newmark">{learned.ssi ? `New in ${vs(learned.ssi)}` : 'New'}</span>}</b>
+                        <b className="fname">{st.name}{w.id === 'nda' && /Treasury/.test(st.name) && <span className="newmark">{learned.ssi ? `New in ${vs(learned.ssi)}` : 'New'}</span>}</b>
                         {st.description && <span className="desc">{st.description}</span>}
                         {gather && w.inputs.length > 0 && (
                           <div className="finputs">
@@ -161,7 +162,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         <div className="fmeta">
                           {sk && <Link className="skillchip" href={skillPath(sk.id)}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
                           {sk?.id === 'nda' && learned.fx && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
-                          {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={makeSkill.href}>{makeSkill.label}</Link>}
+                          {k === 'gap' && <Link className="btn sm" href={makeSkill.href}>{makeSkill.label}</Link>}
                           {st.produces && <span className="fout">Produces: {st.produces}</span>}
                         </div>
                       </div>
@@ -181,9 +182,11 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
           <WfTabs tabs={[
             { key: 'overview', label: 'Overview', node: (
               <>
-                <section className={'panel' + (bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
+                <section className={'panel' + (gapStep || bad.some((r) => r.outcome === 'issue') || openProps.length ? ' attn' : '')} aria-label="Needs attention">
                   <div className="qh" style={{ margin: 0 }}><h2>Needs attention</h2>{openProps.length > 0 && <Link className="linkbtn" href={wfPath(w.id, '?tab=improve')}>Review {openProps.length} suggestion{openProps.length > 1 ? 's' : ''}</Link>}</div>
-                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs.</p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
+                  {/* A step with no skill stops every run there, whatever the past runs say: the same thing Lantern leads with. */}
+                  {gapStep && <div className="badrow" data-attn="gap"><span className="dot warn" /><div><b>Step {gapAt + 1}: {gapStep.name}</b> <span className="pill warnpill">No skill yet</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>A run stops at this step and asks for a skill.</p><Link className="btn sm" style={{ marginTop: 6 }} href={makeSkill.href}>{makeSkill.label}</Link></div></div>}
+                  {bad.length > 0 ? bad.slice(0, 3).map((r) => <div className="badrow" key={r.id}><span className={'dot ' + OUT[r.outcome]?.[1]} /><div><b>{r.title}</b> <span className="pill warnpill">{r.cat || OUT[r.outcome]?.[0]}</span><p className="desc" style={{ fontSize: 13, marginTop: 2 }}>{r.why}</p></div></div>) : gapStep ? null : openProps.length ? <p className="desc" style={{ fontSize: 13 }}>No problems in recent runs.</p> : <p className="desc" style={{ fontSize: 13 }}>Nothing right now.</p>}
                 </section>
                 <RecentRuns runs={runs.slice(0, 3)} empty={emptyRuns} />
               </>
