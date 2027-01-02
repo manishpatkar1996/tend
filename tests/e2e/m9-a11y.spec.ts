@@ -39,7 +39,7 @@ test('Adoption has no serious accessibility problems', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
   await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
   const found: string[] = [];
-  for (const [path, theme] of [['/adoption', 'dark'], ['/adoption?tab=funnel', 'dark'], ['/adoption?tab=quality', 'dark'], ['/adoption?tab=people', 'dark'], ['/adoption?tab=lantern', 'dark'], ['/adoption', 'light'], ['/adoption?tab=funnel', 'light'], ['/adoption?tab=quality', 'light'], ['/adoption?tab=people', 'light'], ['/adoption?tab=lantern', 'light']] as const) {
+  for (const [path, theme] of [['/adoption', 'dark'], ['/adoption?tab=funnel', 'dark'], ['/adoption?tab=quality', 'dark'], ['/adoption?tab=people', 'dark'], ['/adoption?tab=lantern', 'dark'], ['/adoption?tab=measure', 'dark'], ['/adoption', 'light'], ['/adoption?tab=funnel', 'light'], ['/adoption?tab=quality', 'light'], ['/adoption?tab=people', 'light'], ['/adoption?tab=lantern', 'light'], ['/adoption?tab=measure', 'light']] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Adoption', exact: true })).toBeVisible();
     if (theme === 'light') await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
@@ -567,4 +567,51 @@ test('settings switches and Core AI picks keep keyboard focus while they save', 
   await legal.selectOption(pick);
   await expect(legal).toHaveValue(pick);
   await expect(saved).toBeVisible();
+});
+
+// A button that gives way to what it did (a form, a message, drafted steps) takes a keyboard user there, not to the top of the page.
+test('buttons that give way to a form, a message or drafted steps keep keyboard focus', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Password').fill('demo-pass');
+  await page.getByRole('button', { name: 'Enter' }).click();
+  await expect(page.getByRole('heading', { name: /Good morning/ })).toBeVisible();
+  // As Mike: nothing here saves anything.
+  await page.context().addCookies([{ name: 'tend_persona', value: 'mike', url: new URL(page.url()).origin }]);
+  await page.goto('/skills/new');
+  await expect(page.getByRole('heading', { name: 'New skill' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Describe', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Name')).toBeFocused();
+  await page.getByRole('button', { name: 'Paste', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('SKILL.md')).toBeFocused();
+
+  await page.goto('/skills/nda');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Share with a colleague' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Link copied.' })).toBeFocused();
+
+  await page.goto('/workflows/daily-cash-breaks');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Share with team' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Shared with Operations.' })).toBeFocused();
+
+  await page.goto('/workflows/new');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Use the sample SSI procedure' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'How it works' })).toBeFocused();
+  // Trying it on past examples lands on the first example's button; marking one goes on to the next.
+  await page.getByRole('button', { name: /Try it on \d past examples/ }).focus();
+  await page.keyboard.press('Enter');
+  const trial = page.getByRole('region', { name: 'Try it on past examples' });
+  await expect(trial.getByRole('button').first()).toBeFocused();
+  const second = trial.locator('[data-example="1"]').getByRole('button').first();
+  await page.keyboard.press('Enter');
+  await expect(trial.locator('[data-example="0"] .pill')).toBeVisible();
+  await expect(trial.locator('[data-example="0"]').getByRole('button')).toHaveCount(0);
+  await expect(second).toBeFocused();
 });

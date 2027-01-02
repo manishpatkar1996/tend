@@ -7,6 +7,7 @@ import { Icon } from './icon';
 import { Ring } from './ring';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
+import { useKeepFocus } from './keep-focus';
 
 export type WfStepData = { name: string; kind: string; skillId: string | null; cls: string; note: string };
 export type WfCardData = { id: string; name: string; isNew: boolean; sub: string; health: Health; coverage: string; done: number; total: number; steps: WfStepData[] };
@@ -106,10 +107,12 @@ export function WorkflowsView({ initialTab, persona, cards, skills, mine, recs, 
   const isS = persona === 'sarah';
   const [tab, setTab] = useState(initialTab && ['wf', 'mine', 'all', 'sugg'].includes(initialTab) && (initialTab !== 'wf' || isS) && (initialTab !== 'mine' || !isS) ? initialTab : isS ? 'wf' : 'mine');
   const tabRow = useTabInView(tab);
+  // Not mine takes its row away; a keyboard user goes on to the next one.
+  const keep = useKeepFocus<HTMLDivElement>();
   const first: [string, string] = isS ? ['wf', `My workflows (${cards.length})`] : ['mine', `My skills (${mine.length})`];
   const tabs: [string, string][] = [first, ['all', `Skills library (${skills.length})`], ['sugg', 'Suggested skills']];
   return (
-    <div className="scrollarea"><div className="wrap wide">
+    <div className="scrollarea"><div className="wrap wide" ref={keep}>
       <div className="pagehead"><h1>Workflows</h1><Link className="btn pri" href="/workflows/new"><Icon name="plus" /> Create a workflow</Link></div>
       <p className="sub" style={{ margin: '-6px 0 14px', maxWidth: '72ch' }}>{isS ? 'The work you do again and again, and the skills that do it.' : 'The skills you use. Tonight’s overnight run improves every skill here.'}</p>
       <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys} style={{ marginTop: 0 }}>

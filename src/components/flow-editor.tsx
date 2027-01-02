@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createWorkflow, saveWorkflowSteps, draftWorkflowFromSop } from '@/app/actions';
 import { SAMPLE_SOP } from '@/lib/skills/sop-sample';
 import { Icon } from './icon';
+import { useKeepFocus } from './keep-focus';
 import { wfPath } from '@/lib/slugs';
 
 export type EditStep = { name: string; kind: string; skillId: string | null; description: string; whenText: string; produces: string; gate: boolean };
@@ -141,12 +142,15 @@ function TryOnPast({ examples, onDone }: { examples: { what: string; tend: strin
   const all = ran && Object.keys(marks).length === examples.length;
   const approved = Object.values(marks).filter((m) => m !== 'bad').length;
   useEffect(() => { if (all) onDone(approved); }, [all, approved, onDone]);
+  // The Try button gives way to the examples: focus goes to the first one's button, not to the top of the page.
+  const trial = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (ran) trial.current?.querySelector('button')?.focus(); }, [ran]);
   return (
     <section className="panel" style={{ marginTop: 16 }} aria-label="Try it on past examples">
       <h2>Try it on past examples</h2>
       <p className="sub">Tend runs the draft on work you already did and puts its answer next to yours. Nothing runs on new work until you turn it on.</p>
       {!ran ? <button className="btn" onClick={() => setRan(true)}><Icon name="spark" /> Try it on {examples.length} past examples</button> : (
-        <div className="trial">
+        <div className="trial" ref={trial}>
           <div className="trow head"><span>Example</span><span>What Tend would do</span><span>What you did</span><span /></div>
           {examples.map((x, i) => (
             <div className={'trow' + (x.match ? '' : ' differs')} key={i} data-example={i}>
@@ -191,8 +195,17 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
       { name: 'Review and finish', kind: 'you', skillId: null, description: 'You check the result', whenText: '', produces: '', gate: true },
     ]);
   };
+  // Draft the steps and the procedure's buttons give way to the drafted steps: focus goes to their heading, not to the
+  // top of the page. Approve, Fix it and the rest keep a keyboard user in the examples (useKeepFocus).
+  const keep = useKeepFocus<HTMLDivElement>();
+  const stepsHead = useRef<HTMLHeadingElement>(null);
+  const hadSteps = useRef(steps.length > 0);
+  useEffect(() => {
+    if (steps.length && !hadSteps.current) stepsHead.current?.focus();
+    hadSteps.current = steps.length > 0;
+  }, [steps.length]);
   return (
-    <>
+    <div ref={keep}>
       <section className="panel" style={{ marginTop: 18 }}><h2>The work</h2>
         <div className="formgrid">
           <label>Name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Settlement instruction changes" /></label>
@@ -213,7 +226,7 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
       )}
       {questions.length > 0 && <div className="callout" style={{ marginTop: 16 }}><b>Questions about your procedure</b>{questions.map((q) => <span key={q}>{q}</span>)}</div>}
       {steps.length > 0 && <>
-        <section className="panel flowpanel" style={{ marginTop: 16 }}><h2>How it works</h2><p className="sub">Tend drafted these steps. Add a step anywhere, edit what each one does, or reorder them.</p>
+        <section className="panel flowpanel" style={{ marginTop: 16 }}><h2 ref={stepsHead} tabIndex={-1}>How it works</h2><p className="sub">Tend drafted these steps. Add a step anywhere, edit what each one does, or reorder them.</p>
           <FlowEditor initial={steps} skills={skills} onChange={setSteps} /></section>
         <section className="panel" style={{ marginTop: 16 }}><h2>Inputs it needs</h2><p className="sub">Checked before every run</p>
           <table className="wfdtab"><tbody>{inputs.map((x, i) => <tr key={i}><td><b>{x.name}</b></td><td className="desc">{x.format}</td><td className="desc">{x.from}</td><td><button className={'req' + (x.required === 'Required' ? ' on' : '')} onClick={() => setInputs(inputs.map((y, j) => (j === i ? { ...y, required: y.required === 'Required' ? 'Optional' : 'Required' } : y)))}>{x.required}</button></td><td><button className="iconbtn sm" aria-label={`Remove ${x.name}`} onClick={() => setInputs(inputs.filter((_, j) => j !== i))}><Icon name="x" /></button></td></tr>)}</tbody></table>
@@ -226,6 +239,6 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
           <Link className="btn ghost" href="/workflows">Cancel</Link>
         </div>
       </>}
-    </>
+    </div>
   );
 }

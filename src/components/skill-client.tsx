@@ -1,5 +1,5 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { changeSkill, setSkillApproval, undoSkillVersion } from '@/app/actions';
 import { Icon } from './icon';
 import { tabKeys, useTabInView } from './tab-keys';
@@ -17,13 +17,16 @@ export function SkillTabs({ skill: s, timeline, keepers, prefs, body }: { skill:
   const [tab, setTab] = useState('overview');
   const tabRow = useTabInView(tab);
   const [shared, setShared] = useState(false);
+  // The button gives way to what it did; focus goes there, not to the top of the page.
+  const said = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (shared) said.current?.focus(); }, [shared]);
   const [pending, start] = useTransition();
   const seen = `${s.name} ${s.description} ${s.clearedFor}`;
   return (
     <>
       <div style={{ marginTop: 10 }}>
         {shared
-          ? <span className="desc" role="status" style={{ fontSize: 13 }}>Link copied. Your colleague lands on this skill with Try it ready.</span>
+          ? <span ref={said} tabIndex={-1} className="desc" role="status" style={{ fontSize: 13 }}>Link copied. Your colleague lands on this skill with Try it ready.</span>
           : <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={() => { void navigator.clipboard?.writeText(window.location.href).catch(() => {}); setShared(true); }}><Icon name="users" /> Share with a colleague</button>}
       </div>
       <div className="tabs" role="tablist" ref={tabRow} onKeyDown={tabKeys}>

@@ -1,8 +1,9 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { addWorkflowPref, deleteWorkflowPref, confirmFact, forgetFact } from '@/app/actions';
 import { Icon } from './icon';
+import { useKeepFocus } from './keep-focus';
 
 const OUT: Record<string, [string, string]> = { good: ['Ran well', 'ok'], fixed: ['Needed a fix', 'warn'], issue: ['Open problem', 'bad'], wait: ['Needs you', 'wait'] };
 
@@ -44,8 +45,9 @@ export function PrefsPanel({ workflowId, own, skillPrefs }: { workflowId: string
   const [pending, start] = useTransition();
   const add = () => { const t = pref.trim(); if (!t) return; start(async () => { await addWorkflowPref(workflowId, t); setPref(''); }); };
   const row = { padding: '9px 0', border: 0, borderBottom: '1px solid var(--line)' };
+  const keep = useKeepFocus<HTMLElement>();
   return (
-    <section className="panel" aria-label="How you like it done" style={pending ? { opacity: 0.7 } : undefined}><h2>How you like it done</h2><p className="sub">Your preferences for this workflow. Only you see them</p>
+    <section ref={keep} className="panel" aria-label="How you like it done" style={pending ? { opacity: 0.7 } : undefined}><h2>How you like it done</h2><p className="sub">Your preferences for this workflow. Only you see them</p>
       {own.map((x) => (
         <div className="memi" style={row} key={'o' + x.id}><div>{x.text}<small>{x.source}{x.when ? ', ' + x.when : ''}</small></div><button className="btn ghost" disabled={pending} onClick={() => start(() => deleteWorkflowPref(x.id))} aria-label={`Delete “${x.text}”`}>Delete</button></div>
       ))}
@@ -68,6 +70,9 @@ export function PrefsPanel({ workflowId, own, skillPrefs }: { workflowId: string
 
 export function ShareButton() {
   const [done, setDone] = useState(false);
-  if (done) return <span className="desc" role="status" style={{ fontSize: 13, maxWidth: '32ch' }}>Shared with Operations. Colleagues get the steps and skills, not your preferences.</span>;
+  // The button gives way to what it did; focus goes there, not to the top of the page.
+  const said = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (done) said.current?.focus(); }, [done]);
+  if (done) return <span ref={said} tabIndex={-1} className="desc" role="status" style={{ fontSize: 13, maxWidth: '32ch' }}>Shared with Operations. Colleagues get the steps and skills, not your preferences.</span>;
   return <button className="btn" onClick={() => setDone(true)}><Icon name="users" /> Share with team</button>;
 }
