@@ -6,7 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { docMeta } from '@/lib/queries';
 import { costOf, llmMode, liveModel, mockModel, mockToolModel } from '@/lib/ai/models';
-import { memoryTools, readOnlyTools, readSkillFor, recentRunsFor, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
+import { memoryTools, readOnlyTools, readSkillFor, recentRunsFor, skillChangesFor, type SkillChangeRead, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
 import { memory, safely, type Remembered } from '@/lib/ai/memory';
 import { assistantStable, assistantTurn } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
@@ -275,6 +275,28 @@ export function mockSkillText(r: Awaited<ReturnType<typeof readSkillFor>>, o: { 
   ].filter(Boolean).join(' ');
 }
 
+/**
+ * In mock mode, "What did Tend learn this week?" in a chat with no skill (from Home, or a new chat) reads every skill's
+ * changes with the skillChanges tool, as the live model would: what went live, what is suggested and not live (with
+ * where to accept it, for the person it was suggested to), what was held and what was undone.
+ */
+export function mockChangesText(r: Awaited<ReturnType<typeof skillChangesFor>>, o: { yoursToAccept?: string[] } = {}) {
+  if (!r.changes.length) return 'No skill has changed this week yet. When someone corrects or flags a result in a review, Tend tries a fix that night and checks it against saved answers before suggesting it.';
+  const change = (c: { change: string }) => (/^[A-Z][a-z]/.test(c.change) ? c.change.charAt(0).toLowerCase() + c.change.slice(1) : c.change).replace(/\.$/, '');
+  const item = (c: SkillChangeRead) => `${c.skill} ${c.version} (${change(c)}), ${c.when}`;
+  const by = (status: string) => r.changes.filter((c) => c.status === versionLabel(status));
+  const learned = r.changes.filter((c) => c.learned);
+  const waiting = by('proposed');
+  const mine = waiting.some((c) => o.yoursToAccept?.includes(c.skill));
+  const list = (xs: SkillChangeRead[]) => xs.map(item).join('; ');
+  return [
+    learned.length ? `Learned this week: ${list(learned)}. Every run uses ${learned.length === 1 ? 'it' : 'them'}.` : 'Nothing has gone live this week yet.',
+    waiting.length ? `Suggested, not live yet: ${list(waiting)}. No run uses ${waiting.length === 1 ? 'it' : 'them'} until accepted${mine ? ': accept in What Tend learned on Home' : ''}.` : '',
+    by('held').length ? `Held, not applied: ${list(by('held'))}.` : '',
+    by('undone').length ? `Undone: ${list(by('undone'))}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
 /** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */
 export function mockMemoryModel(text: string, remembered: Remembered[]): LanguageModel | null {
   const r = /^\s*(?:please\s+)?remember(?:\s+that)?\s+(.{3,300}?)[.\s]*$/i.exec(text);
@@ -385,9 +407,14 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   const skillAsked = !live && !o.model && !runsText ? await askedSkill(db, text, review ? review.skillId ?? 'nda' : k?.skill) : null;
   const yoursToAccept = !!skillAsked && (await db.select({ tag: t.proposals.tag }).from(t.proposals).where(and(eq(t.proposals.personaId, personaId), eq(t.proposals.kind, 'skill_change'), eq(t.proposals.status, 'open')))).some((x) => x.tag?.includes(skillAsked));
   const skillText = skillAsked ? mockSkillText(await readSkillFor(db, skillAsked), { yoursToAccept }) : null;
+  // Mock mode: the same question in a chat with no skill and no document (from Home, or a new chat) is about every skill.
+  const weekAsked = !live && !o.model && !runsText && !skillAsked && !chat?.documentId && !review && !k && SKILL_ASK.test(text);
+  const open = weekAsked ? await db.select({ tag: t.proposals.tag }).from(t.proposals).where(and(eq(t.proposals.personaId, personaId), eq(t.proposals.kind, 'skill_change'), eq(t.proposals.status, 'open'))) : [];
+  const weekText = weekAsked ? mockChangesText(await skillChangesFor(db), { yoursToAccept: (await db.select({ name: t.skills.name }).from(t.skills)).map((x) => x.name).filter((n) => open.some((x) => x.tag?.includes(n))) }) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
       : skillText ? mockToolModel([{ toolName: 'readSkill', input: { skill: skillAsked } }], skillText)
+      : weekText ? mockToolModel([{ toolName: 'skillChanges', input: {} }], weekText)
       : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine, notice }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };
