@@ -12,7 +12,8 @@ import { coverage } from '@/lib/stats';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { RecentRuns, PrefsPanel, ShareButton, type RunRow } from '@/components/workflow-detail-client';
-import { WfTabs, InputRules, PrepareAhead } from '@/components/wf-tabs';
+import { WfTabs, InputRules, PrepareAhead, OnItsOwn } from '@/components/wf-tabs';
+import { onItsOwnOffered } from '@/lib/autonomy';
 import { skillVersions, chats } from '@/db/schema';
 import { inArray, desc, and, eq } from 'drizzle-orm';
 import { summariseRun } from '@/lib/run-summary';
@@ -104,7 +105,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
       <div className="autopath" role="region" aria-label="Autonomy path">
         <span className="kicker">Autonomy path</span>
         {['Review at the end', 'Review exceptions only', 'On its own'].map((l, i) => <span key={l} className={'apstop' + (i === stop ? ' on' : i < stop ? ' done' : '')}><i />{l}</span>)}
-        <span className="desc" style={{ marginLeft: 'auto' }}>{stop === 2 ? 'Runs when statements arrive. You still clear every break.' : 'One checkpoint, at the end. It moves as trust grows.'}</span>
+        <span className="desc" style={{ marginLeft: 'auto' }}>{stop === 2 ? 'Runs when statements arrive. You still clear every break.' : 'One checkpoint, at the end. It moves as trust grows.'}{w.id === 'nda' && !readOnlyFor && <> <Link href={wfPath(w.id, '?tab=settings')}>Change it in Settings</Link></>}</span>
       </div>
 
       <div className="hband">
@@ -207,6 +208,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
               <>
                 {readOnlyFor && <div className="callout" role="note"><b>{readOnlyFor}’s workflow</b><span>Only {readOnlyFor}, who owns it, can change its steps and settings. You can still run it, and add your own preferences under Improve.</span></div>}
                 <PrepareAhead workflowId={w.id} on={w.prepareAhead} readOnlyFor={readOnlyFor} />
+                {w.id === 'nda' && <OnItsOwn on={s.autoRun} offered={onItsOwnOffered(s.day)} readOnlyFor={readOnlyFor} />}
                 <InputRules workflowId={w.id} rules={w.inputRules} suggested={suggestedRule} readOnlyFor={readOnlyFor} />
                 {rules.length > 0 && (
                   <section className="panel" aria-label="Rules"><h2>Limits</h2><p className="sub">Every run follows these</p>

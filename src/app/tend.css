@@ -209,6 +209,7 @@ textarea.search{display:block;width:100%;min-width:0;box-sizing:border-box;resiz
 .switch.on i{background:var(--moss)}
 .switch.on i::after{left:19px}
 .switch[aria-busy="true"]{cursor:progress}
+.switch:disabled{cursor:not-allowed}.switch:disabled i{opacity:.45}
 .agentedit{display:flex;gap:8px;margin-top:14px}
 .agentedit input{flex:1;padding:10px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:16px}
 /* memory */
@@ -662,6 +663,7 @@ h2{letter-spacing:-.02em}
 .apstop+.apstop::before{content:'';width:22px;height:1px;background:var(--line);margin-right:4px}
 .apstop.on{color:var(--ink);font-weight:600}.apstop.on i{background:var(--moss);border-color:var(--moss);box-shadow:0 0 0 4px var(--moss-soft)}
 .apstop.done i{background:var(--muted)}
+.autopath .desc a{color:var(--moss);text-decoration:underline}
 .newmark{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--moss);border:1px solid color-mix(in srgb,var(--moss) 50%,transparent);background:var(--moss-soft);padding:1px 6px;border-radius:4px;vertical-align:2px;font-weight:500;animation:newin .8s ease-out}
 @keyframes newin{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
 .wftabs{scroll-margin-top:12px}

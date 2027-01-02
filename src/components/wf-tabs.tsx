@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { addInputRule, setInputRule, setPrepareAhead } from '@/app/actions';
+import { addInputRule, setInputRule, setPrepareAhead, setOnItsOwn } from '@/app/actions';
 import { tabKeys, useTabInView } from './tab-keys';
+import { ON_ITS_OWN_BAR, ON_ITS_OWN_NOT_YET } from '@/lib/autonomy';
 
 /** The right pane of a workflow page: tabs that change while the flow on the left stays put.
  *  The tab lives in `?tab=`, so links from Lantern and Needs attention to another tab on the same page
@@ -47,6 +48,22 @@ export function WfTabs({ tabs }: { tabs: { key: string; label: string; node: Rea
 }
 
 /** A setting someone who doesn't own the workflow can read but not change (the server ignores them: `ownWorkflow`). */
+/** On its own (Daily cash breaks): the last stop on the autonomy path, offered once it has earned it and taken back in one click. */
+export function OnItsOwn({ on, offered, readOnlyFor = null }: { on: boolean; offered: boolean; readOnlyFor?: string | null }) {
+  const [pending, start] = useTransition();
+  const why = on ? 'New statements are matched as they arrive and wait for you on Home. You still clear every break. Turn it off to review every run again.'
+    : offered ? `It has earned it: ${ON_ITS_OWN_BAR}. New statements would be matched as they arrive; you still clear every break.`
+    : ON_ITS_OWN_NOT_YET;
+  return (
+    <section className="panel" aria-label="On its own">
+      <div className="lrow" style={{ border: 0, padding: 0 }}>
+        <span className="t"><b>On its own</b><br /><small id="onitsown-why">{why} It never sends, approves or pays.</small></span>
+        {readOnlyFor ? <ReadOnlyState on={on} /> : <button className={'switch' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label="On its own" aria-describedby="onitsown-why" aria-busy={pending || undefined} disabled={!on && !offered} onClick={() => { if (!pending) start(() => setOnItsOwn(!on)); }}><i></i> {on ? 'On' : 'Off'}</button>}
+      </div>
+    </section>
+  );
+}
+
 function ReadOnlyState({ on }: { on: boolean }) {
   return <span className={'pill' + (on ? ' on' : '')}>{on ? 'On' : 'Off'}</span>;
 }

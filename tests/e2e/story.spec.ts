@@ -435,6 +435,22 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await expect(live).toContainText(/1 of 2\s*answers from a single skill accepted/);
   await expect(live).toContainText('1 marked not right');
   await page.getByRole('link', { name: 'Home' }).click();
+  // Not yet to On its own isn't a dead end: Home says where to turn it on, and Settings turns it on and takes it back in one click.
+  // (Until run 101 Home said "Tend will ask again" and nothing did, and nowhere else could turn it on or off.)
+  await btn(page, 'Not yet').click();
+  await expect(page.getByText('OK. Every run still waits for your review. To let it run on its own later, open Daily cash breaks and go to Settings.')).toBeVisible();
+  await page.goto('/workflows/nda?tab=settings');
+  const ownSwitch = page.getByRole('switch', { name: 'On its own' });
+  await expect(ownSwitch).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('region', { name: 'On its own' })).toContainText('It has earned it: 19 of its last 20 runs were accepted as they were');
+  await ownSwitch.click();
+  await expect(ownSwitch).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.apstop.on')).toHaveText('On its own');
+  await ownSwitch.click();
+  await expect(ownSwitch).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.apstop.on')).toHaveText('Review at the end');
+  await page.getByRole('link', { name: 'Home' }).click();
+  await expect(btn(page, 'Not yet')).toHaveCount(0);
   await reset(page);
 });
 

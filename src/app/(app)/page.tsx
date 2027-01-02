@@ -20,6 +20,7 @@ import { wfPath, skillPath } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 import { forkedBy, mapForkLine, stuckForkLine } from '@/lib/forked-by';
 import { CountUp } from '@/components/motion';
+import { onItsOwnOffered } from '@/lib/autonomy';
 
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
 const AUTO_RUN_TEAM: [string, number, number][] = [['Match and explain cash breaks', 9, 14], ['Draft a custodian query', 3, 11], ['Match position breaks', 1, 6]];
@@ -52,7 +53,7 @@ async function HomeView() {
   const sarah = s.personaId === 'sarah';
   const alex = s.personaId === 'alex';
   // Asked once Sarah has reviewed a few matches (from Wednesday), until she answers.
-  const askAuto = sarah && s.day >= 2 && !s.autoRun && !s.autoRunAsked;
+  const askAuto = sarah && onItsOwnOffered(s.day) && !s.autoRun && !s.autoRunAsked;
   const needs = tasks.filter((x) => x.grp === 'needs').length;
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const waiting = tasks.filter((x) => x.grp === 'waiting').length;
