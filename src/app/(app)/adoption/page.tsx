@@ -1,6 +1,7 @@
 import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
-import { requestDb, DAYS } from '@/lib/session';
+import { requestDb, DAYS, getPersonaId } from '@/lib/session';
+import { forkedBy, forkerName } from '@/lib/forked-by';
 import { versionLabel, wentLive } from '@/lib/version-status';
 import { helpedBy } from '@/lib/queries';
 import { feedbackNotYesLine, liveRuns, runStanding, skillAnswers } from '@/lib/stats';
@@ -12,6 +13,8 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const { tab } = await searchParams;
   const db = await requestDb();
   const [skillRows, versions, helped, [state]] = await Promise.all([db.select({ id: skills.id, name: skills.name }).from(skills), db.select().from(skillVersions), helpedBy(db, 'sarah'), db.select({ picks: demoState.picks }).from(demoState)]);
+  const forker = skillRows.some((k) => k.id === 'license') ? await forkedBy(db) : null;
+  const forkedName = forker ? forkerName(forker, await getPersonaId()) : null;
   const name = Object.fromEntries(skillRows.map((s) => [s.id, s.name]));
   // Changes learned this week carry a demo day as their label; the cash-break change is from earlier in the week (sample).
   const log: LogRow[] = versions
@@ -72,7 +75,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
     cacheRead: replies.reduce((n, e) => n + (Number(e.data.cacheRead) || 0), 0),
     inputTokens: replies.reduce((n, e) => n + (Number(e.data.inputTokens) || 0), 0),
   };
-  return <AdoptionView initialTab={tab} log={log} helped={helped} skills={skillRows} picks={state?.picks ?? {}} live={live} />;
+  return <AdoptionView initialTab={tab} log={log} helped={helped} skills={skillRows} picks={state?.picks ?? {}} live={live} forkedName={forkedName} />;
 }
 
 export default function Page(props: { searchParams: Promise<{ tab?: string }> }) {

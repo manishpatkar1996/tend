@@ -630,6 +630,13 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(pull.getByText('Featured for Operations')).toBeFocused();
   await expect(page.getByRole('region', { name: 'Core AI picks' }).getByText('Saved')).toBeVisible();
   await expect(page.locator('#feed-Operations')).toHaveValue('license');
+  // His Home follows: the corporate action row names who forked it and says it's featured, not "feature it".
+  await page.goto('/');
+  const stuckNow = page.getByRole('region', { name: 'Where people get stuck' }).filter({ visible: true });
+  await expect(stuckNow).toContainText('Sarah forked Match corporate action breaks. Featured for Operations');
+  await expect(stuckNow).not.toContainText('feature it');
+  await page.goto('/adoption?tab=people');
+  await expect(page.getByRole('heading', { name: 'Where the pull is' })).toBeVisible();
   // Lantern's how-to topics are named by what was asked, with how often the answer helped.
   await page.getByRole('tab', { name: 'Lantern' }).click();
   const topics = page.getByRole('region', { name: 'How-to topics' });
