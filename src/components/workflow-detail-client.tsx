@@ -59,7 +59,7 @@ export function PrefsPanel({ workflowId, own, skillPrefs }: { workflowId: string
       ))}
       {!own.length && !skillPrefs.length && <p className="desc">None yet. When you change results the same way a few times, Tend suggests a preference.</p>}
       <div className="agentedit" style={{ marginTop: 10 }}>
-        <input id="wf-pref" placeholder="e.g. Always copy the budget owner" value={pref} onChange={(e) => setPref(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} aria-label="Add a preference" />
+        <input id="wf-pref" placeholder="e.g. Show wires first" value={pref} onChange={(e) => setPref(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} aria-label="Add a preference" />
         <button className="btn" disabled={!pref.trim() || pending} onClick={add}>Add</button>
       </div>
     </section>

@@ -527,3 +527,8 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-02: Autopilot run 95 (what the skills learned this week, asked from Home)
 - Friction (Alex): "What did Tend learn this week?" from Home got the general mock reply, and the live model had no tool for it (readSkill needs one skill). A read-only `skillChanges` tool lists every skill's versions made this week in the screens' words (the rule Adoption's What the skills learned uses), and the mock answers from it in chats with no skill: nothing yet, suggested and not live (where to accept it, only for the person it was suggested to), learned, undone.
 - Tested: typecheck, lint, 299 unit (`week-learned.test.ts`, failing before the change), 88 e2e (a Mike page test in `m10-chat.spec.ts`).
+
+## 2027-01-02: Autopilot run 98 (the message box grows on a phone; examples fit their boxes)
+- Bug (Sarah): the message box stayed one line high, so on a phone a long message showed only its last line and the chat's placeholder was cut. It now grows with what's typed (and its placeholder) up to 160 px, then scrolls.
+- Polish (Sarah): Add a rule, the workflow's preference box and Create a workflow's description cut their examples at every width; shorter examples, the rule box takes the row, the description is two lines. The preference example no longer names the v1 invoice world ("budget owner").
+- Tested: typecheck, lint, 308 unit, 89 e2e (a phone test in `m6-mobile.spec.ts`, failing on the old build).

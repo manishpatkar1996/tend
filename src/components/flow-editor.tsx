@@ -196,7 +196,7 @@ export function NewWorkflowForm({ draft, skills, suggestions }: { draft: Draft; 
       <section className="panel" style={{ marginTop: 18 }}><h2>The work</h2>
         <div className="formgrid">
           <label>Name<input className="search" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Settlement instruction changes" /></label>
-          <label>What it is, in a sentence<input className="search" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. Brokers send new settlement instructions; I check them against our list and send them to Treasury" /></label>
+          <label>What it is, in a sentence<textarea className="search" rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. I check new broker instructions against our list, then tell Treasury" /></label>
         </div>
         {!steps.length && <button className="btn pri" style={{ marginTop: 12 }} disabled={!name.trim() && !desc.trim()} onClick={draftSteps}><Icon name="spark" /> Draft the steps</button>}
       </section>

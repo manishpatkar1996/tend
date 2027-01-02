@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { Icon } from './icon';
 import { uploadDocument } from '@/app/actions';
 
@@ -29,6 +29,17 @@ export function Composer({ data, onSend, placeholder, down, initial, busy = fals
   const fileInput = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // The box grows with what she types (and with its placeholder while empty) up to the CSS max-height, then scrolls.
+  // With a fixed one-line box, a message longer than a line showed only its last line, most of all on a phone.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [t, placeholder]);
 
   useEffect(() => {
     if (!menu) return;
