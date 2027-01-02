@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, feedbackNotYesLine, RUN_FEEDBACK_QUESTION, type Week } from '@/lib/stats';
+import { skillStatus, coverage, health, share, plural, lanternOpensLine, lanternActionsLine, howToTopicRows, howToTopicLabel, liveRuns, runStanding, skillAnswers, taskHasSkill, feedbackNotYesLine, chatRepliesLine, RUN_FEEDBACK_QUESTION, type Week } from '@/lib/stats';
 
 const none: Week = { statementRuns: 0, skillRuns: {} };
 const sarahKit = ['nda', 'reply', 'summarize', 'email'];
@@ -139,6 +139,21 @@ describe('taskHasSkill (Home: what Tend is ready for)', () => {
   it('no workflow and no skill is not ready; an unknown workflow keeps the benefit of the doubt', () => {
     expect(taskHasSkill({ skillId: null, workflowId: null }, new Set(['nda']), first)).toBe(false);
     expect(taskHasSkill({ skillId: null, workflowId: 'someone-elses' }, new Set(), first)).toBe(true);
+  });
+});
+
+describe('chatRepliesLine (Adoption: the live chat figure says only what was measured)', () => {
+  it('says nothing about the cache when no reply reported a cache figure (mock replies)', () => {
+    expect(chatRepliesLine([])).toBe('chat answers');
+    expect(chatRepliesLine([{ inputTokens: 1200, cacheRead: null }])).toBe('chat answer');
+    expect(chatRepliesLine([{ inputTokens: 1200, cacheRead: null }, { inputTokens: 900 }])).toBe('chat answers');
+  });
+  it('gives the cached share when replies report it, a true 0% included', () => {
+    expect(chatRepliesLine([{ inputTokens: 1000, cacheRead: 0 }])).toBe('chat answer, 0% of input read from cache');
+    expect(chatRepliesLine([{ inputTokens: 1000, cacheRead: 600 }, { inputTokens: 1000, cacheRead: 200 }])).toBe('chat answers, 40% of input read from cache');
+  });
+  it('counts the share only over the replies that reported it, and says so', () => {
+    expect(chatRepliesLine([{ inputTokens: 1000, cacheRead: 500 }, { inputTokens: 4000, cacheRead: null }])).toBe('chat answers; 50% of input read from cache in the 1 that reported it');
   });
 });
 

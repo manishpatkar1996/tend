@@ -9,7 +9,7 @@ import { skillPath } from '@/lib/slugs';
 import { tabKeys, useTabInView } from './tab-keys';
 
 export type LogRow = { skill: string; sid: string; v: number; change: string; source: string; undone: boolean; note: string | null };
-export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; total: number; notYes: string }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }>; byHand: Record<string, number> }; replies: number; cacheRead: number; inputTokens: number };
+export type LiveStats = { runs: number; reviewed: number; accepted: number; waitingReview: number; stopped: number; answers: { accepted: number; notRight: number; decided: number; waiting: number }; feedback: { yes: number; total: number; notYes: string }; lantern: { opens: Record<string, number>; actions: Record<string, number>; helpful: number; notHelpful: number; resolved: number; stuck: number; stillOpen: number; topics: Record<string, number>; topicHelp: Record<string, { yes: number; no: number }>; byHand: Record<string, number> }; replies: number; repliesLine: string };
 
 const WEEKS = ['3 Nov', '10 Nov', '17 Nov', '24 Nov', '1 Dec', '8 Dec', '15 Dec', '22 Dec'];
 const KPIS: { label: string; now: string; delta: string; series: number[]; note: string }[] = [
@@ -67,7 +67,6 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live, for
   // Who forked it is read from the skill (`forkedBy`), not assumed: Mike or Alex can fork it from New skill.
   const forked = skills.find((k) => k.id === 'license');
   const lanOpens = Object.values(L.opens).reduce((a, b) => a + b, 0);
-  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '\u2014');
   // Rates follow the page's own rule: the denominator shows, and a handful reads as counts, not a percentage.
   // Runs still waiting for a review, or stopped before a result, haven't been accepted or turned down: they stay out of the rate.
   const acc = share(live.accepted, live.reviewed);
@@ -119,7 +118,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live, for
               <div><span className="livetag">Live</span><b className="num">{acc.big}</b><span>{live.reviewed ? <>reviewed runs accepted{acc.of ? ` (${acc.of})` : ''}</> : <>No runs reviewed yet</>}{notYet ? <><br />{notYet}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{ans.big}</b><span>{A.decided ? <>answers from a single skill accepted{ans.of ? ` (${ans.of})` : ''}</> : <>No answers from a single skill reviewed yet</>}{ansNotYet ? <><br />{ansNotYet}</> : null}</span></div>
               <div><span className="livetag">Live</span><b className="num">{yes.big}</b><span>{fb ? <>said Yes to &ldquo;{RUN_FEEDBACK_QUESTION}&rdquo;{yes.of ? ` (${yes.of})` : ''}</> : <>No answers to &ldquo;{RUN_FEEDBACK_QUESTION}&rdquo; yet</>}{live.feedback.notYes ? <><br />{live.feedback.notYes}</> : null}</span></div>
-              <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>chat answer{live.replies === 1 ? '' : 's'}{live.inputTokens ? `, ${pct(live.cacheRead, live.inputTokens)} of input read from cache` : ''}</span></div>
+              <div><span className="livetag">Live</span><b className="num">{live.replies}</b><span>{live.repliesLine}</span></div>
             </div>
           </section>
         </div>

@@ -159,6 +159,22 @@ export function feedbackNotYesLine(rows: { answer: string; cause: string | null 
 /** "1 run", "2 runs". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * What Adoption's live chat figure says under its count: "chat answers", then the share of input read from cache,
+ * counted only over replies that reported a cache figure. Mock replies (and any reply whose provider gave no cache
+ * detail) report none, so the line says nothing about caching rather than "0% read from cache" (until run 104 it did).
+ */
+export function chatRepliesLine(rows: { inputTokens?: unknown; cacheRead?: unknown }[]) {
+  const label = rows.length === 1 ? 'chat answer' : 'chat answers';
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const measured = rows.filter((r) => num(r.cacheRead) !== null && num(r.inputTokens));
+  if (!measured.length) return label;
+  const read = measured.reduce((n, r) => n + num(r.cacheRead)!, 0);
+  const input = measured.reduce((n, r) => n + num(r.inputTokens)!, 0);
+  const pct = `${Math.round((read / input) * 100)}% of input read from cache`;
+  return measured.length === rows.length ? `${label}, ${pct}` : `${label}; ${pct} in the ${measured.length} that reported it`;
+}
+
 /** What Lantern's opens add up to on Adoption: stuck runs and how-to questions, then any opened by hand, so the parts sum to the total. */
 export function lanternOpensLine(opens: Record<string, number>) {
   const stuck = (opens.missing_input ?? 0) + (opens.stopped_input ?? 0);
