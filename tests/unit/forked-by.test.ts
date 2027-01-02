@@ -1,19 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { ensureCreditNoteSkill } from '@/lib/chat/service';
 import { forkedBy, forkerName, stuckForkLine, mapForkLine } from '@/lib/forked-by';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 
 describe('who forked the corporate action skill', () => {

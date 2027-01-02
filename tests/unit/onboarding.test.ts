@@ -1,21 +1,14 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { statementToTry, tasksFor } from '@/lib/queries';
 import { newWork, saveSetup, spottedWork } from '@/lib/setup';
 import D from '@/db/seed-data.json';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 
 describe('setup: the statement to try', () => {
@@ -106,10 +99,7 @@ describe('setup: the work she adds', () => {
   });
 
   it('never adds a second workflow of the same name, even when setup is finished twice', async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    const fresh = pdb as unknown as Db;
-    await seed(fresh);
+    const fresh = await freshDb();
     const names = async () => (await fresh.query.workflows.findMany({ where: (w, { eq }) => eq(w.ownerId, 'sarah') })).map((w) => w.name).sort();
     const before = await names();
     await saveSetup(fresh, 'sarah', { notMine: [], added: ['Cash forecast for Treasury', 'Position breaks'] });
@@ -121,10 +111,7 @@ describe('setup: the work she adds', () => {
   });
 
   it('doesn\u2019t add work Tend already spotted as a second, empty workflow', async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    const fresh = pdb as unknown as Db;
-    await seed(fresh);
+    const fresh = await freshDb();
     // Monday: Settlement instruction changes is spotted; Broker commission checks isn't spotted until Wednesday.
     expect((await spottedWork(fresh, 'sarah', 0)).map((w) => w.name)).toEqual(['Settlement instruction changes']);
     await saveSetup(fresh, 'sarah', { notMine: [], added: ['settlement instruction changes', 'Broker commission checks'] });

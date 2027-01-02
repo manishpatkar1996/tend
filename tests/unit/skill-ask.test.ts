@@ -3,24 +3,18 @@
 // "I can explain the checks ..." in the very chat whose correction the fix came from.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat, SKILL_ASK } from '@/lib/chat/reply';
 import { readSkillFor } from '@/lib/ai/tools';
 import { runNight } from '@/lib/night';
 import { acceptProposal, undoProposal } from '@/lib/night/proposals';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;

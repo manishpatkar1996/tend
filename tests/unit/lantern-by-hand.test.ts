@@ -1,21 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { lanternByHandNote } from '@/lib/stats';
 import { logWorkflowLanternOpen } from '@/lib/lantern-log';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const lanterns = async (id: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === 'lantern');
 const byHand = async () => (await db.select().from(schema.events).where(eq(schema.events.type, 'lantern_open')).orderBy(asc(schema.events.id))).filter((e) => e.data.trigger === 'asked').map((e) => e.data.topic ?? null);

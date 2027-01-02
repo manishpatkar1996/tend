@@ -1,14 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq, and } from 'drizzle-orm';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { weekFor, workflowsWithSteps } from '@/lib/queries';
 import { countWeek, coverage, progress } from '@/lib/stats';
 import * as chat from '@/lib/chat/service';
+import { freshDb } from './fresh-db';
 
 // Most of Today is answered by a single skill with no run (the position file, Priya's question, the matches Tend made
 // on its own). Accepting one is work done with Tend, so Home's progress and map count it.
@@ -26,10 +23,7 @@ describe('countWeek', () => {
 describe('weekFor with single skills\u2019 answers', () => {
   let db: Db;
   beforeAll(async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    db = pdb as unknown as Db;
-    await seed(db);
+    db = await freshDb();
   });
   const cannedIn = async (chatId: string) => (await db.select().from(schema.chatMessages).where(and(eq(schema.chatMessages.chatId, chatId), eq(schema.chatMessages.kind, 'canned'))))[0];
 

@@ -1,12 +1,9 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { asc, eq } from 'drizzle-orm';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { workflowDetail } from '@/lib/queries';
+import { freshDb } from './fresh-db';
 
 // The server actions read the person from a cookie and the database from `getDb`: stand both in.
 const state = vi.hoisted(() => ({ db: null as unknown, persona: 'sarah' }));
@@ -17,10 +14,7 @@ vi.mock('next/navigation', () => ({ redirect: () => {}, notFound: () => {} }));
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
   state.db = db;
 });
 

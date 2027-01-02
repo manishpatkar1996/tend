@@ -1,21 +1,16 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from '@/db/schema';
-import { seed, resetDemo } from '@/db/seed';
+import { resetDemo } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { readSessionRows, whenSeeded } from '@/lib/seeded';
+import { freshDb } from './fresh-db';
 
 // A page opened in another tab while someone presses Reset used to read half-seeded tables ("persona" undefined).
 describe('pages opened during a reset', () => {
   let db: Db;
   beforeAll(async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    db = pdb as unknown as Db;
-    await seed(db);
+    db = await freshDb();
   });
 
   it('would read an empty story straight after the truncate', async () => {
