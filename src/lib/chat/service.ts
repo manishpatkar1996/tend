@@ -13,6 +13,7 @@ import { wfPath, skillPath } from '@/lib/slugs';
 import { unfinishedRuns } from '@/lib/queries';
 import { draftShown } from './draft-shown';
 import { settleEurSuggestion } from '@/lib/eur-wait';
+import { ON_ITS_OWN_BAR, ON_ITS_OWN_NOT_YET, onItsOwnOffered } from '@/lib/autonomy';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
@@ -572,7 +573,9 @@ type LanTodo = { label: string; action?: 'query' | 'rule' | 'ask'; href?: string
 type LanAnswer = { happened: string; todo: LanTodo[]; why: string; learn: string; learnLabel: string; topic: string };
 /** What a how-to answer is about: the chat's workflow by name, the skill doing its work, and whether one of its inputs
  *  arrives late enough that the 07:30 wait rule fits. `howToContext` reads these for a chat. */
-export type HowToCtx = { waitRule?: string | null; wfName?: string | null; skill?: { id: string; name: string } | null; lateInput?: boolean; owner?: string | null };
+export type HowToCtx = { waitRule?: string | null; wfName?: string | null; skill?: { id: string; name: string } | null; lateInput?: boolean; owner?: string | null; onItsOwn?: OnItsOwnState | null };
+/** Daily cash breaks' On its own, for the autonomy answer: whether it's on, and whether it has earned it yet. */
+export type OnItsOwnState = { on: boolean; offered: boolean };
 const CASH_CTX: HowToCtx = { wfName: 'Daily cash breaks', skill: { id: 'nda', name: 'Match and explain cash breaks' }, lateInput: true };
 export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | null {
   const x = q.toLowerCase();
@@ -600,7 +603,7 @@ export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | n
     }],
     // Sharing or featuring a skill is about sharing, not improving it.
     [/^(?!.*\b(share|colleagues?|feature)\b).*(\bskill\b|\bteach\b|\bcorrect\b|\bfix\b|\bbetter\b|\bwrong\b|\bmistake)/, () => ({ topic: 'improve', happened: 'You asked how to make Tend better at this. Change a result in the review and say why: that correction becomes a fix.', todo: c.skill ? [{ label: `See what ${c.skill.name} has learned`, href: skillPath(c.skill.id) }, fixes] : [fixes], why: 'Fixes are re-tested on saved answers overnight before anyone gets them, and you can undo any of them.', learn: c.skill ? skillPath(c.skill.id) : fixes.href, learnLabel: c.skill ? `What ${c.skill.name} is good at, and not for` : 'Fixes and their history' })],
-    [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => ({ topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one moves along its autonomy path as its results are accepted.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: 'It moves to exceptions only at 8 of 10 accepted in a week, and to on its own at 95% of 20 with no misses in 14 days. It never sends, approves or pays.', learn: wfPath(wf), learnLabel: `${c.wfName ?? 'This workflow'}: autonomy path` })],
+    [/\bown\b|automatic|autonom|without me|auto-?run|by itself/, () => autonomyAnswer(wf, c)],
     [/\bremember|\bforget|\bmemor|knows? about me/, () => ({ topic: 'memory', happened: 'You asked about what Tend remembers. Everything it keeps about how you work is listed in Access, with Delete on each line.', todo: [{ label: 'See what Tend knows', href: '/access?tab=knows' }], why: 'Say \u201cremember that\u2026\u201d or \u201cforget\u2026\u201d in any chat. Memory never changes a skill; fixes go through review first.', learn: '/access?tab=knows', learnLabel: 'What Tend knows about your work' })],
     // Clearing or booking in the ledger is her work in the ledger system, not a connection: the chat model answers it.
     [/^(?!.*\b(clear|clearing|book|booking|post|posting)\b).*(\bconnect|\baccess\b|\bpermission|\bledger\b)/, () => ({ topic: 'access', happened: 'You asked about connecting a system. Connections and what Tend may read are in Access.', todo: [{ label: 'Open permissions', href: '/access?tab=permissions' }], why: 'Connections are read-only. With the fund ledger connected, runs start without asking you for the account.', learn: '/access?tab=permissions', learnLabel: 'Connections and permissions' })],
@@ -610,6 +613,22 @@ export function howTo(q: string, wf = 'nda', opts: HowToCtx = {}): LanAnswer | n
   ];
   const hit = topics.find(([re]) => re.test(x));
   return hit ? hit[1]() : null;
+}
+
+/** "How do I make it run on its own?": for Daily cash breaks, what its On its own switch says now (on, earned, not yet, or
+ *  a colleague's) and a link to the Settings that hold it; for any other workflow, the autonomy path on its page. */
+function autonomyAnswer(wf: string, c: HowToCtx): LanAnswer {
+  const name = c.wfName ?? 'This workflow';
+  const never = 'It never sends, approves or pays.';
+  const path = { learn: wfPath(wf), learnLabel: `${name}: autonomy path` };
+  const o = c.onItsOwn;
+  if (!o) return { topic: 'autonomy', happened: 'You asked how a workflow runs on its own. Each one starts with one checkpoint, your review at the end, and moves along its autonomy path as trust grows.', todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: `Tend offers On its own once 95% of its last 20 runs are accepted as they were, with nothing missed in 14 days. ${never}`, ...path };
+  const asked = `You asked how ${name} runs on its own.`;
+  const settings = { label: `Open ${name} settings`, href: wfPath(wf, '?tab=settings') };
+  if (c.owner) return { topic: 'autonomy', happened: `${asked} It\u2019s ${c.owner}\u2019s workflow, so ${c.owner} decides. ${o.on ? 'On its own is on: statements are matched as they arrive.' : 'On its own is off: every run waits for review.'}`, todo: [{ label: 'See the autonomy path', href: wfPath(wf) }], why: `Only ${c.owner} can turn it on or off, in its settings. ${never}`, ...path };
+  if (o.on) return { topic: 'autonomy', happened: `${asked} It already does: new statements are matched as they arrive, and you still clear every break.`, todo: [settings], why: `Turn On its own off in its settings to review every run again. A break you flag as missed turns it off by itself. ${never}`, ...path };
+  if (o.offered) return { topic: 'autonomy', happened: `${asked} It has earned it: ${ON_ITS_OWN_BAR}. Turn On its own on in its settings.`, todo: [settings], why: `New statements would be matched as they arrive; you still clear every break, and you can turn it off there at any time. ${never}`, ...path };
+  return { topic: 'autonomy', happened: `${asked} Not yet: every run waits for your review. ${ON_ITS_OWN_NOT_YET}`, todo: [settings], why: `Each run you accept as it was counts toward it, and its settings show the switch and when it will be offered. ${never}`, ...path };
 }
 
 /** The workflow a chat is about, for Lantern's links. */
@@ -641,12 +660,14 @@ export async function howToContext(db: Db, chatId: string): Promise<{ wf: string
   const [c] = await db.select({ skillId: t.chats.skillId, personaId: t.chats.personaId }).from(t.chats).where(eq(t.chats.id, chatId));
   const [w] = await db.select({ name: t.workflows.name, inputs: t.workflows.inputs }).from(t.workflows).where(eq(t.workflows.id, wf));
   const who = c ? await ruleOwner(db, wf, c.personaId) : null;
+  // On its own exists for Daily cash breaks only (`OnItsOwn` in its Settings).
+  const [st] = wf === 'nda' ? await db.select({ day: t.demoState.day, autoRun: t.demoState.autoRun }).from(t.demoState).where(eq(t.demoState.id, 1)) : [];
   const steps = await db.select({ kind: t.workflowSteps.kind, skillId: t.workflowSteps.skillId }).from(t.workflowSteps).where(eq(t.workflowSteps.workflowId, wf)).orderBy(asc(t.workflowSteps.position));
   const names = new Map((await db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills)).map((s) => [s.id, s.name]));
   const skillId = [c?.skillId, ...steps.filter((s) => s.kind === 'skill').map((s) => s.skillId)].find((id): id is string => !!id && names.has(id));
   return {
     wf,
-    ctx: { wfName: w?.name ?? null, skill: skillId ? { id: skillId, name: names.get(skillId)! } : null, lateInput: !!w?.inputs.some((i) => /07:30/.test(i.from)), waitRule: await waitRuleOn(db, wf), owner: who && !who.own ? who.first : null },
+    ctx: { wfName: w?.name ?? null, skill: skillId ? { id: skillId, name: names.get(skillId)! } : null, lateInput: !!w?.inputs.some((i) => /07:30/.test(i.from)), waitRule: await waitRuleOn(db, wf), owner: who && !who.own ? who.first : null, onItsOwn: st ? { on: st.autoRun, offered: onItsOwnOffered(st.day) } : null },
   };
 }
 
