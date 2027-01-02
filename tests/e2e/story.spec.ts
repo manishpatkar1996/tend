@@ -637,6 +637,9 @@ test('Onboarding, then Wednesday: fork the corporate action skill, edit steps, c
   await expect(trial).toContainText('3 become this workflow\u2019s first saved answers');
   await page.getByRole('button', { name: 'Turn it on' }).click();
   await expect(page.getByRole('heading', { name: 'Settlement instruction changes', level: 1 })).toBeVisible();
+  // A new workflow with a step that has no skill says so under Needs attention, and its Treasury step isn't marked as a new lesson.
+  await expect(page.getByRole('region', { name: 'Needs attention' }).filter({ visible: true }).locator('[data-attn="gap"] b')).toHaveText('Step 2: Check against our instruction list');
+  await expect(page.locator('.fname', { hasText: 'Treasury verifies by call-back' }).locator('.newmark')).toHaveCount(0);
   // Or draft one from the team's procedure document.
   await page.goto('/workflows/new');
   await page.getByRole('button', { name: 'Use the sample SSI procedure' }).click();
