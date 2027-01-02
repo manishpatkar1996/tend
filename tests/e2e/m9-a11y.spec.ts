@@ -449,7 +449,15 @@ test('setup: every step is clean for axe, and Enter carries focus to the next st
   // The next Tab lands on the first piece of work, not the sidebar.
   await page.keyboard.press('Tab');
   await expect(page.getByRole('checkbox', { name: /Daily cash breaks/ })).toBeFocused();
+  // Work she adds is a named checkbox too, and can be unticked (it was an unlabelled box that couldn't be).
+  await page.getByLabel('Add work Tend missed').fill('Daily cash forecast for Treasury');
+  await page.getByLabel('Add work Tend missed').press('Enter');
+  const added = page.getByRole('checkbox', { name: /Daily cash forecast for Treasury/ });
+  await expect(added).toBeChecked();
   await scan('Your work');
+  await added.press('Space');
+  await expect(added).not.toBeChecked();
+  await expect(added).toBeFocused();
   await press('That’s my work', 'Tend can do part of it');
   await scan('What Tend can do');
   // Each card's times sit on one line at its foot, so the three line up side by side.

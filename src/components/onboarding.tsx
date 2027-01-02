@@ -82,6 +82,8 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
   const [scan, setScan] = useState(-1);
   const [keep, setKeep] = useState<Record<string, boolean>>({});
   const [added, setAdded] = useState<string[]>([]);
+  // Added work she unticked again (a typo, or second thoughts). It stays on screen to tick back, and isn't saved.
+  const [dropped, setDropped] = useState<Record<string, boolean>>({});
   const [extra, setExtra] = useState('');
   const [addNote, setAddNote] = useState('');
   const [loop, setLoop] = useState(0);
@@ -114,7 +116,8 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
   const skip = <Link className="btn ghost" href="/">Skip for now</Link>;
   // Work typed in twice is added once, and work Tend already found isn't added again: it's ticked, and the line says so.
   // Work Tend spotted but she hasn't set up (Settlement instruction changes) isn't added as a second, empty workflow either.
-  const full = added.length >= MAX_ADDED;
+  const kept = added.filter((a) => !dropped[a]);
+  const full = kept.length >= MAX_ADDED;
   const addExtra = () => {
     const v = extra.trim().replace(/\s+/g, ' ');
     setExtra('');
@@ -127,15 +130,25 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
     }
     const seen = spotted.find((w) => w.name.toLowerCase() === v.toLowerCase());
     if (seen) { setAddNote(`Tend spotted ${seen.name} too. It\u2019s on your map as spotted work, and Workflows has a draft of its steps for you to set up.`); return; }
-    if (added.some((a) => a.toLowerCase() === v.toLowerCase())) { setAddNote(`${v} is already added.`); return; }
+    const had = added.find((a) => a.toLowerCase() === v.toLowerCase());
+    if (had) {
+      if (dropped[had]) { setDropped({ ...dropped, [had]: false }); setAddNote(`${had} was already added, so it\u2019s ticked again.`); } else setAddNote(`${had} is already added.`);
+      return;
+    }
     if (!full) { setAdded([...added, v]); setAddNote(''); }
+  };
+  // Ticking added work back in can't take it past the five setup keeps.
+  const toggleAdded = (a: string) => {
+    if (dropped[a] && full) { setAddNote(`That\u2019s ${MAX_ADDED} added. Untick one to add ${a} back.`); return; }
+    setDropped({ ...dropped, [a]: !dropped[a] });
+    setAddNote('');
   };
   // Trying today's statement only makes sense while its work is still ticked as hers.
   const tryLabel = tryIt && keep[tryIt.workflowId] !== false ? tryIt.label : null;
   // The cards on "Tend can do part of it" are the ones still ticked, so the copy counts them.
   const fits = workflows.filter((w) => SPLIT[w.id] && keep[w.id] !== false);
   const fitsLine = fits.length === 0 ? 'You unticked the work Tend fits best. Tick it again in Your work to see what Tend would do, or carry on.' : `${fits.length === 1 ? 'The one' : fits.length === 2 ? 'The two' : 'The three'} that take${fits.length === 1 ? 's' : ''} you longest and fit${fits.length === 1 ? 's' : ''} best. Each starts the same way: Tend does the steps, you check once at the end.`;
-  const finish = (then: 'home' | 'try') => start(() => finishOnboarding({ notMine: workflows.filter((w) => keep[w.id] === false).map((w) => w.id), added, then }));
+  const finish = (then: 'home' | 'try') => start(() => finishOnboarding({ notMine: workflows.filter((w) => keep[w.id] === false).map((w) => w.id), added: kept, then }));
   return (
     <div className="scrollarea" ref={area}><div className="wrap wide onb">
       <nav className="obprog" aria-label="Setup steps">
@@ -185,7 +198,13 @@ export function Onboarding({ first, workflows, tryIt, spotted = [] }: { first: s
                     <span><b>{w.name}</b><small>{often(w, lane)}</small></span>
                   </label>
                 ))}
-                {lane === 'Now and then' && added.map((a) => <div className="obtile" key={a}><input type="checkbox" checked readOnly /><span><b>{a}</b><small>Added by you</small></span></div>)}
+                {/* Added work is a real checkbox like the rest: it had no label, and couldn't be unticked, so a typo became a workflow. */}
+                {lane === 'Now and then' && added.map((a) => (
+                  <label className={'obtile' + (dropped[a] ? ' off' : '')} key={a}>
+                    <input type="checkbox" checked={!dropped[a]} onChange={() => toggleAdded(a)} />
+                    <span><b>{a}</b><small>Added by you</small></span>
+                  </label>
+                ))}
               </div>
             ))}</div>
             {full
