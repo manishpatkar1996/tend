@@ -17,6 +17,7 @@ import { chats as chatsTable, skills as skillsTable, proposals as proposalsTable
 import { and as andOp, eq as eqOp, desc as descOp, like as likeOp, inArray as inArrayOp } from 'drizzle-orm';
 import { wfPath, skillPath } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
+import { forkedBy, mapForkLine, stuckForkLine } from '@/lib/forked-by';
 import { CountUp } from '@/components/motion';
 
 // Made-up team figures for Alex: [skill, people who let it run on its own, people who use it].
@@ -36,8 +37,9 @@ const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cad
   trueup: { effort: 3, cadence: 'monthly', cadenceLabel: 'Seen twice this week', cluster: 'Desk and brokers', insight: 'Spotted in your email. Check broker commissions could do the checking.' },
 };
 // Made-up team figures for Alex: why Lantern opened, and lessons finished by step.
-// The last line follows the story: until Sarah forks the corporate action skill (Wednesday), there's nothing to feature yet.
-const stuckRows = (forked: boolean): [string, number, string][] => [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, forked ? 'Sarah forked Match corporate action breaks: feature it' : 'No skill yet. Forking Match and explain cash breaks covers most of it']];
+// The last line follows the demo: nothing to feature until someone forks the corporate action skill (Sarah, on Wednesday in the
+// story; anyone from New skill), then who forked it, then that it's featured once Alex features it (`stuckForkLine`).
+const stuckRows = (forkLine: string): [string, number, string][] => [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, forkLine]];
 const TEAM_LESSONS = [38, 31, 35, 17, 12, 6, 9, 5];
 // Made-up team totals for Alex's Home.
 const TEAM_TILES: [string, string, string][] = [['31 of 41', 'people used Tend this week', 'Up from 24 last week'], ['13', 'workflows running on their own', 'Across 9 people'], ['6', 'fixes taught by the team', 'Re-tested before they went live'], ['2.1 days', 'from a flag to a fix', 'Median, this month']];
@@ -54,6 +56,7 @@ async function HomeView() {
   const ready = tasks.filter((x) => x.grp === 'ready').length;
   const waiting = tasks.filter((x) => x.grp === 'waiting').length;
   const skillIds = new Set((await s.db.select({ id: skillsTable.id }).from(skillsTable)).map((x) => x.id));
+  const forker = skillIds.has('license') ? await forkedBy(s.db) : null;
   // Tend is ready for a task only if the skill it needs exists: the Larch split has a workflow but no skill until Sarah forks one.
   const hasSkill = (x: { skillId: string | null; workflowId: string | null }) => taskHasSkill(x, skillIds, (id) => wfs.find((w) => w.id === id)?.firstSkill);
   const picked = tasks.filter((x) => x.grp !== 'waiting' && hasSkill(x)).length;
@@ -90,7 +93,7 @@ async function HomeView() {
       const skillId = w.firstSkill && skillIds.has(w.firstSkill) ? w.firstSkill : null;
       // A teammate's shared skill she hasn't picked up yet shows a team badge (Priya's Match position breaks).
       const status: CloudItem['skill'] = !skillId ? 'none' : w.id === 'stmt' && !s.toolkit.includes(skillId) ? 'team' : 'mine';
-      return { id: w.id, name: w.name, href: wfPath(w.id), effort: meta.effort, steps: w.steps.length, cadence: meta.cadence, cadenceLabel: meta.cadenceLabel, share: c[1] ? c[0] / c[1] : 0, skill: status, skillName: skillId ? sk[skillId] ?? null : null, insight: status === 'none' || w.id !== 'lic' ? meta.insight : 'Uses your forked corporate action skill.', cluster: meta.cluster };
+      return { id: w.id, name: w.name, href: wfPath(w.id), effort: meta.effort, steps: w.steps.length, cadence: meta.cadence, cadenceLabel: meta.cadenceLabel, share: c[1] ? c[0] / c[1] : 0, skill: status, skillName: skillId ? sk[skillId] ?? null : null, insight: status === 'none' || w.id !== 'lic' ? meta.insight : mapForkLine(forker, s.personaId), cluster: meta.cluster };
     }),
     ...spotted.map((p) => ({ id: p.apply ?? p.id, name: p.title, href: `/workflows/new?from=${p.apply}`, effort: CLOUD[p.apply ?? '']?.effort ?? 2, steps: ((p.diff as { steps?: unknown[] } | null)?.steps ?? []).length || 4, cadence: CLOUD[p.apply ?? '']?.cadence ?? 'monthly', cadenceLabel: CLOUD[p.apply ?? '']?.cadenceLabel ?? 'Spotted', share: 0, skill: 'spotted' as const, skillName: null, insight: CLOUD[p.apply ?? '']?.insight ?? p.detail ?? '', cluster: CLOUD[p.apply ?? '']?.cluster ?? 'Cash' })),
   ];
@@ -187,7 +190,7 @@ async function HomeView() {
             <section className="panel" aria-label="Where people get stuck">
               <h2>Where people get stuck</h2>
               <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>Why Lantern opened this week, across Operations. Never anyone&rsquo;s preferences or memories.</p>
-              {stuckRows(skillIds.has('license')).map(([n, a, fix]) => (
+              {stuckRows(stuckForkLine(forker, s.personaId, s.picks.Operations === 'license')).map(([n, a, fix]) => (
                 <div key={n} style={{ marginBottom: 10 }}><div className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 40px', marginBottom: 2 }}><span>{n}</span><span className="track"><i style={{ width: (a / 14) * 100 + '%' }} /></span><span className="n">{a}</span></div><small className="desc">{fix}</small></div>
               ))}
             </section>

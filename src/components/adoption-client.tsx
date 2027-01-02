@@ -52,7 +52,7 @@ const BEFORE_AFTER: Record<number, [string, string]> = { 4: ['76%', '81%'], 5: [
 const TABS: [string, string][] = [['overview', 'Overview'], ['funnel', 'Funnel'], ['quality', 'Quality and learning'], ['lantern', 'Lantern'], ['people', 'People and opportunities'], ['measure', 'How we measure']];
 const vs = (n: number) => `v1.${n}`;
 
-export function AdoptionView({ initialTab, log, helped, skills, picks, live }: { initialTab?: string; log: LogRow[]; helped: number; skills: { id: string; name: string }[]; picks: Record<string, string>; live: LiveStats }) {
+export function AdoptionView({ initialTab, log, helped, skills, picks, live, forkedName }: { initialTab?: string; log: LogRow[]; helped: number; skills: { id: string; name: string }[]; picks: Record<string, string>; live: LiveStats; forkedName?: string | null }) {
   const [tab, setTab] = useState(TABS.some(([k]) => k === initialTab) ? initialTab! : 'overview');
   const tabRow = useTabInView(tab);
   const [skill, setSkill] = useState('nda');
@@ -63,7 +63,8 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
   const undone = log.filter((l) => l.undone).length;
   const fb = live.feedback.total;
   const L = live.lantern;
-  // Once Sarah forks the corporate action skill (Wednesday), the ask it answers is no longer "no skill".
+  // Once someone forks the corporate action skill (Sarah on Wednesday in the story), the ask it answers is no longer "no skill".
+  // Who forked it is read from the skill (`forkedBy`), not assumed: Mike or Alex can fork it from New skill.
   const forked = skills.find((k) => k.id === 'license');
   const lanOpens = Object.values(L.opens).reduce((a, b) => a + b, 0);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '\u2014');
@@ -229,7 +230,7 @@ export function AdoptionView({ initialTab, log, helped, skills, picks, live }: {
           <section className="panel" aria-label="Where the pull is"><h2>Where the pull is</h2><p className="sub">{forked ? 'Repeated asks, new skills and tasks with low coverage' : 'Repeated asks with no skill, and tasks with low coverage'}</p>
             <table><tbody>
               <tr><td>&ldquo;Match this corporate action&rdquo;</td><td>{forked ? (
-                <>6 asks by 4 people. Sarah forked <Link className="linkbtn" href={skillPath('license')}>{forked.name}</Link>. {feed.Operations === 'license'
+                <>6 asks by 4 people. {forkedName ?? 'Someone'} forked <Link className="linkbtn" href={skillPath('license')}>{forked.name}</Link>. {feed.Operations === 'license'
                   ? <span className="pill" id="pull-featured" tabIndex={-1}>Featured for Operations</span>
                   : <button type="button" className="btn" onClick={() => { if (saving) return; setFeed({ ...feed, Operations: 'license' }); setSaved(''); requestAnimationFrame(() => document.getElementById('pull-featured')?.focus()); startSave(async () => { await setTeamPick('Operations', 'license'); setSaved('Operations'); }); }}>Feature it for Operations</button>}</>
               ) : <>6 asks by 4 people. <Link className="btn" href="/skills/new?fork=nda">Fork a skill</Link></>}</td></tr>
