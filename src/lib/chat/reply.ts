@@ -6,7 +6,7 @@ import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { docMeta } from '@/lib/queries';
 import { costOf, llmMode, liveModel, mockModel, mockToolModel } from '@/lib/ai/models';
-import { memoryTools, readOnlyTools, recentRunsFor, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
+import { memoryTools, readOnlyTools, readSkillFor, recentRunsFor, webTools, WEB_SEARCH_COST, TOOL_LABEL, TOOL_DONE, type MemoryChange } from '@/lib/ai/tools';
 import { memory, safely, type Remembered } from '@/lib/ai/memory';
 import { assistantStable, assistantTurn } from '@/lib/ai/prompts';
 import { DAYS } from '@/lib/session';
@@ -16,6 +16,7 @@ import type { Finding } from '@/lib/runner/types';
 import { chatFormHelp, runStateLine, type ReviewPayload, type WrapItem } from './service';
 import type { RunState } from '@/lib/runner/types';
 import { draftShown } from './draft-shown';
+import { versionLabel } from '@/lib/version-status';
 
 type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -246,6 +247,34 @@ export function mockRunsText(r: Awaited<ReturnType<typeof recentRunsFor>>) {
   return `Your last ${what}, newest first:\n${top.map(line).join('\n')}`;
 }
 
+/** Questions about what a skill has learned or which version is live. In mock mode they read the skill with readSkill. */
+export const SKILL_ASK = /\b(learn(ed|t|s)?|versions?|what('s| has)? changed in (the|this|that) skill|skill('s)? (changes|history)|my (fix|fixes|correction|corrections))\b/i;
+
+/**
+ * In mock mode, "has the skill learned my fix?" reads the skill with the readSkill tool, as the live model would, and
+ * answers from its versions: what runs use now, what the night suggested that isn't live, and what was undone. When the
+ * suggestion is this person's to accept (`yoursToAccept`), it says where.
+ */
+export function mockSkillText(r: Awaited<ReturnType<typeof readSkillFor>>, o: { yoursToAccept?: boolean } = {}) {
+  if ('error' in r) return `I couldn\u2019t find that skill. Skills here include ${(r.skills ?? []).slice(0, 4).join(', ')}.`;
+  // Lower-case the first letter after a colon, but not an abbreviation's ("FX breaks: ...").
+  const change = (v: { change: string }) => (/^[A-Z][a-z]/.test(v.change) ? v.change.charAt(0).toLowerCase() + v.change.slice(1) : v.change).replace(/\.$/, '');
+  const item = (v: { version: string; change: string }) => `${v.version} (${change(v)})`;
+  const live = r.history.find((v) => v.status === versionLabel('live'));
+  const waiting = r.history.filter((v) => v.status === versionLabel('proposed'));
+  const undone = r.history.filter((v) => v.status === versionLabel('undone'));
+  const held = r.history.filter((v) => v.status === versionLabel('held'));
+  const earlier = r.history.filter((v) => v.status === versionLabel('superseded')).slice(0, 1);
+  const list = (xs: typeof waiting) => xs.map(item).join('; ');
+  return [
+    `${r.name} is on **${r.liveVersion}**${live ? `: ${change(live)}` : ''}. Every run uses it.`,
+    waiting.length ? `Suggested, not live yet: ${list(waiting)}. No run uses ${waiting.length === 1 ? 'it' : 'them'} until accepted${o.yoursToAccept ? ': accept in What Tend learned on Home' : ''}.` : '',
+    held.length ? `Held, not applied: ${list(held)}.` : '',
+    undone.length ? `Undone: ${list(undone)}.` : '',
+    earlier.length ? `Learned before that: ${list(earlier)}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
 /** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */
 export function mockMemoryModel(text: string, remembered: Remembered[]): LanguageModel | null {
   const r = /^\s*(?:please\s+)?remember(?:\s+that)?\s+(.{3,300}?)[.\s]*$/i.exec(text);
@@ -286,6 +315,16 @@ async function prepareReply(db: Db, personaId: string, chatId: string, o: ReplyO
   } catch (e) {
     return { failed: e instanceof Error ? e.message : String(e), asked };
   }
+}
+
+/** The skill a question about learning is about: one it names (longest name first), else the chat's own. "What changed
+ *  in <a skill>?" counts too; "what changed" alone is more often about the statement. Null if it isn't such a question. */
+async function askedSkill(db: Db, text: string, chatSkill: string | undefined) {
+  const all = await db.select({ id: t.skills.id, name: t.skills.name }).from(t.skills);
+  const named = all.sort((a, b) => b.name.length - a.name.length).find((x) => text.toLowerCase().includes(x.name.toLowerCase()));
+  if (!SKILL_ASK.test(text) && !(named && /\bwhat('s| has)? changed\b|\bwhat\u2019s new\b|\bwhat's new\b/i.test(text))) return null;
+  const id = named?.id ?? chatSkill;
+  return id ? all.find((x) => x.id === id)?.name ?? null : null;
 }
 
 async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOpts, asked: Row) {
@@ -341,8 +380,14 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   // Mock mode: a corporate action notice's chat knows whether the corporate action skill has been forked yet.
   const notice = !live && !o.model && doc?.kind === 'corporate_action' ? { skill: (await db.select({ name: t.skills.name }).from(t.skills).where(eq(t.skills.id, 'license')))[0]?.name ?? null } : undefined;
   const runsText = !live && !o.model && /\b(last|recent|latest|my) runs?\b/i.test(text) ? mockRunsText(await recentRunsFor(db, personaId)) : null;
+  // Mock mode: "has it learned my fix?" reads the skill the question names, else the chat's own skill: its review's (a
+  // statement's review carries no skillId: it's Match and explain cash breaks, as in `cardText`) or its answer's.
+  const skillAsked = !live && !o.model && !runsText ? await askedSkill(db, text, review ? review.skillId ?? 'nda' : k?.skill) : null;
+  const yoursToAccept = !!skillAsked && (await db.select({ tag: t.proposals.tag }).from(t.proposals).where(and(eq(t.proposals.personaId, personaId), eq(t.proposals.kind, 'skill_change'), eq(t.proposals.status, 'open')))).some((x) => x.tag?.includes(skillAsked));
+  const skillText = skillAsked ? mockSkillText(await readSkillFor(db, skillAsked), { yoursToAccept }) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
+      : skillText ? mockToolModel([{ toolName: 'readSkill', input: { skill: skillAsked } }], skillText)
       : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine, notice }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };

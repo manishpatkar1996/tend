@@ -10,6 +10,7 @@ import { anthropic } from '@ai-sdk/anthropic';
 import { memory, scrubForMemory } from '@/lib/ai/memory';
 import { summariseRun } from '@/lib/run-summary';
 import { DAYS } from '@/lib/session';
+import { versionLabel, wentLive } from '@/lib/version-status';
 
 /** What the chat shows while a tool runs. Plain words for what Tend is doing, never the tool's name. */
 export const TOOL_LABEL: Record<string, string> = {
@@ -110,6 +111,28 @@ export async function recentRunsFor(db: Db, personaId: string, vendor?: string) 
   return picked;
 }
 
+export type SkillVersionRead = { version: string; change: string; status: string; learned: boolean; check?: string };
+
+/**
+ * A skill's instructions and versions, as the readSkill tool gives them to the model. Statuses are the words the screens
+ * use (`versionLabel`), with `learned` from `wentLive`: a version the night suggested stays "proposed" until it's accepted,
+ * and the raw word let the model call a suggestion it hadn't applied something the skill had learned.
+ */
+export async function readSkillFor(db: Db, skill: string) {
+  const found = await db.select().from(t.skills).where(or(eq(t.skills.id, skill), ilike(t.skills.name, `%${skill}%`)));
+  // An exact id or name first, so "Match" style partial names don't pick an arbitrary skill over the one named in full.
+  const k = found.find((x) => x.id === skill || x.name.toLowerCase() === skill.toLowerCase()) ?? found[0];
+  if (!k) return { error: `No skill matching "${skill}".`, skills: (await db.select({ name: t.skills.name }).from(t.skills)).map((x) => x.name) };
+  const versions = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, k.id)).orderBy(desc(t.skillVersions.version));
+  const body = versions.find((v) => v.version === k.liveVersion)?.body ?? versions.find((v) => v.body)?.body ?? null;
+  const history: SkillVersionRead[] = versions.slice(0, 8).map((v) => ({ version: `v1.${v.version}`, change: v.change, status: versionLabel(v.status), learned: wentLive(v.status), ...(v.check ? { check: v.check } : {}) }));
+  const waiting = history.some((v) => v.status === versionLabel('proposed'));
+  return {
+    name: k.name, liveVersion: `v1.${k.liveVersion}`, body: body ? body.slice(0, 6000) : null, history,
+    ...(waiting ? { note: `Versions marked "${versionLabel('proposed')}" are suggestions: no run uses them until they are accepted. Every run uses v1.${k.liveVersion}.` } : {}),
+  };
+}
+
 export function readOnlyTools(db: Db, personaId: string) {
   return {
     lookupLedgerAccount: tool({
@@ -148,15 +171,9 @@ export function readOnlyTools(db: Db, personaId: string) {
       execute: async ({ vendor }) => recentRunsFor(db, personaId, vendor),
     }),
     readSkill: tool({
-      description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id. Use it for "why did it call this timing?" or "what changed?" questions.',
+      description: 'Read a skill\u2019s current instructions (SKILL.md) and what changed in each version, by skill name or id. Use it for "why did it call this timing?", "what changed?" or "has it learned my fix?" questions. Only a version marked learned is used by runs; "Suggested, not live" waits for the person to accept it.',
       inputSchema: z.object({ skill: z.string().describe('Skill name or id, e.g. "Match and explain cash breaks"') }),
-      execute: async ({ skill }) => {
-        const [k] = await db.select().from(t.skills).where(or(eq(t.skills.id, skill), ilike(t.skills.name, `%${skill}%`)));
-        if (!k) return { error: `No skill matching "${skill}".`, skills: (await db.select({ name: t.skills.name }).from(t.skills)).map((x) => x.name) };
-        const versions = await db.select().from(t.skillVersions).where(eq(t.skillVersions.skillId, k.id)).orderBy(desc(t.skillVersions.version));
-        const body = versions.find((v) => v.version === k.liveVersion)?.body ?? versions.find((v) => v.body)?.body ?? null;
-        return { name: k.name, liveVersion: `v1.${k.liveVersion}`, body: body ? body.slice(0, 6000) : null, history: versions.slice(0, 8).map((v) => ({ version: `v1.${v.version}`, change: v.change, status: v.status, check: v.check })) };
-      },
+      execute: async ({ skill }) => readSkillFor(db, skill),
     }),
   };
 }
