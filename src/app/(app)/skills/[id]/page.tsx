@@ -11,6 +11,7 @@ import seedData from '@/db/seed-data.json';
 import { Icon } from '@/components/icon';
 import { SkillTabs } from '@/components/skill-client';
 import { versionLabel, wentLive } from '@/lib/version-status';
+import { cashLessons } from '@/lib/skills/lessons';
 
 const GOOD: Record<string, [string, string]> = (seedData as any).good;
 const vs = (n: number) => `v1.${n}`;
@@ -27,8 +28,10 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const live = versions.find((v) => v.version === k.liveVersion);
   const body = live?.body || `---\nname: ${k.id}\ndescription: ${k.description}\ncleared_for: ${k.clearedFor}\n---\n# ${k.name}\n...`;
+  // Read from the live rules, not the version: a flag alone makes v1.4 the Treasury lesson.
+  const learned = cashLessons(body);
   const summary = k.id === 'nda'
-    ? 'Matches every line on a custodian or prime broker cash statement to the fund ledger in 12 checks, quotes the statement line behind each one, and explains every break with the likely fix.' + (k.liveVersion >= 4 ? ' It checks for an FX fee before calling a break timing.' : '') + (k.liveVersion >= 5 ? ' Changed settlement instructions go to Treasury to verify first.' : '')
+    ? 'Matches every line on a custodian or prime broker cash statement to the fund ledger in 12 checks, quotes the statement line behind each one, and explains every break with the likely fix.' + (learned.fx ? ' It checks for an FX fee before calling a break timing.' : '') + (learned.ssi ? ' Changed settlement instructions go to Treasury to verify first.' : '')
     : k.description;
   const good = GOOD[k.id];
   const tryHref = `/chat?skill=${k.id}`;

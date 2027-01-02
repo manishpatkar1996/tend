@@ -9,6 +9,7 @@ import * as t from '@/db/schema';
 import type { Draft, Finding, RunContext, RunnerDeps, SkillOutput, Step } from '@/lib/runner/types';
 import { llmMode, liveModel, mockModel } from '@/lib/ai/models';
 import { draftFixture, findingsFixture, NDA_CHECKS } from './fixtures';
+import { cashLessons } from './lessons';
 import { memory, safely } from '@/lib/ai/memory';
 
 /** Skill instructions are the same for every statement and every replay, so they are cached (read at a tenth of the input price). */
@@ -94,7 +95,7 @@ export async function checkDocument(db: Db, o: { skillId: string; doc: Doc; cont
     missing.length ? `# Not attached\n${missing.join(', ')}. Mark the checks that need these as couldnt or amber, and say so.` : '',
   ].filter(Boolean).join('\n');
   const live = o.live ?? (llmMode() === 'live' && !o.model);
-  const fixture = doc.fileData && !doc.checks.length ? uploadFixture(doc) : findingsFixture(doc, c.version);
+  const fixture = doc.fileData && !doc.checks.length ? uploadFixture(doc) : findingsFixture(doc, cashLessons(c.body));
   const model = o.model ?? (live ? liveModel('skill') : mockModel(JSON.stringify({ findings: fixture })));
   // An uploaded PDF goes along with its text: Claude reads the layout, and quotes come from the numbered lines.
   const messages = doc.fileData

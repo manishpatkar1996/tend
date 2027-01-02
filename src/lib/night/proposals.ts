@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
 import { applyChain, undoVersion } from '@/lib/skills/update';
+import { lessonsInRule } from '@/lib/skills/lessons';
 import { rerunWithLiveSkill } from '@/lib/chat/service';
 import { DAYS } from './index';
 
@@ -26,14 +27,19 @@ export async function acceptProposal(db: Db, personaId: string, id: string) {
     await addPref('Custodian queries: under 120 words, no opening pleasantry', 'Learned from 3 edited drafts');
     result = 'Added to your Daily cash breaks preferences.';
   } else if (p.apply === 'skill') {
-    const d = p.diff as { skillId: string; versions: number[] };
+    const d = p.diff as { skillId: string; versions: number[]; rules?: string[] };
+    // Say only what this fix learned: a flag alone teaches Treasury, an edit alone the FX fee.
+    const rules = d.rules ?? [];
+    const fx = rules.some((x) => lessonsInRule(x).fx);
+    const ssi = rules.some((x) => lessonsInRule(x).ssi);
+    const learned = [fx && 'it checks for an FX fee before calling a break timing', ssi && 'changed settlement instructions go to Treasury'].filter(Boolean).join(', and ');
     const r = p.replay ?? { pass: 0, total: 0 };
     await applyChain(db, d.skillId, d.versions, `Checked against ${r.total} saved answers: ${r.pass === r.total ? 'all still right' : `${r.pass} still right`}`);
     await db.update(t.skillVersions).set({ source: `Overnight, from your feedback. Accepted by ${personaId === 'sarah' ? 'Sarah' : personaId}` }).where(and(eq(t.skillVersions.skillId, d.skillId), eq(t.skillVersions.createdBy, 'night')));
     const top = d.versions[d.versions.length - 1];
     chatId = await rerunWithLiveSkill(db, personaId, 'corvane');
-    result = `Applied as v1.${top}.` + (chatId ? ' The Halden statement was re-run and the instruction change went to Treasury.' : '');
-    await db.insert(t.proposals).values({ id: `${p.id}-mike`, personaId: 'mike', kind: 'changed', title: 'Match and explain cash breaks improved: it checks for an FX fee before calling a break timing, and changed settlement instructions go to Treasury.', detail: `From a colleague\u2019s correction. Checked against ${r.total} saved answers.`, status: 'info', day: state?.day ?? 0 }).onConflictDoNothing();
+    result = `Applied as v1.${top}.` + (chatId ? (ssi ? ' The Halden statement was re-run and the instruction change went to Treasury.' : ' The Halden statement was re-run with it.') : '');
+    await db.insert(t.proposals).values({ id: `${p.id}-mike`, personaId: 'mike', kind: 'changed', title: `Match and explain cash breaks improved${learned ? `: ${learned}` : ''}.`, detail: `From a colleague\u2019s correction. Checked against ${r.total} saved answers.`, status: 'info', day: state?.day ?? 0 }).onConflictDoNothing();
   } else if (p.apply === 'w-ts') {
     const [w] = await db.select().from(t.workflows).where(eq(t.workflows.id, 'nda'));
     await db.update(t.workflows).set({ inputs: w.inputs.map((x) => (/eur statement/i.test(x.name) ? { ...x, required: 'Required' } : x)) }).where(eq(t.workflows.id, 'nda'));

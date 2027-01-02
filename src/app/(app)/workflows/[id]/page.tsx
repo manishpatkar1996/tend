@@ -20,6 +20,7 @@ import { wfPath, skillPath, wfId } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 import { versionLabel } from '@/lib/version-status';
 import { ruleToSuggest } from '@/lib/eur-wait';
+import { learnedIn } from '@/lib/skills/lessons';
 
 const WHO: Record<string, [string, string]> = { tend: ['Tend', 'tend'], skill: ['Skill', 'skill'], you: ['You', 'you'], gap: ['No skill yet', 'gap'] };
 const STEP_ICON: Record<string, string> = { tend: 'spark', skill: 'leaf', you: 'users', gap: 'plus' };
@@ -61,7 +62,9 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
   const bad = runs.filter((r) => r.outcome === 'fixed' || r.outcome === 'issue');
   const openProps = props.filter((p) => p.status === 'open');
   const nda = skills.nda;
-  const rules = w.rules.concat(w.id === 'nda' && nda && nda.liveVersion >= 5 ? ['Changed settlement instructions go to Treasury to verify (from v1.5)'] : []);
+  // What the cash skill has learned comes from its rules, not its version: a flag alone makes v1.4 the Treasury lesson.
+  const learned = w.id === 'nda' && nda ? await learnedIn(s.db, 'nda') : { fx: null, ssi: null };
+  const rules = w.rules.concat(learned.ssi ? [`Changed settlement instructions go to Treasury to verify (from ${vs(learned.ssi)})`] : []);
   const coupa = !!s.access.coupa;
   const stepSkills = steps.map((x) => x.skillId).filter((x): x is string => !!x && !!skills[x]);
   // Seeded versions share one insert time, so order by the skill's place in the flow, then newest version first.
@@ -69,7 +72,6 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
     .sort((a, b) => stepSkills.indexOf(a.skillId) - stepSkills.indexOf(b.skillId) || b.version - a.version);
   // The autonomy path: review everything at the end, then only exceptions, then on its own.
   const stop = w.id === 'nda' && s.autoRun ? 2 : 0;
-  const ndaNew = w.id === 'nda' && (nda?.liveVersion ?? 3) >= 4;
   // Not offered once Tend already waits for the EUR statement: the rule, the accepted suggestion or the wrap-up's "Make it required".
   const suggestedRule = ruleToSuggest(w, d.own, s.day);
 
@@ -142,7 +144,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                       <span className={'fnode ' + k}><Icon name={gather ? 'check' : STEP_ICON[k]} /></span>
                       <div className="fbody">
                         <div className="ftop"><span className="fnum">Step {i + 1}</span><span className={'who ' + k}>{gather ? 'Tend checks' : WHO[k][0]}</span>{st.whenText && <span className="fwhen">{st.whenText}</span>}</div>
-                        <b className="fname">{st.name}{/Treasury/.test(st.name) && <span className="newmark">New in v1.5</span>}</b>
+                        <b className="fname">{st.name}{/Treasury/.test(st.name) && <span className="newmark">{learned.ssi ? `New in ${vs(learned.ssi)}` : 'New'}</span>}</b>
                         {st.description && <span className="desc">{st.description}</span>}
                         {gather && w.inputs.length > 0 && (
                           <div className="finputs">
@@ -157,7 +159,7 @@ async function View({ params, searchParams }: { params: Promise<{ id: string }>;
                         )}
                         <div className="fmeta">
                           {sk && <Link className="skillchip" href={skillPath(sk.id)}><Icon name="leaf" /> {sk.name} {vs(sk.liveVersion)}</Link>}
-                          {sk?.id === 'nda' && ndaNew && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
+                          {sk?.id === 'nda' && learned.fx && <span className="newmark">New in {vs(sk.liveVersion)}: checks for an FX fee before calling a break timing</span>}
                           {(k === 'gap' || (k === 'skill' && !sk)) && <Link className="btn sm" href={makeSkill.href}>{makeSkill.label}</Link>}
                           {st.produces && <span className="fout">Produces: {st.produces}</span>}
                         </div>

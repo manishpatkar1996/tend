@@ -1006,3 +1006,44 @@ test('Setup: typing work Tend already spotted says where it is instead of adding
   await expect(page.getByLabel('Add work Tend missed')).toHaveValue('');
 });
 
+
+test('Tuesday with only the flag: the night suggests the Treasury fix as v1.4, and every screen says that is what it learned', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await reset(page);
+  await page.locator('[data-task="in-lark"] .qrowact button').click();
+  await btn(page, 'Match the statement').click();
+  await page.locator('.review').filter({ visible: true }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.getByText('Nothing needed changing. Saved as an answer.')).toBeVisible();
+  const night = page.getByRole('dialog', { name: 'Next day' });
+  await btn(page, 'Next day').click();
+  await night.getByRole('button', { name: 'Start Tuesday' }).click({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ })).toBeVisible();
+  // Halden: she flags the instruction change and leaves the FX line as Tend had it.
+  await page.locator('[data-task="in-corv"] .qrowact button').filter({ visible: true }).click();
+  await btn(page, 'Match the statement').click();
+  const review = page.locator('.review').filter({ visible: true });
+  await review.locator('[data-check="ssi"] .flagbtn').click();
+  await page.locator('.menu').filter({ visible: true }).getByRole('menuitem', { name: 'Should have escalated' }).click();
+  await expect(review.locator('[data-check="ssi"] .flagbtn.on')).toBeVisible();
+  await review.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.locator('.wrapcard').filter({ visible: true })).toBeVisible();
+  // Until run 92 the mock took v1.4 to mean the FX fee, so her flag's fix failed its own saved answer and was held.
+  await btn(page, 'Next day').click();
+  await expect(night.getByText('All still right. Suggested to Sarah as v1.4')).toBeVisible({ timeout: 15000 });
+  await night.getByRole('button', { name: 'Start Wednesday' }).click({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Morning, Sarah/ }).filter({ visible: true })).toBeVisible();
+  const fix = page.locator('.ritem', { hasText: 'Send changed settlement instructions to Treasury' });
+  await fix.getByRole('button', { name: 'Accept' }).click();
+  await expect(fix).toContainText('Applied as v1.4. The Halden statement was re-run and the instruction change went to Treasury.');
+  await fix.getByRole('link', { name: 'See it' }).click();
+  await expect(page.locator('.esccard').filter({ visible: true })).toContainText('Routed to Treasury');
+  // The workflow page and the skill page name the Treasury lesson at v1.4 and don't claim the FX fee she never taught.
+  await page.goto('/workflows/nda?tab=settings');
+  await expect(page.getByRole('region', { name: 'Rules', exact: true }).filter({ visible: true })).toContainText('Changed settlement instructions go to Treasury to verify (from v1.4)');
+  await expect(page.locator('.newmark', { hasText: 'checks for an FX fee' })).toHaveCount(0);
+  await page.goto('/skills/match-and-explain-cash-breaks');
+  await expect(page.locator('.pagehead .skillchip')).toHaveText('v1.4');
+  await expect(page.locator('.wrap p').first()).toContainText('Changed settlement instructions go to Treasury to verify first.');
+  await expect(page.locator('.wrap p').first()).not.toContainText('FX fee');
+});

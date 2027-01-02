@@ -1,16 +1,17 @@
 // Fixture output for the mock model: the reconciliation story in docs/SPEC-V2.md section 15. All names and numbers are made up.
 import type { Draft, Finding, FindingStatus } from '@/lib/runner/types';
+import type { CashLessons } from './lessons';
 
 type Doc = { id: string; who: string; checks: [string, string, string, number | null, string, string | null][] };
 
 const status = (s: string): FindingStatus => (s === 'esc' ? 'escalate' : (s as FindingStatus));
 
-/** What Match and explain cash breaks finds on a statement at a given version. */
-export function findingsFixture(doc: Doc, version: number): Finding[] {
+/** What Match and explain cash breaks finds on a statement, given the lessons its version has learned (`cashLessons`). */
+export function findingsFixture(doc: Doc, learned: CashLessons): Finding[] {
   return doc.checks.map(([check, name, st, line, note, quote]) => {
     let f: Finding = { check, name, status: status(st), note, line, quote };
-    if (doc.id === 'corvane' && check === 'fx' && version >= 4) f = { ...f, status: 'red', note: 'Not timing: Halden charged a $1,240 conversion fee (statement line 7). Book the fee and ask Halden to confirm it was agreed' };
-    if (doc.id === 'corvane' && check === 'ssi' && version >= 5) f = { ...f, status: 'escalate', note: 'New settlement instructions: routed to Treasury to verify by call-back before anything settles' };
+    if (doc.id === 'corvane' && check === 'fx' && learned.fx) f = { ...f, status: 'red', note: 'Not timing: Halden charged a $1,240 conversion fee (statement line 7). Book the fee and ask Halden to confirm it was agreed' };
+    if (doc.id === 'corvane' && check === 'ssi' && learned.ssi) f = { ...f, status: 'escalate', note: 'New settlement instructions: routed to Treasury to verify by call-back before anything settles' };
     return f;
   });
 }
