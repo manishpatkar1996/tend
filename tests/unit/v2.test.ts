@@ -27,7 +27,8 @@ describe('adoption engine', () => {
     expect(nextLesson({ ...base, day: 2, improvementOpen: true }).n).toBe(5);
     expect(nextLesson({ ...base, day: 2, improvementAccepted: true }).n).toBe(6);
     expect(nextLesson({ ...base, day: 2, improvementAccepted: true, forked: true }).n).toBe(7);
-    expect(nextLesson({ ...base, day: 3, improvementAccepted: true, forked: true, prepareAhead: true }).n).toBe(8);
+    // Lesson 8 opens the workflow's Settings, where On its own is a switch, so saying Not yet on Home isn't a dead end (until run 101 it had no button).
+    expect(nextLesson({ ...base, day: 3, improvementAccepted: true, forked: true, prepareAhead: true })).toMatchObject({ n: 8, action: { label: 'Open Settings', href: '/workflows/daily-cash-breaks?tab=settings' } });
   });
   it('before the overnight fix exists, says what happens next instead of offering a button', () => {
     const waiting = nextLesson({ ...base, day: 1, reviewed: true, corrected: true });

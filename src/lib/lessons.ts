@@ -60,7 +60,8 @@ const ACTION: Record<number, (s: LessonSignals) => Lesson['action']> = {
   5: () => ({ label: 'See the fix', href: '#learned' }),
   6: (s) => (s.day >= 2 ? { label: 'Match the Larch Mining split', taskId: 'in-lic', chat: { documentId: 'license', label: 'Open the Larch Mining chat' }, fallback: { label: 'Fork a skill', href: '/skills/new?fork=nda' } } : { label: 'See spotted work', href: '/workflows' }),
   7: () => ({ label: 'Open Settings', href: wfPath('nda', '?tab=settings') }),
-  8: () => null,
+  // On its own is a switch in the workflow's Settings (Home asks once, from Wednesday); before it's earned, Settings says why not yet.
+  8: () => ({ label: 'Open Settings', href: wfPath('nda', '?tab=settings') }),
 };
 
 /** The button to show for a lesson's action: the task while it's on Home (or another that serves, from `also`), else the chat one from `also` is waiting in, else the chat already open for its statement, else a link. Null when there's nowhere to go. */

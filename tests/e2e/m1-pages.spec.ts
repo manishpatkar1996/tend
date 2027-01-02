@@ -253,6 +253,8 @@ test.describe('Workflow page', () => {
     await expect(rules.locator('[data-rule="1"] .pill')).toHaveText('On');
     await expect(rules.getByLabel('Add a rule')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Prepare ahead' }).locator('.pill')).toHaveText('Off');
+    await expect(page.getByRole('region', { name: 'On its own' }).locator('.pill')).toHaveText('Off');
+    await expect(page.getByRole('region', { name: 'Autonomy path' }).getByRole('link', { name: 'Change it in Settings' })).toHaveCount(0);
     for (const theme of ['dark', 'light']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
       const r = await new AxeBuilder({ page }).include('.wfdside').withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -267,6 +269,12 @@ test.describe('Workflow page', () => {
     await page.goto('/workflows/daily-cash-breaks?tab=settings');
     await expect(page.getByRole('switch', { name: 'Prepare ahead' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit steps' })).toBeVisible();
+    // On Monday On its own hasn't been earned yet: the switch is there, off and unavailable, and says when it will be.
+    const own = page.getByRole('switch', { name: 'On its own' });
+    await expect(own).toBeDisabled();
+    await expect(own).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('region', { name: 'On its own' })).toContainText('Tend offers this once 95% of its last 20 runs are accepted as they were');
+    await expect(page.getByRole('region', { name: 'Autonomy path' }).getByRole('link', { name: 'Change it in Settings' })).toHaveAttribute('href', '/workflows/daily-cash-breaks?tab=settings');
   });
 
   test('editing a step that has no skill keeps it without one, and the form keeps a keyboard user’s place', async ({ page }) => {

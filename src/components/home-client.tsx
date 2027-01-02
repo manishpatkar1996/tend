@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { answerAutoRun } from '@/app/actions';
+import { ON_ITS_OWN_BAR } from '@/lib/autonomy';
 
 /** Always mounted on Home so the answer stays on screen after the refresh hides the question. */
 export function AutoRunAsk({ ask }: { ask: boolean }) {
@@ -11,11 +12,11 @@ export function AutoRunAsk({ ask }: { ask: boolean }) {
   return (
     <section className="panel trustask" style={pending ? { opacity: 0.6 } : undefined}>
       <h2>Let Daily cash breaks run on its own?</h2>
-      <p className="desc" style={{ margin: '6px 0 10px' }}>It has earned it: 19 of its last 20 runs were accepted as they were, and no break was missed in 14 days.</p>
-      <p className="desc" style={{ marginBottom: 12 }}>On its own, new statements are matched as they arrive and wait for you on Home. You still clear every break, and you can step back to reviewing every run at any time.</p>
+      <p className="desc" style={{ margin: '6px 0 10px' }}>It has earned it: {ON_ITS_OWN_BAR}.</p>
+      <p className="desc" style={{ marginBottom: 12 }}>On its own, new statements are matched as they arrive and wait for you on Home. You still clear every break, and you can step back to reviewing every run at any time in its Settings.</p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button className="btn pri" disabled={pending} onClick={() => start(async () => { await answerAutoRun(true); setSaid('On its own is on. New statements are matched as they arrive.'); })}>Let it run on its own</button>
-        <button className="btn" disabled={pending} onClick={() => start(async () => { await answerAutoRun(false); setSaid('OK. Tend will ask again after a few more checks.'); })}>Not yet</button>
+        <button className="btn" disabled={pending} onClick={() => start(async () => { await answerAutoRun(false); setSaid('OK. Every run still waits for your review. To let it run on its own later, open Daily cash breaks and go to Settings.'); })}>Not yet</button>
       </div>
     </section>
   );

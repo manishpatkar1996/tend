@@ -36,8 +36,18 @@ export async function login(_: unknown, form: FormData) {
 
 /** Sarah's answer to "Let Daily cash breaks run on its own?" on Home. */
 export async function answerAutoRun(yes: boolean) {
-  const db = await getDb();
-  await db.update(demoState).set(yes ? { autoRun: true, autoRunAsked: true } : { autoRunAsked: true }).where(eq(demoState.id, 1));
+  await setOnItsOwn(yes);
+}
+
+/** On its own for Daily cash breaks, from Home's ask or the workflow's Settings. Only its owner changes it; it can be turned
+ *  on once it has earned it and taken back at any time. Either way she has decided, so Home stops asking. */
+export async function setOnItsOwn(on: boolean) {
+  const o = await ownWorkflow('nda');
+  if (!o) return;
+  const [state] = await o.db.select({ day: demoState.day }).from(demoState).where(eq(demoState.id, 1));
+  const { onItsOwnOffered } = await import('@/lib/autonomy');
+  if (on && !onItsOwnOffered(state?.day ?? 0)) return;
+  await o.db.update(demoState).set({ autoRun: on, autoRunAsked: true }).where(eq(demoState.id, 1));
   refresh();
 }
 
