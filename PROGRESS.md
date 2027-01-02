@@ -553,4 +553,4 @@ Swept every page as Sarah, Alex and Mike, Monday to Thursday, dark, light and ph
 ## 2027-01-02: Autopilot run 107 (a held run's Lantern and Today say what to do)
 - Friction (Sarah, Mike, adoption): "How do I run this?" beside a run held by the 07:30 rule answered with the bare run state ("as your input rule asks", to Mike too) and only Ask and See the workflow. It now answers from the run's stuck panel: whose rule, Draft a query, the rule's settings, and run it again once the statement is in. "How do I stop it waiting?" gets the rules answer.
 - Bug (Sarah): Today's note for a held or stopped statement said "Tend needs an answer from you to carry on" with no question to answer; it now says it's held until the EUR statement arrives and to run it again then. Mike's held run on Daily cash breaks' page says Sarah's rule holds it.
-- Tested: typecheck, lint, 331 unit, 91 e2e (the story's held-run test asks "How do I run this?").
+- Tested: typecheck, lint, 329 unit, 91 e2e (the story's held-run test asks "How do I run this?").
