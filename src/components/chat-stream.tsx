@@ -164,8 +164,9 @@ const plain = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(
  * A corporate action notice is asked about as a notice, and a chat where a skill already answered (Priya's question, the
  * position file) is asked about that answer, not what Tend can do in general. A statement whose run has started (`running`:
  * its inputs were checked) isn't asked which workflow fits it; before the match (`asking`) it's asked about the questions.
+ * A lead (`lead`: Alex) with nothing in the chat is asked about the team, not about runs he doesn't have.
  */
-export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string; asked?: string[]; open?: number; explained?: number; docKind?: string; answered?: boolean; running?: boolean; asking?: boolean }): string[] {
+export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; drafted: boolean; hasDoc: boolean; lastAnswer: string; asked?: string[]; open?: number; explained?: number; docKind?: string; answered?: boolean; running?: boolean; asking?: boolean; lead?: boolean }): string[] {
   const out: string[] = [];
   const open = s.open ?? 1;
   const explained = s.explained ? ['What was explained, and why?'] : [];
@@ -177,6 +178,7 @@ export function suggestionsFor(s: { hasReview: boolean; accepted: boolean; draft
   else if (s.running) out.push('Summarise where this stands', 'What does this statement show?');
   else if (s.hasDoc) out.push(`What does this ${s.docKind === 'corporate_action' ? 'notice' : 'statement'} show?`, 'Which workflow fits this?');
   else if (s.answered) out.push('Summarise where this stands', 'What did my last runs find?');
+  else if (s.lead) out.push('Where do people get stuck?', 'What did Tend learn this week?');
   else out.push('What can Tend do for cash breaks?', 'What did my last runs find?');
   const asked = new Set((s.asked ?? []).map(plain));
   return out.filter((q) => !asked.has(plain(q)) && !s.lastAnswer.toLowerCase().includes(q.toLowerCase().slice(0, 18))).slice(0, 2);

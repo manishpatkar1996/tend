@@ -404,3 +404,21 @@ test('"What did Tend learn this week?" from Home lists the week\u2019s skill cha
   await expect(reply).toContainText(/No skill has changed this week yet|Learned this week|Nothing has gone live this week yet/);
   await expect(reply).not.toContainText('I can explain the checks');
 });
+
+test('Alex\u2019s chat from Home follows up about the team, and "Where do people get stuck?" answers with team totals', async ({ page }) => {
+  await asMike(page);
+  await page.context().addCookies([{ name: 'tend_persona', value: 'alex', url: new URL(page.url()).origin }]);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Alex/ })).toBeVisible();
+  await page.locator('#composer-input').filter({ visible: true }).fill('Hello');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/chat\/c/);
+  const sugg = page.locator('.a.reply').last().getByRole('group', { name: 'Suggested questions' });
+  await expect(sugg.getByRole('button')).toHaveText(['Where do people get stuck?', 'What did Tend learn this week?'], { timeout: 15000 });
+  await sugg.getByRole('button', { name: 'Where do people get stuck?' }).click();
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('Read where people get stuck', { timeout: 15000 });
+  await expect(reply).toContainText('Across Operations this week, Lantern opened most for late or missing statements (14 people).');
+  await expect(reply).toContainText('These are team totals');
+  await expect(page.locator('.a.reply').last().getByRole('group', { name: 'Suggested questions' }).getByRole('button')).toHaveText(['What did Tend learn this week?']);
+});

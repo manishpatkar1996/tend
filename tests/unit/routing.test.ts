@@ -36,6 +36,8 @@ const LANTERN: [string, string | null][] = [
   ['How do I calculate FX timing differences?', null],
   ['Why is the wire open?', null],
   ['What did my last runs find?', null],
+  // Alex's question about the team: the model answers it with whereStuck (run 103).
+  ['Where do people get stuck?', null],
   // Clearing or booking in the ledger is her work in the ledger system, not connecting it.
   ['How do I clear the breaks in the ledger?', null],
   ['How do I book the corporate action in the ledger?', null],
