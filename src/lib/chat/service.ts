@@ -167,6 +167,11 @@ const lanternTakes = (i: ChatInput, wf: string) => !!(i.text && !i.documentId &&
 
 const defaultText = (i: ChatInput, kind?: string) => i.text?.trim() || (i.documentId ? (kind === 'corporate_action' ? 'Can you match this corporate action?' : 'Match this statement') : '');
 
+/** She picked the workflow or skill herself (@ in the composer, a run card, a chip), as opposed to opening a Home item or
+ *  pressing a card's next step, which also name a skill. The lesson "Use @ to run a skill on one item" reads this mark
+ *  (`ranOneHerself` in src/lib/lesson-signals.ts). */
+const picked = (i: ChatInput) => (i.skillId || i.workflowId ? { picked: true } : {});
+
 /** A new chat from the composer (Home or New chat). Returns the chat id. */
 export async function startChat(db: Db, personaId: string, day: number, i: ChatInput) {
   const d = i.documentId ? await doc(db, i.documentId) : null;
@@ -175,7 +180,7 @@ export async function startChat(db: Db, personaId: string, day: number, i: ChatI
   const title = d ? docTitle(d) : wfName ?? skName ?? (i.text?.trim() || 'New chat');
   const id = await createChat(db, personaId, day, { title, workflowId: i.workflowId, skillId: i.skillId, documentId: i.documentId });
   const how = lanternTakes(i, i.workflowId ?? 'nda');
-  await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) && !how ? { awaitingReply: true } : {}) });
+  await add(db, id, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...picked(i), ...(needsModelReply(i) && !how ? { awaitingReply: true } : {}) });
   await respond(db, personaId, day, id, i);
   if (how) await askLantern(db, personaId, id, i.text!.trim());
   return id;
@@ -187,7 +192,7 @@ export async function sendInChat(db: Db, personaId: string, day: number, chatId:
   const d = i.documentId ? await doc(db, i.documentId) : null;
   const how = lanternTakes(i, await chatWorkflow(db, chatId));
   const draft = !how && !i.documentId && !!i.text && DRAFT_ASK.test(i.text) && (await draftReady(db, chatId));
-  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...(needsModelReply(i) && !how && !draft ? { awaitingReply: true } : {}) });
+  await add(db, chatId, personaId, 'user', { text: defaultText(i, d?.kind), documentId: i.documentId ?? null, skillId: i.documentId ? null : i.skillId ?? null, workflowId: i.workflowId ?? null, ...picked(i), ...(needsModelReply(i) && !how && !draft ? { awaitingReply: true } : {}) });
   if (draft) return emailVendor(db, personaId, chatId);
   await respond(db, personaId, day, chatId, i);
   if (how) await askLantern(db, personaId, chatId, i.text!.trim());
