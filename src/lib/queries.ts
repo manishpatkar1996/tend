@@ -1,7 +1,7 @@
 import { and, eq, desc, lte, gte, asc, ne, inArray, getTableColumns } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import * as t from '@/db/schema';
-import { countWeek, type Week } from './stats';
+import { countWeek, reviewedRuns, type Week } from './stats';
 import { DAYS } from './session';
 import { wentLive } from './version-status';
 
@@ -178,12 +178,14 @@ export async function recentChats(db: Db, personaId: string) {
   return db.select().from(t.chats).where(eq(t.chats.personaId, personaId)).orderBy(desc(t.chats.createdAt)).limit(12);
 }
 
-/** This week's runs for a person, for the Home numbers and skill statuses. */
+/** This week's reviewed runs and accepted answers for a person, for the Home numbers, coverage and skill statuses. */
 export async function weekFor(db: Db, personaId: string): Promise<Week> {
-  const rows = await db.select({ workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
+  const rows = await db.select({ id: t.runs.id, workflowId: t.runs.workflowId, skillId: t.runs.skillId, documentId: t.runs.documentId }).from(t.runs).where(and(eq(t.runs.personaId, personaId), gte(t.runs.day, 0)));
+  // Only runs she reviewed: one started and left on its questions hasn't done anything with Tend yet.
+  const sigs = rows.length ? await db.select({ runId: t.signals.runId, type: t.signals.type }).from(t.signals).where(inArray(t.signals.runId, rows.map((r) => r.id))) : [];
   // Single skills' answers aren't runs: the ones she accepted count too (chats are this week's; Reset clears them).
   const answers = await db.select({ payload: t.chatMessages.payload }).from(t.chatMessages).where(and(eq(t.chatMessages.personaId, personaId), eq(t.chatMessages.kind, 'canned')));
-  return countWeek(rows, answers.map((a) => a.payload));
+  return countWeek(reviewedRuns(rows, sigs), answers.map((a) => a.payload));
 }
 
 /** Workflows with their steps, runs and first skill, in seed order. */

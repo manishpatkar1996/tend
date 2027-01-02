@@ -3,7 +3,7 @@ import { eq, and } from 'drizzle-orm';
 import * as schema from '@/db/schema';
 import type { Db } from '@/db/client';
 import { weekFor, workflowsWithSteps } from '@/lib/queries';
-import { countWeek, coverage, progress } from '@/lib/stats';
+import { countWeek, coverage, progress, reviewedRuns } from '@/lib/stats';
 import * as chat from '@/lib/chat/service';
 import { freshDb } from './fresh-db';
 
@@ -17,6 +17,39 @@ describe('countWeek', () => {
   });
   it('counts runs as before when there are no answers', () => {
     expect(countWeek([{ workflowId: null, skillId: 'reply', documentId: null }, { workflowId: 'lic', skillId: null, documentId: 'license' }])).toEqual({ statementRuns: 0, skillRuns: { reply: 1 }, workflowRuns: { lic: 1 } });
+  });
+});
+
+describe('reviewedRuns', () => {
+  it('keeps runs someone accepted, changed or flagged, and nothing else', () => {
+    const rows = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+    expect(reviewedRuns(rows, [{ runId: 1, type: 'accept' }, { runId: 2, type: 'edit' }, { runId: 2, type: 'flag' }, { runId: 3, type: 'pin' }, { runId: null, type: 'accept' }])).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(reviewedRuns(rows, [])).toEqual([]);
+  });
+});
+
+// Setup's "Try this morning's statement" (and Run workflow) starts a run that waits on two questions. Until run 106
+// that alone added 6 minutes with Tend and a tenth of Daily cash breaks' ring, with nothing matched.
+describe('weekFor with a statement started but not reviewed', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await freshDb();
+  });
+  const last = async (id: string, kind: string) => (await db.select().from(schema.chatMessages).where(and(eq(schema.chatMessages.chatId, id), eq(schema.chatMessages.kind, kind)))).pop()!;
+
+  it('counts the run once she accepts the review, not when it starts or waits for review', async () => {
+    const wfs = await workflowsWithSteps(db, 'sarah');
+    const nda = wfs.find((w) => w.id === 'nda')!;
+    const before = await weekFor(db, 'sarah');
+    const id = (await chat.openTask(db, 'sarah', 0, 'in-lark'))!;
+    expect(await weekFor(db, 'sarah')).toEqual(before);
+    await chat.submitForm(db, 'sarah', id, (await last(id, 'form')).id);
+    expect(await weekFor(db, 'sarah')).toEqual(before);
+    expect(progress({ persona: 'sarah', day: 0, week: await weekFor(db, 'sarah'), workflows: wfs, fixes: 0 }).minutes).toBe(progress({ persona: 'sarah', day: 0, week: before, workflows: wfs, fixes: 0 }).minutes);
+    await chat.acceptReview(db, 'sarah', id, (await last(id, 'review')).id);
+    const after = await weekFor(db, 'sarah');
+    expect(after.statementRuns).toBe(before.statementRuns + 1);
+    expect(coverage(nda, after)[0]).toBe(coverage(nda, before)[0] + 1);
   });
 });
 

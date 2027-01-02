@@ -4,11 +4,11 @@ export const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu'];
 
 /** What a person did this week, from the runs table and the single skills' answers she accepted. */
 export type Week = {
-  /** Daily cash breaks runs this week (not the corporate action). */
+  /** Daily cash breaks runs reviewed this week (not the corporate action). */
   statementRuns: number;
   /** Single-skill runs this week, by skill id. */
   skillRuns: Record<string, number>;
-  /** Runs of other workflows this week, by workflow id (the Larch split matched in Corporate action breaks). */
+  /** Reviewed runs of other workflows this week, by workflow id (the Larch split matched in Corporate action breaks). */
   workflowRuns?: Record<string, number>;
 };
 
@@ -32,6 +32,17 @@ export function countWeek(rows: { workflowId: string | null; skillId: string | n
     else skillRuns[a.skillId] = (skillRuns[a.skillId] || 0) + 1;
   }
   return { statementRuns, skillRuns, workflowRuns };
+}
+
+/**
+ * The runs that count as work done with Tend: someone reviewed them (each Accept, change or flag leaves a signal).
+ * A run started and left on its questions, or stopped before a result, did nothing yet; until run 106 trying the
+ * statement from setup and leaving it raised "minutes with Tend today" and the workflow's ring with nothing matched.
+ * Single skills' answers count the same way, on Accept (`countWeek`).
+ */
+export function reviewedRuns<R extends { id: number }>(rows: R[], sigs: { runId: number | null; type: string }[]): R[] {
+  const decided = new Set(sigs.filter((s) => s.type === 'accept' || s.type === 'edit' || s.type === 'flag').map((s) => s.runId));
+  return rows.filter((r) => decided.has(r.id));
 }
 
 export type SkillStatusKind = 'auto' | 'out' | 'new' | 'used';
