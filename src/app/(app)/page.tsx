@@ -19,6 +19,7 @@ import { and as andOp, eq as eqOp, desc as descOp, like as likeOp, inArray as in
 import { wfPath, skillPath } from '@/lib/slugs';
 import { Ring } from '@/components/ring';
 import { forkedBy, mapForkLine, stuckForkLine } from '@/lib/forked-by';
+import { stuckRows, STUCK_ABOUT } from '@/lib/team-stuck';
 import { CountUp } from '@/components/motion';
 import { onItsOwnOffered } from '@/lib/autonomy';
 
@@ -38,10 +39,7 @@ const CLOUD: Record<string, { effort: number; cadence: CloudItem['cadence']; cad
   vsetup: { effort: 2, cadence: 'monthly', cadenceLabel: 'Seen 3 times this month', cluster: 'Cash', insight: 'Spotted in your email. Tend can draft this workflow for you.' },
   trueup: { effort: 3, cadence: 'monthly', cadenceLabel: 'Seen twice this week', cluster: 'Desk and brokers', insight: 'Spotted in your email. Check broker commissions could do the checking.' },
 };
-// Made-up team figures for Alex: why Lantern opened, and lessons finished by step.
-// The last line follows the demo: nothing to feature until someone forks the corporate action skill (Sarah, on Wednesday in the
-// story; anyone from New skill), then who forked it, then that it's featured once Alex features it (`stuckForkLine`).
-const stuckRows = (forkLine: string): [string, number, string][] => [['Late or missing statements', 14, 'A wait-until rule fixed it for 6 people'], ['No access to the fund ledger', 9, 'Ask IT to add the ledger connection for Operations'], ['Wrong skill for the work', 7, 'Summarize a document is being used for statements'], ['Corporate action breaks with no skill', 6, forkLine]];
+// Made-up team figures for Alex: lessons finished by step (why Lantern opened is `stuckRows` in `src/lib/team-stuck.ts`).
 const TEAM_LESSONS = [38, 31, 35, 17, 12, 6, 9, 5];
 // Made-up team totals for Alex's Home.
 const TEAM_TILES: [string, string, string][] = [['31 of 41', 'people used Tend this week', 'Up from 24 last week'], ['13', 'workflows running on their own', 'Across 9 people'], ['6', 'fixes taught by the team', 'Re-tested before they went live'], ['2.1 days', 'from a flag to a fix', 'Median, this month']];
@@ -191,7 +189,7 @@ async function HomeView() {
           {alex && (
             <section className="panel" aria-label="Where people get stuck">
               <h2>Where people get stuck</h2>
-              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>Why Lantern opened this week, across Operations. Never anyone&rsquo;s preferences or memories.</p>
+              <p className="desc" style={{ margin: '2px 0 10px', fontSize: 13 }}>{STUCK_ABOUT}</p>
               {stuckRows(stuckForkLine(forker, s.personaId, s.picks.Operations === 'license')).map(([n, a, fix]) => (
                 <div key={n} style={{ marginBottom: 10 }}><div className="frow" style={{ gridTemplateColumns: 'minmax(0,1fr) 80px 40px', marginBottom: 2 }}><span>{n}</span><span className="track"><i style={{ width: (a / 14) * 100 + '%' }} /></span><span className="n">{a}</span></div><small className="desc">{fix}</small></div>
               ))}

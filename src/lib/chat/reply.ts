@@ -17,6 +17,7 @@ import { chatFormHelp, runStateLine, type ReviewPayload, type WrapItem } from '.
 import type { RunState } from '@/lib/runner/types';
 import { draftShown } from './draft-shown';
 import { versionLabel } from '@/lib/version-status';
+import { teamStuckFor, type StuckRead } from '@/lib/team-stuck';
 
 type Row = typeof t.chatMessages.$inferSelect;
 const LABEL: Record<string, string> = { fine: 'Matched', amber: 'Explained', red: 'Open', escalate: 'Escalate', couldnt: 'Couldn\u2019t check' };
@@ -297,6 +298,19 @@ export function mockChangesText(r: Awaited<ReturnType<typeof skillChangesFor>>, 
   ].filter(Boolean).join(' ');
 }
 
+/**
+ * "Where do people get stuck?": Alex's question, about the team (not "why is my run stuck?", which is about her run).
+ * In mock mode it reads whereStuck, as the live model would.
+ */
+export const STUCK_ASK = /\b(people|team|everyone|colleagues|operations|analysts)\b.*\b(stuck|struggl\w*|blocked)\b|\bslow\w* (the team|people|operations) down\b/i;
+
+/** In mock mode, the whereStuck answer: the top reason with what helps, then the rest, as team totals. */
+export function mockStuckText(r: StuckRead) {
+  const end = (x: string) => x.replace(/\.?$/, '.');
+  const [top, ...rest] = r.reasons;
+  return `Across Operations this week, Lantern opened most for ${top.reason.toLowerCase()} (${top.people} people). ${end(top.whatHelps)} The other reasons:\n${rest.map((x) => `- ${x.reason}, ${x.people} people. ${end(x.whatHelps)}`).join('\n')}\n\nThese are team totals, never anyone\u2019s name, preferences or memories.`;
+}
+
 /** In mock mode, "remember …" and "forget …" call the memory tools the way the live model would. */
 export function mockMemoryModel(text: string, remembered: Remembered[]): LanguageModel | null {
   const r = /^\s*(?:please\s+)?remember(?:\s+that)?\s+(.{3,300}?)[.\s]*$/i.exec(text);
@@ -411,10 +425,13 @@ async function gatherReply(db: Db, personaId: string, chatId: string, o: ReplyOp
   const weekAsked = !live && !o.model && !runsText && !skillAsked && !chat?.documentId && !review && !k && SKILL_ASK.test(text);
   const open = weekAsked ? await db.select({ tag: t.proposals.tag }).from(t.proposals).where(and(eq(t.proposals.personaId, personaId), eq(t.proposals.kind, 'skill_change'), eq(t.proposals.status, 'open'))) : [];
   const weekText = weekAsked ? mockChangesText(await skillChangesFor(db), { yoursToAccept: (await db.select({ name: t.skills.name }).from(t.skills)).map((x) => x.name).filter((n) => open.some((x) => x.tag?.includes(n))) }) : null;
+  // Mock mode: "where do people get stuck?" from a chat with no document, review or answer is about the team.
+  const stuckText = !live && !o.model && !runsText && !skillAsked && !weekAsked && !chat?.documentId && !review && !k && STUCK_ASK.test(text) ? mockStuckText(await teamStuckFor(db, personaId)) : null;
   const model = o.model ?? (live ? liveModel('skill') : mockMemoryModel(text, remembered)
     ?? (runsText ? mockToolModel([{ toolName: 'recentRuns', input: {} }], runsText)
       : skillText ? mockToolModel([{ toolName: 'readSkill', input: { skill: skillAsked } }], skillText)
       : weekText ? mockToolModel([{ toolName: 'skillChanges', input: {} }], weekText)
+      : stuckText ? mockToolModel([{ toolName: 'whereStuck', input: {} }], stuckText)
       : mockModel(mockReply(text, { title: chat?.title ?? 'This chat', review, who: who ?? doc?.who, hasDraft: draftShown(rows), workflowStarted: rows.some((r) => r.kind === 'wfstart'), doc, workflows: cd.workflows.map((w) => w.name), answer, form, runLine, notice }))));
   const changes: MemoryChange[] = [];
   const tools = { ...readOnlyTools(db, personaId), ...memoryTools(personaId, changes), ...(web ? webTools() : {}) };

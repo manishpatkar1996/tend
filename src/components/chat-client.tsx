@@ -131,7 +131,7 @@ function useAnnouncer(msgs: ChatMsg[], waiting: boolean, docs: Record<string, Do
   return out;
 }
 
-export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData; wfNames: Record<string, string> }) {
+export function ChatView(props: { chat: { id: string; title: string; documentId?: string | null }; wf: { id: string; name: string } | null; skillId: string | null; msgs: ChatMsg[]; stage: number; skills: Record<string, SkillInfo>; docs: Record<string, DocInfo>; pickable: string[]; composer: ComposerData; wfNames: Record<string, string>; lead?: boolean }) {
   const { chat, wf, msgs, stage, skills } = props;
   const [doc, setDoc] = useState<{ id: string; line: number | null } | null>(null);
   // The source document opens on request (a quoted line in the review, a line link in a reply), so it works like Lantern:
@@ -189,7 +189,7 @@ export function ChatView(props: { chat: { id: string; title: string; documentId?
   const lastTextMsg = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
   const rp = reviewMsg?.payload as ReviewPayload | undefined;
   const lineStatus = rp ? rp.findings.map((f) => rp.edits[f.check] ?? f.status) : [];
-  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: draftShown(msgs), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), running: msgs.some((x) => x.kind === 'inputs'), asking: msgs.some((x) => x.kind === 'form' && !x.payload.done), lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
+  const suggestions = lastTextMsg?.kind === 'assistant' && !busy ? suggestionsFor({ hasReview: !!reviewMsg, accepted: !!rp?.accepted, drafted: draftShown(msgs), hasDoc: !!docId, docKind: docId ? props.docs[docId]?.kind : undefined, answered: msgs.some((x) => x.kind === 'canned'), running: msgs.some((x) => x.kind === 'inputs'), asking: msgs.some((x) => x.kind === 'form' && !x.payload.done), lead: props.lead, lastAnswer: String(lastTextMsg.payload.text ?? ''), asked: msgs.flatMap((x) => (x.kind === 'user' && x.payload.text ? [String(x.payload.text)] : [])), ...(rp ? { open: lineStatus.filter((x) => x === 'red').length, explained: lineStatus.filter((x) => x === 'amber' || x === 'couldnt').length } : {}) }) : [];
   // A workflow picked with @ or a Run button shows by name, never its id.
   const ctx: Ctx = { wfNames: props.wfNames, drafted: draftShown(msgs), latestReview: reviewMsg?.id ?? 0, hasRun: msgs.some((x) => x.kind === 'review'), chatId: chat.id, skills, docs: props.docs, pickable: props.pickable, openDoc, note: setToast, docId, lastAssistant, send: (text) => { void send({ text }); }, busy, suggestions };
   const s = props.skillId ? skills[props.skillId] : null;

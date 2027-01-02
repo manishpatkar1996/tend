@@ -11,18 +11,19 @@ import { memory, scrubForMemory } from '@/lib/ai/memory';
 import { summariseRun } from '@/lib/run-summary';
 import { DAYS } from '@/lib/session';
 import { versionLabel, wentLive } from '@/lib/version-status';
+import { teamStuckFor } from '@/lib/team-stuck';
 
 /** What the chat shows while a tool runs. Plain words for what Tend is doing, never the tool's name. */
 export const TOOL_LABEL: Record<string, string> = {
   lookupLedgerAccount: 'Checking the fund ledger', lookupCounterparty: 'Looking up the counterparty', lookupSettlement: 'Checking settlements',
-  recentRuns: 'Reading your recent runs', readSkill: 'Reading the skill', skillChanges: 'Reading this week\u2019s skill changes', remember: 'Saving to memory', recall: 'Searching memory',
+  recentRuns: 'Reading your recent runs', readSkill: 'Reading the skill', skillChanges: 'Reading this week\u2019s skill changes', whereStuck: 'Reading where people get stuck', remember: 'Saving to memory', recall: 'Searching memory',
   forget: 'Deleting from memory', webSearch: 'Searching the web', webFetch: 'Reading the page',
 };
 
 /** The same, once done, shown above the answer. Memory changes have their own note, so they aren't listed. */
 export const TOOL_DONE: Record<string, string> = {
   lookupLedgerAccount: 'Checked the fund ledger', lookupCounterparty: 'Looked up the counterparty', lookupSettlement: 'Checked settlements',
-  recentRuns: 'Read your recent runs', readSkill: 'Read the skill', skillChanges: 'Read this week\u2019s skill changes', webSearch: 'Searched the web', webFetch: 'Read the page',
+  recentRuns: 'Read your recent runs', readSkill: 'Read the skill', skillChanges: 'Read this week\u2019s skill changes', whereStuck: 'Read where people get stuck', webSearch: 'Searched the web', webFetch: 'Read the page',
 };
 
 const words = (q: string) => (q.toLowerCase().match(/[a-z0-9-]{3,}/g) ?? []).filter((w) => !['the', 'and', 'fund', 'account', 'cash'].includes(w));
@@ -198,6 +199,11 @@ export function readOnlyTools(db: Db, personaId: string) {
       description: 'List what every skill changed this week, across the team: each version, what it changed, where it came from, the day, and whether it is live. Use it for "what did Tend learn this week?" when no one skill is named. Only a version marked learned is used by runs.',
       inputSchema: z.object({}),
       execute: async () => skillChangesFor(db),
+    }),
+    whereStuck: tool({
+      description: 'Why Lantern opened this week across Operations, as team totals: each reason, how many people hit it, and what helps. Never names a person. Use it for "where do people get stuck?" or "what is slowing the team down?".',
+      inputSchema: z.object({}),
+      execute: async () => teamStuckFor(db, personaId),
     }),
   };
 }
