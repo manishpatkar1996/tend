@@ -6,6 +6,7 @@ import { getSession, DAYS } from '@/lib/session';
 import { tasksFor, workflowNames, skillNames, openProposals, weekFor, workflowsWithSteps, composerData } from '@/lib/queries';
 import { coverage, progress, acceptedFixes, taskHasSkill } from '@/lib/stats';
 import { nextLesson, doneLessons, lessonButton, LESSONS, levelFor } from '@/lib/lessons';
+import { ranOneHerself } from '@/lib/lesson-signals';
 import { LessonList } from '@/components/home-client';
 import { TodayList } from '@/components/today-list';
 import { WorkCloud, type CloudItem } from '@/components/work-cloud';
@@ -74,14 +75,14 @@ async function HomeView() {
   const fixes = acceptedFixes(allProps) + (sarah ? (await s.db.select({ id: skillVersionsTable.id }).from(skillVersionsTable).where(andOp(eqOp(skillVersionsTable.skillId, 'nda'), eqOp(skillVersionsTable.status, 'live'), likeOp(skillVersionsTable.source, 'Sarah%')))).length : 0);
   const prog = alex ? null : progress({ persona: s.personaId, day: s.day, week, workflows: wfs, fixes });
   const [lastChat] = await s.db.select({ id: chatsTable.id }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId)).orderBy(descOp(chatsTable.createdAt)).limit(1);
-  const myChats = alex ? [] : await s.db.select({ id: chatsTable.id, skillId: chatsTable.skillId, workflowId: chatsTable.workflowId, documentId: chatsTable.documentId }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId));
+  const myChats = alex ? [] : await s.db.select({ id: chatsTable.id, documentId: chatsTable.documentId }).from(chatsTable).where(eqOp(chatsTable.personaId, s.personaId));
   const replies = alex ? [] : await s.db.select({ data: eventsTable.data }).from(eventsTable).where(eqOp(eventsTable.type, 'chat_reply'));
   // Her reviews: an accept, a correction or a flag on a run. Starting a statement isn't a review; the lesson about a line's
   // sources is done once she has reviewed one (until run 84 it counted as done as soon as a run started, even one stopped on its questions).
   const reviews = alex ? [] : await s.db.select({ type: signalsTable.type, runId: signalsTable.runId }).from(signalsTable).where(andOp(eqOp(signalsTable.personaId, s.personaId), inArrayOp(signalsTable.type, ['accept', 'edit', 'flag'])));
   const edits = reviews.filter((r) => r.type === 'edit');
   const [ndaWf] = await s.db.select({ prepareAhead: workflowsTable.prepareAhead }).from(workflowsTable).where(eqOp(workflowsTable.id, 'nda'));
-  const signals = { day: s.day, reviewed: reviews.some((r) => r.runId !== null), asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: myChats.some((c) => !c.documentId && (c.skillId || c.workflowId)), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
+  const signals = { day: s.day, reviewed: reviews.some((r) => r.runId !== null), asked: replies.some((r) => myChats.some((c) => c.id === (r.data as { chatId?: string } | null)?.chatId)), usedAt: alex ? false : await ranOneHerself(s.db, s.personaId), lastChat: lastChat?.id ?? null, corrected: edits.length > 0, improvementOpen: allProps.some((p) => p.kind === 'skill_change' && p.status === 'open'), improvementAccepted: fixes > 0, forked: skillIds.has('license'), prepareAhead: !!ndaWf?.prepareAhead, autoRun: s.autoRun };
   const lesson = alex ? null : nextLesson(signals);
   const lessonsDone = alex ? new Set<number>() : doneLessons(signals);
   const lessonBtn = lesson && lessonButton(lesson.action, (id) => tasks.some((x) => x.id === id && !x.progress), (doc) => myChats.find((c) => c.documentId === doc)?.id ?? null, (id) => tasks.find((x) => x.id === id)?.progress?.chatId ?? null);

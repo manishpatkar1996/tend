@@ -252,6 +252,11 @@ test('Monday: the position file and Priya\u2019s answer, accepted, count on Home
   await home();
   await expect(page.locator('.sub').filter({ visible: true })).toContainText('1 thing today. Tend has the right workflow ready for it.');
   await expect(prog).toContainText('20 min');
+  // Opening Home items a single skill answers isn't using @: that lesson is still to do (until run 97 it counted as done, 1 of 8).
+  const lesson = page.getByRole('region', { name: 'Next lesson' }).filter({ visible: true });
+  await expect(lesson).toContainText('0 of 8');
+  await lesson.getByRole('button', { name: 'See all lessons' }).click();
+  await expect(lesson.locator('.lessonlist li', { hasText: 'Use @ to run a skill on one item' })).not.toHaveClass(/done/);
   await reset(page);
 });
 
