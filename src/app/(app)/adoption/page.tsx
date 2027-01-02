@@ -4,7 +4,7 @@ import { requestDb, DAYS, getPersonaId } from '@/lib/session';
 import { forkedBy, forkerName } from '@/lib/forked-by';
 import { versionLabel, wentLive } from '@/lib/version-status';
 import { helpedBy } from '@/lib/queries';
-import { feedbackNotYesLine, liveRuns, runStanding, skillAnswers } from '@/lib/stats';
+import { chatRepliesLine, feedbackNotYesLine, liveRuns, runStanding, skillAnswers } from '@/lib/stats';
 import { skills, skillVersions, demoState, runs, keepers, runFeedback, events, chatMessages } from '@/db/schema';
 import { eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import { AdoptionView, type LogRow, type LiveStats } from '@/components/adoption-client';
@@ -13,6 +13,8 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
   const { tab } = await searchParams;
   const db = await requestDb();
   const [skillRows, versions, helped, [state]] = await Promise.all([db.select({ id: skills.id, name: skills.name }).from(skills), db.select().from(skillVersions), helpedBy(db, 'sarah'), db.select({ picks: demoState.picks }).from(demoState)]);
+  // Core AI picks list skills by name: rows come back in update order, so a fix to one moved it to the end of the list.
+  skillRows.sort((a, b) => a.name.localeCompare(b.name));
   const forker = skillRows.some((k) => k.id === 'license') ? await forkedBy(db) : null;
   const forkedName = forker ? forkerName(forker, await getPersonaId()) : null;
   const name = Object.fromEntries(skillRows.map((s) => [s.id, s.name]));
@@ -72,8 +74,7 @@ async function View({ searchParams }: { searchParams: Promise<{ tab?: string }> 
       stillOpen,
     },
     replies: replies.length,
-    cacheRead: replies.reduce((n, e) => n + (Number(e.data.cacheRead) || 0), 0),
-    inputTokens: replies.reduce((n, e) => n + (Number(e.data.inputTokens) || 0), 0),
+    repliesLine: chatRepliesLine(replies.map((e) => e.data)),
   };
   return <AdoptionView initialTab={tab} log={log} helped={helped} skills={skillRows} picks={state?.picks ?? {}} live={live} forkedName={forkedName} />;
 }

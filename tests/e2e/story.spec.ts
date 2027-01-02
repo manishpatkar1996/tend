@@ -176,6 +176,13 @@ test('Halden from +: an edit is a skill gap, the missing EUR statement is contex
   await expect(live).toContainText('said Yes to \u201cDid this run do what you needed?\u201d');
   await expect(live).toContainText('1 said Partly. Why: wrong answer (1)');
   await expect(live).not.toContainText('Was this right');
+  // Mock replies report no cache figure, so the chat count claims nothing about caching (it said "0% of input read from cache").
+  await expect(live.getByText(/^chat answers?$/)).toBeVisible();
+  await expect(live).not.toContainText('cache');
+  // Core AI picks list skills in name order, even after her fixes changed Match and explain cash breaks (it moved to the end).
+  await page.getByRole('tab', { name: 'People and opportunities' }).click();
+  const picks = (await page.locator('#feed-Operations option').allTextContents()).slice(1);
+  expect(picks).toEqual([...picks].sort((a, b) => a.localeCompare(b)));
 });
 
 test('@ runs a workflow and a single skill answers with a next step', async ({ page }) => {
