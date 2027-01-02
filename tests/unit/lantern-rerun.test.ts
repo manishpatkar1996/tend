@@ -1,20 +1,14 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 // A fresh database each test: a re-run finds the chat by its document, so one Halden chat per database.
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 type Lan = { runId?: number | null; trigger?: string; topic?: string; happened: string; todo: { label: string }[]; dismissed?: boolean };

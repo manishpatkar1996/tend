@@ -1,13 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat } from '@/lib/chat/reply';
+import { freshDb } from './fresh-db';
 
 // Where each kind of question goes, as one table: Lantern answers how-to questions about Tend from fixed topics
 // (in production too, without the model); everything else goes to the chat model, which calls a tool when it needs one.
@@ -52,10 +49,7 @@ describe('question routing', () => {
 
   let db: Db;
   beforeAll(async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    db = pdb as unknown as Db;
-    await seed(db);
+    db = await freshDb();
   });
   const lastOf = async (id: string, kind: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === kind).pop();
 

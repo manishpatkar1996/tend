@@ -1,23 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { acceptProposal } from '@/lib/night/proposals';
 import { ruleToSuggest, settleEurSuggestion, waitsForEur } from '@/lib/eur-wait';
+import { freshDb } from './fresh-db';
 
 // Three ways to make Daily cash breaks wait for the late EUR statement: the night's suggestion (w-ts), the 07:30 input
 // rule, and the wrap-up's "Make it required". Whichever Sarah uses first, the workflow page stops offering the others.
 let db: Db;
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const nda = async () => (await db.select().from(schema.workflows).where(eq(schema.workflows.id, 'nda')))[0];
 const wTs = async () => (await db.select().from(schema.proposals).where(eq(schema.proposals.id, 'w-ts')))[0];

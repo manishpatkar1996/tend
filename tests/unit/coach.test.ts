@@ -1,19 +1,12 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { liveCoach, tasksFor, triedSkills } from '@/lib/queries';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 
 const markup = { id: 'markup', name: 'Match position breaks' };

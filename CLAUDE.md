@@ -23,6 +23,7 @@ An hourly scheduled task improves Tend on its own. Its instructions are `docs/AU
 - Local and CI use PGlite (in-process Postgres, set up and seeded on first request). Production uses Neon (`DATABASE_URL`); `scripts/db-setup.ts` migrates and seeds during `npm run build`.
 - Seed data lives in `src/db/seed-data.json` (story data) and `src/lib/skills/fixtures.ts` (mock model answers, saved answers). Edit them directly; `docs/SPEC-V2.md` section 15 is the story they follow.
 - Reset (sidebar) truncates and reseeds.
+- Unit tests get a database from `freshDb()` (`tests/unit/fresh-db.ts`): a copy of the seeded story, built once per test run by `tests/unit/global-setup.ts`. Don't build a PGlite per test (about 2 s each).
 
 ## Models
 - `LLM_MODE=mock` (tests, CI, local default) uses `MockLanguageModelV4` fixtures. `LLM_MODE=live` uses Anthropic: `claude-sonnet-5-5` for skill steps, `claude-haiku-5-5` for sorting, scrubbing and judging.

@@ -1,20 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
-import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { allSkills } from '@/lib/queries';
 import { proposeChain, applyChain } from '@/lib/skills/update';
 import { versionLabel, wentLive } from '@/lib/version-status';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const learned = async () => (await allSkills(db)).find((s) => s.id === 'nda')!.learnedThisWeek;
 

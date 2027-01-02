@@ -1,23 +1,17 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat } from '@/lib/chat/reply';
+import { freshDb } from './fresh-db';
 
 // "Draft the custodian query" typed in a chat used to go to the draft step whatever the run's state, and to nothing at all
 // when the draft wasn't ready (before the match, before Accept, already shown, no run): her message sat there with no
 // answer under it. Now the draft shows only when it's ready, and every other ask gets an answer.
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;

@@ -1,13 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { readRunsLine, runNight } from '@/lib/night';
+import { freshDb } from './fresh-db';
 
 const review = { waitingFor: { kind: 'review' } };
 const ok = { waitingFor: { kind: 'ok' } };
@@ -36,10 +33,7 @@ describe('readRunsLine', () => {
 describe('Next day with work left open', () => {
   let db: Db;
   beforeAll(async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    db = pdb as unknown as Db;
-    await seed(db);
+    db = await freshDb();
   });
   const last = async (id: string, kind: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === kind).pop()!;
 

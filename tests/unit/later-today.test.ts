@@ -1,22 +1,16 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { tasksFor } from '@/lib/queries';
 import { runNight } from '@/lib/night';
 import * as chat from '@/lib/chat/service';
+import { freshDb } from './fresh-db';
 
 // "Later today" is for today: the next morning, anything set aside is back on Today as it was.
 describe('Later today across Next day', () => {
   let db: Db;
   beforeAll(async () => {
-    const pdb = drizzle(new PGlite(), { schema });
-    await migrate(pdb, { migrationsFolder: 'drizzle' });
-    db = pdb as unknown as Db;
-    await seed(db);
+    db = await freshDb();
   });
   const row = async (personaId: string, day: number, id: string) => (await tasksFor(db, personaId, day, false, { inProgress: true })).find((r) => r.id === id);
 

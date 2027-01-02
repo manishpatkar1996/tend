@@ -3,22 +3,16 @@
 // file or Priya's question, or setup's "Try this morning's statement" on Thursday, marked it done and Home moved past it.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { ranOneHerself } from '@/lib/lesson-signals';
 import { doneLessons, type LessonSignals } from '@/lib/lessons';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const base: LessonSignals = { day: 0, reviewed: false, asked: false, usedAt: false, lastChat: null, corrected: false, improvementOpen: false, improvementAccepted: false, forked: false, prepareAhead: false, autoRun: false };
 

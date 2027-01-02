@@ -1,21 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { tasksFor, matchesWaiting, liveMeta } from '@/lib/queries';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 let stepSkills: string[];
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
   stepSkills = (await db.select().from(schema.workflowSteps).where(eq(schema.workflowSteps.workflowId, 'nda'))).map((s) => s.skillId).filter((x): x is string => !!x);
 });
 const lastCanned = async (id: string) => (await db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id))).filter((m) => m.kind === 'canned').pop()!;

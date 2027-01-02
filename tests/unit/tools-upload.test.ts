@@ -1,12 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { MockLanguageModelV4 } from 'ai/test';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat } from '@/lib/chat/reply';
@@ -14,13 +10,11 @@ import { LocalStore, setMemoryStore } from '@/lib/ai/memory';
 import { assistantSystem } from '@/lib/ai/prompts';
 import { guessMeta, saveUpload, toLines, UploadError } from '@/lib/documents/upload';
 import { composerData } from '@/lib/queries';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 let store: LocalStore;
 beforeEach(() => { store = new LocalStore(); setMemoryStore(store); });

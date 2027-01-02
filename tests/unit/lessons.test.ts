@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, eq, and } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { runNight } from '@/lib/night';
@@ -12,6 +8,7 @@ import { acceptProposal, undoProposal } from '@/lib/night/proposals';
 import { cashLessons, learnedIn, lessonsInRule } from '@/lib/skills/lessons';
 import { NDA_BODY_V3 } from '@/lib/skills/fixtures';
 import { withRule } from '@/lib/skills/update';
+import { freshDb } from './fresh-db';
 
 const FX_RULE = 'FX breaks: look for a conversion fee on the statement before calling a break timing; a fee is red until it is booked.';
 const SSI_RULE = 'Changed settlement instructions: never mark them amber and match; escalate to Treasury to verify by call-back.';
@@ -28,10 +25,7 @@ describe('cashLessons', () => {
 
 let db: Db;
 beforeEach(async () => {
-  const p = drizzle(new PGlite(), { schema });
-  await migrate(p, { migrationsFolder: 'drizzle' });
-  db = p as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const last = async (id: string, kind: string) => (await db.select().from(schema.chatMessages).where(and(eq(schema.chatMessages.chatId, id), eq(schema.chatMessages.kind, kind))).orderBy(asc(schema.chatMessages.id))).pop()!;
 type Review = { version: number; findings: { check: string; status: string }[] };

@@ -1,23 +1,17 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { replyToChat, chatMessagesFor } from '@/lib/chat/reply';
 import { suggestionsFor } from '@/components/chat-stream';
+import { freshDb } from './fresh-db';
 
 // A statement's chat before it has a review (the story's first screen, Monday 07:15): Daily cash breaks has started, read
 // the statement and checked its inputs, and waits on two questions. The chat mustn't say nothing has run, or offer to start it.
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;

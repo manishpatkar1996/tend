@@ -3,22 +3,16 @@
 // re-run the chat hid its Draft a custodian query, a typed ask and Lantern's button did nothing, and the run waited forever.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { proposeChain, applyChain } from '@/lib/skills/update';
 import { draftShown, sinceLatestReview } from '@/lib/chat/draft-shown';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const runOf = async (id: string) => {

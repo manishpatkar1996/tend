@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { MockLanguageModelV4 } from 'ai/test';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import type { ReviewPayload } from '@/lib/chat/service';
@@ -14,13 +10,11 @@ import { recentRunsFor } from '@/lib/ai/tools';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { suggestionsFor, RichText } from '@/components/chat-stream';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const last = async (id: string, kind: string) => (await msgs(id)).filter((m) => m.kind === kind).pop()!;

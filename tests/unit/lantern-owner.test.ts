@@ -1,21 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
+import { freshDb } from './fresh-db';
 
 // Daily cash breaks is Sarah's; Mike runs it for Fund C. Only Sarah changes its input rules (`ownWorkflow` in actions.ts),
 // so Lantern mustn't offer Mike the 07:30 rule, and a press from him must not change Sarah's workflow.
 let db: Db;
 beforeEach(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 type Lan = { trigger?: string; happened: string; why: string; todo: { label: string; action?: string }[]; done?: string[] };
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));

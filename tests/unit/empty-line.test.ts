@@ -3,17 +3,14 @@
 // ran Daily cash breaks on the Northbridge Custody statement." whenever a Northbridge chat existed, whatever came after.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { asc, and, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { runNight } from '@/lib/night';
 import { acceptProposal } from '@/lib/night/proposals';
 import { workflowNames } from '@/lib/queries';
 import { EMPTY_CHAT_DEFAULT, emptyChatLine, lastWorkFor } from '@/lib/chat/empty-line';
+import { freshDb } from './fresh-db';
 
 describe('emptyChatLine', () => {
   it('says what the latest work was', () => {
@@ -27,10 +24,7 @@ describe('emptyChatLine', () => {
 
 let db: Db;
 beforeEach(async () => {
-  const p = drizzle(new PGlite(), { schema });
-  await migrate(p, { migrationsFolder: 'drizzle' });
-  db = p as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const last = async (id: string, kind: string) => (await db.select().from(schema.chatMessages).where(and(eq(schema.chatMessages.chatId, id), eq(schema.chatMessages.kind, kind))).orderBy(asc(schema.chatMessages.id))).pop()!;
 const line = async (personaId = 'sarah') => emptyChatLine(await lastWorkFor(db, personaId, await workflowNames(db)));

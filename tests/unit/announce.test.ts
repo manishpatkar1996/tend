@@ -1,23 +1,17 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import * as chat from '@/lib/chat/service';
 import { announceAdded, type AnnounceNames } from '@/lib/chat/announce';
+import { freshDb } from './fresh-db';
 
 // Cards the chat adds after a button press (the review, the saved answer, the draft, a Lantern that opens by itself) were
 // silent to a screen reader: focus moved on to the next button and nothing said what had appeared. Each step now reads
 // one line for what it added, from the real cards the chat service writes.
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 const msgs = async (id: string) => db.select().from(schema.chatMessages).where(eq(schema.chatMessages.chatId, id)).orderBy(asc(schema.chatMessages.id));
 const names = (streamed = false): AnnounceNames => ({

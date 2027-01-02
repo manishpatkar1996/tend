@@ -1,21 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/db/schema';
-import { seed } from '@/db/seed';
 import type { Db } from '@/db/client';
 import { startRun, advanceUntilStopped, resume, type RunState } from '@/lib/runner';
 import { instructionsFor, quoteCheck, runnerDeps, skillContext } from '@/lib/skills/executor';
 import { mockModel } from '@/lib/ai/models';
+import { freshDb } from './fresh-db';
 
 let db: Db;
 beforeAll(async () => {
-  const pdb = drizzle(new PGlite(), { schema });
-  await migrate(pdb, { migrationsFolder: 'drizzle' });
-  db = pdb as unknown as Db;
-  await seed(db);
+  db = await freshDb();
 });
 
 const state = async (id: number) => (await db.select().from(schema.runs).where(eq(schema.runs.id, id)))[0].state as RunState;
