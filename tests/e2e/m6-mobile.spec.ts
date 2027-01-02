@@ -232,3 +232,32 @@ test('Phone: the new-chat page\u2019s work rows put their action in one place; t
   const panel = (await page.getByRole('region', { name: 'From your procedure' }).boundingBox())!;
   expect((await box.boundingBox())!.width).toBeGreaterThan(panel.width * 0.8);
 });
+
+// The message box used to stay one line high: on a phone a four-line message showed only its last line, and the chat's own
+// placeholder was cut at "type @ for". Other boxes cut their example mid-word (Add a rule at every width).
+test('Phone: the message box grows with what she types, and each box shows its whole example', async ({ page }) => {
+  await signIn(page);
+  const box = page.locator('#composer-input').filter({ visible: true });
+  const size = () => box.evaluate((e) => ({ h: e.clientHeight, sh: e.scrollHeight }));
+  const oneLine = (await size()).h;
+  await box.fill('Rachel Kim clears anything over $1,000,000, so loop her in. The Halden desk sends instructions by fax on Fridays, so check those by hand.');
+  await expect.poll(async () => { const s = await size(); return s.h >= s.sh && s.h > oneLine * 2; }).toBe(true);
+  await box.fill('');
+  await expect.poll(async () => (await size()).h).toBe(oneLine);
+  // A long placeholder wraps onto a second line instead of being cut.
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { level: 1, name: /What\u2019s next/ })).toBeVisible();
+  await expect.poll(async () => { const s = await size(); return s.h >= s.sh && s.h > oneLine; }).toBe(true);
+  // One-line boxes: the placeholder fits inside the box.
+  const fits = (sel: string) => page.locator(sel).filter({ visible: true }).evaluate((el) => {
+    const i = el as HTMLInputElement; const s = getComputedStyle(i); const c = document.createElement('canvas').getContext('2d')!;
+    c.font = `${s.fontSize} ${s.fontFamily}`;
+    return c.measureText(i.placeholder).width <= i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  });
+  await page.goto('/workflows/daily-cash-breaks?tab=settings');
+  await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+  expect(await fits('input[aria-label="Add a rule"]')).toBe(true);
+  await page.goto('/workflows/daily-cash-breaks?tab=improve');
+  await expect(page.getByRole('tab', { name: 'Improve' })).toHaveAttribute('aria-selected', 'true');
+  expect(await fits('input[aria-label="Add a preference"]')).toBe(true);
+});
