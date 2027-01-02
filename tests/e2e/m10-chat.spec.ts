@@ -355,3 +355,15 @@ test('"How can I trust the match?" gets Lantern on how Tend decides, and clearin
   await expect(reply).toContainText('keep the open line until Northbridge Custody answers your query');
   await expect(page.getByText('You asked about connecting a system')).toHaveCount(0);
 });
+
+test('"What version is live?" reads the skill and says which version every run uses', async ({ page }) => {
+  await asMike(page);
+  await page.goto('/chat');
+  await expect(page.getByRole('heading', { name: /What\u2019s next/ })).toBeVisible();
+  await page.locator('#composer-input').filter({ visible: true }).fill('What version of Match and explain cash breaks is live?');
+  await page.keyboard.press('Enter');
+  const reply = page.locator('.a.reply').last();
+  await expect(reply).toContainText('Match and explain cash breaks is on v1.3: added the duplicate-entry check. Every run uses it.', { timeout: 15000 });
+  await expect(reply).toContainText('Read the skill');
+  await expect(reply).not.toContainText('I can explain the checks');
+});
