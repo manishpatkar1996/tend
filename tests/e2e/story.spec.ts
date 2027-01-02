@@ -332,6 +332,14 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await page.goto(haldenChat);
   await page.locator('.wnext').filter({ visible: true }).getByRole('button', { name: 'Draft a custodian query' }).click();
   await expect(page.getByText('Draft query to Halden Prime', { exact: false }).filter({ visible: true })).toHaveCount(1);
+  // New chat says what she last did, read from what happened: until run 93 it said the Halden instruction change had gone
+  // to Treasury from Wednesday whenever a Halden chat existed, before anything had.
+  const newChatLine = async (text: string) => {
+    await page.goto('/chat');
+    await expect(page.getByRole('heading', { name: 'What\u2019s next, Sarah?' }).filter({ visible: true })).toBeVisible();
+    await expect(page.locator('.wrap > p.sub').filter({ visible: true })).toHaveText(text);
+  };
+  await newChatLine('Last time you ran Daily cash breaks on the Halden Prime statement.');
   await page.goto('/');
   const fix = page.locator('.ritem', { hasText: 'Two fixes for Match and explain cash breaks' });
   await expect(fix).toContainText('Updates skill: Match and explain cash breaks, to v1.5');
@@ -361,6 +369,7 @@ test('Overnight: Monday to Wednesday, the fix is suggested, accepted, and Halden
   await nextQuery.click();
   await expect(page.getByText('Draft query to Halden Prime', { exact: false }).filter({ visible: true })).toHaveCount(2);
   await expect(stage(page)).toHaveText('Done');
+  await newChatLine('Halden\u2019s changed settlement instructions went to Treasury to verify.');
   // The accepted fix shows in the flow, marked new.
   await page.goto('/workflows/nda?tab=improve');
   await expect(page.locator('.newmark', { hasText: 'New in v1.5: checks for an FX fee' })).toBeVisible();

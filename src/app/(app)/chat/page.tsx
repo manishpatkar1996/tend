@@ -1,9 +1,8 @@
 import { PageLoading } from '@/components/page-loading';
 import { Suspense } from 'react';
-import { and, eq } from 'drizzle-orm';
 import { getSession } from '@/lib/session';
 import { composerData, tasksFor, workflowNames } from '@/lib/queries';
-import * as t from '@/db/schema';
+import { emptyChatLine, lastWorkFor } from '@/lib/chat/empty-line';
 import { Icon } from '@/components/icon';
 import { SrcTag } from '@/components/src-tag';
 import { RunWorkflowCard, StartChip, StartComposer, TaskRowButton } from '@/components/chat-client';
@@ -13,19 +12,16 @@ async function EmptyChat({ searchParams }: { searchParams: Promise<{ skill?: str
   const s = await getSession();
   // A skill opened from the library with Try can be used here even before it's in her own skills.
   const toolkit = sp.skill && !s.toolkit.includes(sp.skill) ? [...s.toolkit, sp.skill] : s.toolkit;
-  const [data, tasks, wf, chats] = await Promise.all([
+  const [data, tasks, wf] = await Promise.all([
     composerData(s.db, s.personaId, toolkit),
     tasksFor(s.db, s.personaId, s.day, s.autoRun),
     workflowNames(s.db),
-    s.db.select().from(t.chats).where(and(eq(t.chats.personaId, s.personaId))),
   ]);
+  const line = emptyChatLine(await lastWorkFor(s.db, s.personaId, wf));
   const pickedWf = data.workflows.find((w) => w.id === sp.workflow) ?? null;
   // From a workflow's Run button: today's items for that workflow come first, so one click starts it on the right one.
   const forWf = pickedWf ? tasks.filter((x) => x.workflowId === pickedWf.id && x.grp !== 'waiting' && !x.later) : [];
   const todays = [...forWf, ...tasks.filter((x) => !forWf.includes(x) && x.grp !== 'waiting' && (x.documentId || x.skillId))].slice(0, 3);
-  const lark = chats.find((c) => c.documentId === 'larkspur');
-  const corv = chats.find((c) => c.documentId === 'corvane');
-  const line = corv && s.day >= 2 ? 'Yesterday\u2019s Halden instruction change went to Treasury.' : lark ? 'Last time you ran Daily cash breaks on the Northbridge statement.' : 'Run a workflow, use one skill, or just ask.';
   return (
     <div className="scrollarea"><div className="wrap" style={{ paddingTop: '7vh' }}>
       <h1 className="hello" style={{ textAlign: 'center' }}>What&rsquo;s next, {s.persona.first}?</h1>
